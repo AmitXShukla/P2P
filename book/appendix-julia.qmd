@@ -1,0 +1,1479 @@
+# The same module in Julia {#sec-appendix-julia}
+
+**In this appendix**
+
+- Why this book has a Julia appendix: the first edition was written in Julia.
+- How to install Julia with juliaup and start a Julia project for procure to pay.
+- How to rebuild the heart of `erp_p2p` in Julia: suppliers, items, purchase
+  orders, receipts, invoices, the three-way match and payments.
+- How **multiple dispatch** gives each document its own `to_journal` method.
+- How to read the book's CSV files and database from Julia, with one spend
+  report and one simple forecast.
+- A table that maps the Python tools in this book to their Julia twins.
+
+## Why this appendix exists
+
+The first edition of this book was written in **Julia** in 2022. Julia
+is a programming language made for fast numerical work. The preface
+explains why version 2.0 moved to Python: more developers know it, and
+it lets every purchase post into the general ledger from book 1.
+
+Many readers of the first edition still use Julia. Some readers of this
+edition want to try it. This appendix is for both groups. It rebuilds
+the heart of `erp_p2p` in Julia, so you can read the two versions side
+by side:
+
+| Python chapter | What we rebuild in Julia |
+|----------------|--------------------------|
+| @sec-ch07 Suppliers, @sec-ch06 Items | `Supplier` and `Item` structs |
+| @sec-ch09 Purchase orders | `PurchaseOrder` and `POLine` |
+| @sec-ch10 Goods receipts and GR/IR | `Receipt` and its journal entry |
+| @sec-ch11 Supplier invoices | `SupplierInvoice` and its journal entry |
+| @sec-ch12 Three-way match | `Tolerance` and `match_invoice` |
+| @sec-ch13 Payments | `Payment`, `pay!` and the early payment discount |
+| @sec-ch18 and @sec-ch19 | Spend by month from CSV files or the database |
+| @sec-ch26 | A simple weekly forecast |
+
+The general ledger itself has its own Julia appendix in book 1
+(General Ledger from Scratch). That appendix explains Julia's basics
+slowly: the REPL, structs, integer cents, DataFrames.jl, SQLite.jl and
+Plots.jl. Here we keep the ledger short and spend our words on procure
+to pay.
+
+::: {.callout-note title="Run this on your own machine"}
+Julia is not installed on the machine that builds this book, so the
+Julia code here does not run during the build and shows no output. Every
+listing is complete. Where we say "what you should see", the text comes
+from running the same steps with the Python package, so the numbers
+match the Python chapters to the cent. Run the code on your own computer
+after you install Julia.
+:::
+
+## Julia in one page
+
+If you read book 1's appendix, skip this section. Julia was first
+released in 2012. It has three features that matter for us:
+
+| Feature | What it means for procure to pay |
+|---------|----------------------------------|
+| **Just-in-time compiler** | Each function becomes machine code on its first call. A plain loop over millions of PO lines runs about as fast as C. |
+| **Multiple dispatch** | One function name has many **methods**. Julia picks a method from the types of *all* the arguments. |
+| **Exact numbers in the base language** | A 64-bit integer holds far more cents than any hospital spends, and **rational numbers** like `2//100` are exact fractions. |
+
+Multiple dispatch is the big idea of this appendix. In Python, each
+document class has its own `to_journal` method: `Receipt.to_journal`,
+`SupplierInvoice.to_journal`, `Payment.to_journal`. In Julia, methods do
+not live inside classes. There is one function, `to_journal`, with three
+methods. Julia looks at the type of the document and runs the right one.
+@fig-julia-dispatch shows the idea.
+
+```{mermaid}
+%%| label: fig-julia-dispatch
+%%| fig-cap: "Multiple dispatch. One function name, to_journal, has one method per document type. Julia picks the method from the type of the document, and every method returns a balanced journal entry for the same ledger."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    R[Receipt] --> TJ{{to_journal}}
+    I[SupplierInvoice] --> TJ
+    P[Payment] --> TJ
+    TJ -->|Receipt method| E1["Dr 1220 inventory, Cr 2010 GR/IR"]
+    TJ -->|SupplierInvoice method| E2["Dr 2010 GR/IR and 6710 PPV, Cr 2000 AP"]
+    TJ -->|Payment method| E3["Dr 2000 AP, Cr 1000 cash and 6720 discount"]
+    E1 --> L[("post! into the Ledger")]
+    E2 --> L
+    E3 --> L
+```
+
+There is one cost. Because Julia compiles a function on its first call,
+that first call is slow. People call this the "time to first plot".
+Later calls are fast.
+
+## Installing Julia and starting a project
+
+**juliaup** is the official installer and version manager for Julia.
+It is like `pyenv` for Python. On macOS and Linux, run:
+
+```bash
+curl -fsSL https://install.julialang.org | sh
+```
+
+On Windows, use `winget`:
+
+```bash
+winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore
+```
+
+Open a new terminal and check:
+
+```bash
+julia --version          # julia version 1.11.x or newer
+juliaup status           # the versions you have
+juliaup update           # get the newest release
+```
+
+A Julia **environment** is a folder with two files. `Project.toml`
+lists the packages you use. `Manifest.toml` records the exact version
+of every package, so anyone can rebuild your setup. It is the Julia
+twin of a virtual environment plus `pyproject.toml`.
+
+We call our project `CedarValleyP2P`, after the sample company:
+
+```bash
+julia -e 'using Pkg; Pkg.generate("CedarValleyP2P")'
+cd CedarValleyP2P
+julia --project=.
+```
+
+Now add the packages. You can also type `add DataFrames CSV ...` after
+pressing `]` in the REPL, which switches to package mode.
+
+```julia
+using Pkg
+Pkg.add(["DataFrames", "CSV", "SQLite", "DBInterface", "LibPQ",
+         "Plots", "Dates", "Statistics", "Test"])
+```
+
+| Package | Python twin | Used for |
+|---------|-------------|----------|
+| DataFrames.jl | pandas | tables, `groupby`, joins |
+| CSV.jl | `pd.read_csv` | reading the CSV export |
+| SQLite.jl and DBInterface.jl | `sqlite3`, SQLAlchemy | the SQLite file from @sec-ch18 |
+| LibPQ.jl | psycopg | the Postgres database from @sec-ch18 |
+| Plots.jl | matplotlib | charts |
+| Dates, Statistics, Test | `datetime`, `statistics`, pytest | built into Julia |
+
+### How we keep money exact
+
+Python's `erp_p2p` uses `Decimal`. Book 1's Julia appendix used
+**integer cents**: 24.03 dollars is stored as the integer `2403`.
+Integers add exactly and fast. We do the same here, so the two Julia
+projects fit together. Percentages, like the 2% price tolerance, are
+Julia **rationals**: `2//100` is an exact fraction, not a float. A
+rational times an integer is still exact. If you prefer a decimal type,
+`FixedPointDecimals.jl` is a good choice. We use no extra package.
+
+The main module file lists the source files in the order they depend
+on each other:
+
+```julia
+# src/CedarValleyP2P.jl
+module CedarValleyP2P
+
+using Dates
+
+include("money.jl")        # cents, fmt
+include("ledger.jl")       # a short general ledger
+include("accounts.jl")     # chart of accounts and posting rules
+include("masterdata.jl")   # Supplier, Item
+include("documents.jl")    # PurchaseOrder, Receipt, SupplierInvoice, Payment
+include("matching.jl")     # Tolerance, match_invoice
+include("postings.jl")     # to_journal, one method per document
+include("p2p.jl")          # ProcureToPay: receive!, enter_invoice!, pay!
+include("sample_data.jl")  # suppliers, items, new_cedar_valley
+
+export cents, fmt, Ledger, post!, balance, print_entry
+export Supplier, Item, PurchaseOrder, Receipt, SupplierInvoice, Payment
+export add_line!, line, open_qty, total, due_date, discount_date
+export Tolerance, match_invoice, is_matched, to_journal, PostingRules
+export ProcureToPay, create_po!, account_for, receive!, enter_invoice!, rematch!, pay!
+export new_cedar_valley
+
+end # module
+```
+
+## Money and a short ledger
+
+Two small helpers turn dollars into cents and cents into text. `fmt`
+adds thousands separators, so the output reads like the Python
+chapters.
+
+```julia
+# src/money.jl
+cents(x::Integer) = 100 * Int64(x)
+cents(x::AbstractFloat) = round(Int64, 100 * x, RoundNearestTiesAway)
+
+"Cents as dollars with thousands separators: 499039550 becomes \"4,990,395.50\"."
+function fmt(c::Integer)
+    d, r = divrem(abs(c), 100)
+    whole = replace(string(d), r"(?<=\d)(?=(\d{3})+$)" => ",")
+    return (c < 0 ? "-" : "") * whole * "." * lpad(r, 2, '0')
+end
+```
+
+`cents` has two methods, one for whole numbers and one for decimals.
+That is multiple dispatch in its smallest form. `RoundNearestTiesAway`
+rounds a half cent up, like `ROUND_HALF_UP` in Python. The regular
+expression puts a comma before every group of three digits at the end.
+
+Every money step in procure to pay posts a **journal entry**: a record
+with equal debits and credits (book 1, chapter 4). Here is a short
+ledger. Book 1's appendix builds a fuller one, with error types and
+closed periods, line by line. In this appendix, every amount is
+already in cents.
+
+```julia
+# src/ledger.jl
+@enum AccountType ASSET LIABILITY EQUITY REVENUE EXPENSE
+
+struct Account
+    number::String
+    name::String
+    kind::AccountType
+end
+
+struct JournalLine
+    account::String
+    debit::Int64                        # cents
+    credit::Int64                       # cents
+    department::Union{String,Nothing}
+    location::Union{String,Nothing}
+    memo::String
+end
+
+mutable struct JournalEntry
+    entry_id::Int
+    entry_date::Date
+    description::String
+    source::String                      # PO, AP, IN or GL
+    reference::String                   # RCV-50231, VCH-20451 ...
+    lines::Vector{JournalLine}
+end
+JournalEntry(d::Date, description; source = "GL", reference = "") =
+    JournalEntry(0, d, description, source, reference, JournalLine[])
+```
+
+`Union{String,Nothing}` means "a string or nothing", like `str | None`
+in Python. The entry is a `mutable struct` because we add lines to it
+and give it an id when it posts.
+
+```julia
+function debit!(e::JournalEntry, account, c::Integer; department = nothing,
+                location = nothing, memo = "")
+    push!(e.lines, JournalLine(account, c, 0, department, location, memo))
+    return e
+end
+
+function credit!(e::JournalEntry, account, c::Integer; department = nothing,
+                 location = nothing, memo = "")
+    push!(e.lines, JournalLine(account, 0, c, department, location, memo))
+    return e
+end
+
+struct Ledger
+    chart::Dict{String,Account}
+    entries::Vector{JournalEntry}
+end
+Ledger(chart) = Ledger(chart, JournalEntry[])
+```
+
+The `!` at the end of `debit!` is a Julia habit. It warns that the
+function changes one of its arguments. Now the two functions every
+module needs: `post!` checks the golden rule of double entry, and
+`balance` adds up an account.
+
+```julia
+function post!(gl::Ledger, e::JournalEntry)
+    d = sum(l -> l.debit, e.lines; init = 0)
+    c = sum(l -> l.credit, e.lines; init = 0)
+    d == c || error("Entry '$(e.description)' is out of balance: $(fmt(d)) vs $(fmt(c))")
+    for l in e.lines
+        haskey(gl.chart, l.account) || error("Unknown account $(l.account)")
+    end
+    e.entry_id = length(gl.entries) + 1
+    push!(gl.entries, e)
+    return e
+end
+
+function balance(gl::Ledger, account; as_of = nothing)
+    total = 0
+    for e in gl.entries, l in e.lines
+        (as_of === nothing || e.entry_date <= as_of) || continue
+        l.account == account && (total += l.debit - l.credit)
+    end
+    return gl.chart[account].kind in (ASSET, EXPENSE) ? total : -total
+end
+```
+
+`cond || action` runs the action only when the condition is false.
+`balance` shows debit-normal accounts (assets and expenses) as positive
+and flips the sign for the others, the same rule as `Ledger.balance` in
+Python. One last helper prints an entry in a small table:
+
+```julia
+function print_entry(gl::Ledger, e::JournalEntry)
+    println("Entry $(e.entry_id) | $(e.entry_date) | $(e.source) | $(e.reference)")
+    for l in e.lines
+        dr = l.debit > 0 ? fmt(l.debit) : ""
+        cr = l.credit > 0 ? fmt(l.credit) : ""
+        println("  ", l.account, "  ", rpad(gl.chart[l.account].name, 26),
+                lpad(dr, 12), lpad(cr, 12))
+    end
+end
+```
+
+## Accounts and posting rules
+
+The account numbers must be the same as in the Python package, or the
+two versions would not agree. `erp_p2p.accounts.PostingRules` keeps
+them in one place. The Julia twin is a struct with default values.
+`Base.@kwdef` lets us write the defaults next to the fields, like a
+Python dataclass.
+
+```julia
+# src/accounts.jl
+Base.@kwdef struct PostingRules
+    inventory::String        = "1220"   # stocked items wait here until used
+    gr_ir::String            = "2010"   # goods received, invoice not yet received
+    accounts_payable::String = "2000"   # we owe the supplier
+    cash::String             = "1000"   # the bank account we pay from
+    price_variance::String   = "6710"   # invoice price differs from the PO price
+    discounts_taken::String  = "6720"   # early payment discounts
+    freight::String          = "6730"   # delivery charges on invoices
+    sales_tax::String        = "6740"   # sales and use tax on purchases
+    supplies_expense::String = "6750"   # stocked items issued to a department
+end
+```
+
+The chart of accounts holds the accounts this appendix uses. The full
+list of 31 accounts is in `erp_p2p.sample_data.cedar_valley_chart()`.
+Add the rest in the same way.
+
+```julia
+function cedar_valley_chart()
+    rows = [("1000", "Cash - Operating Bank", ASSET),
+            ("1220", "Inventory - Supplies", ASSET),
+            ("1230", "Inventory - Pharmacy", ASSET),
+            ("1500", "Medical Equipment", ASSET),
+            ("2000", "Accounts Payable", LIABILITY),
+            ("2010", "GR/IR Clearing", LIABILITY),
+            ("3000", "Contributed Capital", EQUITY),
+            ("6710", "Purchase Price Variance", EXPENSE),
+            ("6720", "Purchase Discounts Taken", EXPENSE),
+            ("6730", "Freight In", EXPENSE),
+            ("6740", "Sales and Use Tax on Purchases", EXPENSE),
+            ("6750", "Medical and Surgical Supplies Expense", EXPENSE),
+            ("6760", "Pharmaceuticals Expense", EXPENSE),
+            ("6770", "Housekeeping and Paper Supplies Expense", EXPENSE)]
+    return Dict(n => Account(n, name, kind) for (n, name, kind) in rows)
+end
+```
+
+## Suppliers and items
+
+A supplier and an item do not change during a purchase, so both are
+plain (immutable) structs. The supplier keeps its payment terms. For
+"2/10 net 30", `discount_pct` is `2//100` and `discount_days` is 10.
+
+```julia
+# src/masterdata.jl
+struct Supplier
+    supplier_id::String            # like "SUP-0105"
+    name::String
+    payment_terms_days::Int
+    discount_pct::Rational{Int}    # 2//100 for "2/10 net 30"
+    discount_days::Int
+    status::Symbol                 # :active, :on_hold, :inactive
+end
+Supplier(id, name, terms; discount_pct = 0//1, discount_days = 0) =
+    Supplier(id, name, terms, discount_pct, discount_days, :active)
+```
+
+A **Symbol** like `:active` is a short fixed name. It is cheaper to
+compare than a string, and it reads well as a status.
+
+The item checks its UNSPSC code when it is created, like
+`Item.__post_init__` in Python (@sec-ch06). In Julia, this check lives
+in an **inner constructor**: a function inside the struct that every
+new item must pass. It ends with `new(...)`, which builds the object.
+
+```julia
+struct Item
+    item_id::String                # like "ITM-20005"
+    description::String
+    unspsc::String                 # 8-digit UNSPSC commodity code
+    uom::String                    # EA, BX, CS
+    standard_cost::Int64           # cents
+    category::String
+    stocked::Bool                  # kept in a storeroom (DC1)
+    account::String                # "" or a fixed account like "1500"
+    expense_account::String        # used when the item is issued from stock
+
+    function Item(item_id, description, unspsc, uom, standard_cost, category;
+                  stocked = true, account = "", expense_account = "6750")
+        (length(unspsc) == 8 && all(isdigit, unspsc)) ||
+            throw(ArgumentError("A UNSPSC code has 8 digits, got $unspsc"))
+        return new(item_id, description, unspsc, uom, standard_cost, category,
+                   stocked, account, expense_account)
+    end
+end
+```
+
+## The documents
+
+A purchase order changes after it is created. Receipts raise
+`qty_received` on its lines, invoices raise `qty_invoiced`, and the
+status moves from `:open` to `:received`. So the PO and its lines are
+`mutable struct`s. In this appendix quantities are whole units (boxes,
+cases), so they are integers.
+
+```julia
+# src/documents.jl
+mutable struct POLine
+    line_no::Int
+    item_id::String
+    qty::Int
+    unit_price::Int64              # cents
+    account::String                # 1220 for stocked items, else expense or asset
+    department::Union{String,Nothing}
+    location::Union{String,Nothing}
+    qty_received::Int
+    qty_invoiced::Int
+end
+amount(l::POLine) = l.qty * l.unit_price
+open_qty(l::POLine) = l.qty - l.qty_received
+
+mutable struct PurchaseOrder
+    po_id::String
+    po_date::Date
+    supplier::Supplier
+    lines::Vector{POLine}
+    buyer::String
+    status::Symbol                 # :open, :partially_received, :received
+end
+PurchaseOrder(po_id, po_date, supplier; buyer = "") =
+    PurchaseOrder(po_id, po_date, supplier, POLine[], buyer, :open)
+line(po::PurchaseOrder, n) = po.lines[n]
+total(po::PurchaseOrder) = sum(amount, po.lines; init = 0)
+```
+
+Watch the function `add_line!`. It has three methods: one for a PO, one
+for a receipt and one for an invoice. Each method takes the arguments
+that make sense for its document. In Python these are three `add`
+methods on three classes. In Julia they are one function name.
+
+```julia
+function add_line!(po::PurchaseOrder, item_id, qty, unit_price, account;
+                   department = nothing, location = nothing)
+    n = length(po.lines) + 1
+    push!(po.lines, POLine(n, item_id, qty, unit_price, account,
+                           department, location, 0, 0))
+    return po
+end
+```
+
+A receipt records what arrived at the dock (@sec-ch10). Each line has
+an accepted quantity and a rejected quantity. Only accepted units post.
+
+```julia
+struct ReceiptLine
+    po_line::Int
+    qty::Int                       # accepted into stock
+    qty_rejected::Int              # sent back, posts nothing
+end
+
+mutable struct Receipt
+    receipt_id::String
+    receipt_date::Date
+    po::PurchaseOrder
+    lines::Vector{ReceiptLine}
+    entry_id::Union{Int,Nothing}
+end
+Receipt(id, d, po) = Receipt(id, d, po, ReceiptLine[], nothing)
+add_line!(r::Receipt, po_line, qty; rejected = 0) =
+    (push!(r.lines, ReceiptLine(po_line, qty, rejected)); r)
+receipt_value(r::Receipt, rl::ReceiptLine) = rl.qty * line(r.po, rl.po_line).unit_price
+```
+
+The supplier invoice, or **voucher** once we enter it (@sec-ch11),
+carries the supplier's own invoice number, its lines, freight and tax.
+To keep the listing short, every invoice line here points to a PO line.
+The Python package also handles invoice lines without a PO.
+
+```julia
+struct InvoiceLine
+    po_line::Int
+    qty::Int
+    unit_price::Int64              # cents, as printed on the bill
+end
+amount(l::InvoiceLine) = l.qty * l.unit_price
+
+mutable struct SupplierInvoice
+    voucher_id::String             # our number, like VCH-20451
+    invoice_no::String             # the supplier's number, like BW-88213
+    invoice_date::Date
+    supplier::Supplier
+    po::PurchaseOrder
+    lines::Vector{InvoiceLine}
+    freight::Int64
+    tax::Int64
+    status::Symbol                 # :entered, :matched, :exception, :posted, :paid
+    entry_id::Union{Int,Nothing}
+end
+```
+
+```julia
+SupplierInvoice(vid, no, d, po::PurchaseOrder; freight = 0, tax = 0) =
+    SupplierInvoice(vid, no, d, po.supplier, po, InvoiceLine[], freight, tax,
+                    :entered, nothing)
+add_line!(inv::SupplierInvoice, po_line, qty, unit_price) =
+    (push!(inv.lines, InvoiceLine(po_line, qty, unit_price)); inv)
+
+merchandise(inv::SupplierInvoice) = sum(amount, inv.lines; init = 0)
+total(inv::SupplierInvoice) = merchandise(inv) + inv.freight + inv.tax
+due_date(inv::SupplierInvoice) = inv.invoice_date + Day(inv.supplier.payment_terms_days)
+discount_date(inv::SupplierInvoice) = inv.supplier.discount_days > 0 ?
+    inv.invoice_date + Day(inv.supplier.discount_days) : nothing
+
+struct Payment
+    payment_id::String
+    payment_date::Date
+    invoice::SupplierInvoice
+    amount::Int64                  # cash that leaves the bank
+    discount::Int64                # early payment discount we keep
+    method::String                 # ACH, check, wire
+end
+```
+
+Notice `total` and `amount`. Each has methods for more than one type:
+`total` works on a PO and on an invoice, and `amount` on a PO line and
+on an invoice line. `Day(30)` is a period from the `Dates` package.
+Adding it to a date gives the due date.
+
+## The three-way match
+
+The match follows `erp_p2p.matching` line by line (@sec-ch12). For
+every invoice line it asks two questions:
+
+1. **Quantity.** Is the billed quantity at most what we received and
+   have not yet been billed for? The default tolerance allows 0% extra.
+2. **Price.** Is the invoice price within 2% of the PO price, *and* is
+   the difference on the whole line at most $5.00? Both must hold.
+
+In symbols, with $q$ the billed quantity, $p$ the invoice price and
+$p_0$ the PO price:
+
+$$
+|p - p_0| \le t_{\text{pct}} \cdot p_0
+\quad \text{and} \quad
+|p - p_0| \cdot q \le t_{\text{amt}}
+$$
+
+- $t_{\text{pct}}$ is `price_pct`, the allowed share of the PO price, here $2/100$.
+- $t_{\text{amt}}$ is `price_amount`, the largest allowed difference on one line, here 500 cents.
+
+```julia
+# src/matching.jl
+Base.@kwdef struct Tolerance
+    qty_pct::Rational{Int}   = 0//1      # extra quantity allowed: none
+    price_pct::Rational{Int} = 2//100    # 2% price difference allowed
+    price_amount::Int64      = 500       # but never more than $5.00 per line
+end
+
+struct MatchResult
+    inv_line::Int
+    po_line::Int
+    check::Symbol                        # :ok, :qty or :price
+    ok::Bool
+    detail::String
+end
+```
+
+```julia
+function match_invoice(inv::SupplierInvoice, tol::Tolerance = Tolerance())
+    results = MatchResult[]
+    for (i, il) in enumerate(inv.lines)
+        pl = line(inv.po, il.po_line)
+        allowed = floor(Int, pl.qty_received * (1 + tol.qty_pct)) - pl.qty_invoiced
+        qty_ok = il.qty <= allowed
+        price_diff = abs(il.unit_price - pl.unit_price)
+        price_ok = price_diff <= pl.unit_price * tol.price_pct &&
+                   price_diff * il.qty <= tol.price_amount
+        problems = String[]
+        qty_ok || push!(problems, "billed $(il.qty) but only $allowed received and not yet billed")
+        price_ok || push!(problems, "price $(fmt(il.unit_price)) vs PO $(fmt(pl.unit_price))")
+        check = isempty(problems) ? :ok : (qty_ok ? :price : :qty)
+        detail = isempty(problems) ? "matched" : join(problems, "; ")
+        push!(results, MatchResult(i, pl.line_no, check, isempty(problems), detail))
+    end
+    return results
+end
+
+is_matched(inv, tol = Tolerance()) = !isempty(inv.lines) && all(r -> r.ok, match_invoice(inv, tol))
+```
+
+Every number in this function is exact. `price_diff` is in integer cents.
+`pl.unit_price * tol.price_pct` is an integer times a rational, so
+2% of 2,400 cents is exactly `48//1`. No float rounding can let an
+invoice slip through by a fraction of a cent. The message texts are
+the same as in Python, so the work queue reads the same in both
+languages.
+
+## One method per document: to_journal
+
+Now the heart of the module. Three documents change the general ledger,
+and each one has its own `to_journal` method. All three return a
+`JournalEntry` and never post it themselves. Posting is the job of the
+`ProcureToPay` functions in the next section.
+
+The receipt debits the PO line's account and credits GR/IR at the PO
+price (@sec-ch10):
+
+```julia
+# src/postings.jl
+function to_journal(r::Receipt, rules::PostingRules)
+    e = JournalEntry(r.receipt_date,
+                     "Receipt $(r.receipt_id) for $(r.po.po_id) from $(r.po.supplier.name)";
+                     source = "PO", reference = r.receipt_id)
+    for rl in r.lines
+        rl.qty == 0 && continue                    # rejected units post nothing
+        pl = line(r.po, rl.po_line)
+        amt = receipt_value(r, rl)
+        debit!(e, pl.account, amt; department = pl.department, location = pl.location,
+               memo = "$(pl.item_id) x $(rl.qty)")
+        credit!(e, rules.gr_ir, amt; department = pl.department, location = pl.location,
+                memo = "$(r.po.po_id) line $(pl.line_no)")
+    end
+    return e
+end
+```
+
+The invoice clears GR/IR at the PO price, sends any price difference to
+6710 Purchase Price Variance, and credits accounts payable for the full
+bill (@sec-ch11):
+
+```julia
+function to_journal(inv::SupplierInvoice, rules::PostingRules)
+    e = JournalEntry(inv.invoice_date, "Invoice $(inv.invoice_no) from $(inv.supplier.name)";
+                     source = "AP", reference = inv.voucher_id)
+    for il in inv.lines
+        pl = line(inv.po, il.po_line)
+        at_po_price = il.qty * pl.unit_price
+        kw = (department = pl.department, location = pl.location)
+        debit!(e, rules.gr_ir, at_po_price; kw...)
+        variance = amount(il) - at_po_price
+        variance > 0 && debit!(e, rules.price_variance, variance; kw...)
+        variance < 0 && credit!(e, rules.price_variance, -variance; kw...)
+    end
+    inv.freight > 0 && debit!(e, rules.freight, inv.freight)
+    inv.tax > 0 && debit!(e, rules.sales_tax, inv.tax)
+    credit!(e, rules.accounts_payable, total(inv); memo = inv.supplier.supplier_id)
+    return e
+end
+```
+
+`kw` is a **named tuple**, and `kw...` spreads it into keyword
+arguments, like `**kw` in Python.
+
+The payment debits accounts payable for the whole amount it settles.
+It credits cash for the money that leaves the bank, and 6720 Purchase
+Discounts Taken for the discount we keep (@sec-ch13):
+
+```julia
+function to_journal(p::Payment, rules::PostingRules)
+    inv = p.invoice
+    e = JournalEntry(p.payment_date, "Payment $(p.payment_id) to $(inv.supplier.name)";
+                     source = "AP", reference = inv.voucher_id)
+    debit!(e, rules.accounts_payable, p.amount + p.discount; memo = inv.supplier.supplier_id)
+    credit!(e, rules.cash, p.amount; memo = p.method)
+    p.discount > 0 && credit!(e, rules.discounts_taken, p.discount)
+    return e
+end
+```
+
+Ask Julia which methods exist, and it lists all three. The exact
+layout depends on your Julia version; it looks like this:
+
+```julia
+methods(to_journal)
+# 3 methods for generic function "to_journal" from CedarValleyP2P:
+#  to_journal(r::Receipt, rules::PostingRules)
+#  to_journal(inv::SupplierInvoice, rules::PostingRules)
+#  to_journal(p::Payment, rules::PostingRules)
+```
+
+Why does this matter? Suppose you add a fourth document later, such as
+a return to vendor. You write one new method,
+`to_journal(rtv::ReturnToVendor, rules)`, in its own file. You do not
+touch the other three, and code that calls `to_journal` works at once.
+The same is true for a second set of posting rules: a method
+`to_journal(r::Receipt, rules::IFRSRules)` would sit next to the first
+one, and Julia would choose between them from the type of `rules`. That
+is the "multiple" in multiple dispatch: both arguments take part in the
+choice.
+
+## The ProcureToPay functions
+
+The module object holds the ledger, the rules, the tolerance and one
+dictionary per kind of document, like `ProcureToPay` in Python.
+
+```julia
+# src/p2p.jl
+struct ProcureToPay
+    gl::Ledger
+    rules::PostingRules
+    tolerance::Tolerance
+    suppliers::Dict{String,Supplier}
+    items::Dict{String,Item}
+    pos::Dict{String,PurchaseOrder}
+    receipts::Dict{String,Receipt}
+    invoices::Dict{String,SupplierInvoice}
+    payments::Dict{String,Payment}
+end
+ProcureToPay(gl; rules = PostingRules(), tolerance = Tolerance()) =
+    ProcureToPay(gl, rules, tolerance, Dict{String,Supplier}(), Dict{String,Item}(),
+                 Dict{String,PurchaseOrder}(), Dict{String,Receipt}(),
+                 Dict{String,SupplierInvoice}(), Dict{String,Payment}())
+
+account_for(p2p::ProcureToPay, item::Item) =
+    item.account != "" ? item.account :
+    item.stocked ? p2p.rules.inventory : item.expense_account
+```
+
+`account_for` is the same rule as in @sec-ch09: an item with its own
+account (equipment goes to 1500) uses it. A stocked item goes to
+inventory 1220. Anything else goes straight to its expense account.
+
+```julia
+function create_po!(p2p::ProcureToPay, po_id, po_date, supplier_id; buyer = "")
+    s = p2p.suppliers[supplier_id]
+    s.status == :active || error("Supplier $supplier_id is $(s.status).")
+    return p2p.pos[po_id] = PurchaseOrder(po_id, po_date, s; buyer = buyer)
+end
+
+function update_status!(po::PurchaseOrder)
+    if all(l -> open_qty(l) == 0, po.lines)
+        po.status = :received
+    elseif any(l -> l.qty_received > 0, po.lines)
+        po.status = :partially_received
+    end
+    return po
+end
+```
+
+Receiving checks the open quantity, posts the entry, updates the PO
+and then retries every invoice that waits in exception on the same PO.
+This is the automatic rematch from @sec-ch10.
+
+```julia
+function receive!(p2p::ProcureToPay, r::Receipt)
+    for rl in r.lines
+        pl = line(r.po, rl.po_line)
+        rl.qty <= open_qty(pl) ||
+            error("Line $(pl.line_no): receiving $(rl.qty), only $(open_qty(pl)) open.")
+    end
+    r.entry_id = post!(p2p.gl, to_journal(r, p2p.rules)).entry_id
+    for rl in r.lines
+        line(r.po, rl.po_line).qty_received += rl.qty
+    end
+    update_status!(r.po)
+    p2p.receipts[r.receipt_id] = r
+    for inv in values(p2p.invoices)            # an invoice may have waited for these goods
+        inv.status == :exception && inv.po === r.po && rematch!(p2p, inv.voucher_id)
+    end
+    return r
+end
+```
+
+`===` asks "is this the very same object?", like `is` in Python.
+
+Entering an invoice runs the match. A matched invoice posts at once.
+Any other invoice waits as an exception and posts nothing.
+
+```julia
+function post_invoice!(p2p::ProcureToPay, inv::SupplierInvoice)
+    inv.entry_id = post!(p2p.gl, to_journal(inv, p2p.rules)).entry_id
+    inv.status = :posted
+    for il in inv.lines
+        line(inv.po, il.po_line).qty_invoiced += il.qty
+    end
+    return inv
+end
+
+function enter_invoice!(p2p::ProcureToPay, inv::SupplierInvoice)
+    p2p.invoices[inv.voucher_id] = inv
+    is_matched(inv, p2p.tolerance) && return post_invoice!(p2p, inv)
+    inv.status = :exception
+    return inv
+end
+
+function rematch!(p2p::ProcureToPay, voucher_id)
+    inv = p2p.invoices[voucher_id]
+    inv.status == :exception && is_matched(inv, p2p.tolerance) && post_invoice!(p2p, inv)
+    return inv
+end
+```
+
+Paying takes the open amount. Inside the discount window it keeps the
+discount. The rounding is exact: `open_amt * discount_pct` is a
+rational, and we round it to whole cents with the same half-up rule as
+Python.
+
+```julia
+paid(p2p, inv) = sum(p -> p.amount + p.discount,
+                     (p for p in values(p2p.payments) if p.invoice === inv); init = 0)
+open_amount(p2p, inv) = total(inv) - paid(p2p, inv)
+
+function pay!(p2p::ProcureToPay, payment_id, pay_date, voucher_id; method = "ACH")
+    inv = p2p.invoices[voucher_id]
+    inv.status == :posted || error("Voucher $voucher_id is $(inv.status); only posted vouchers are paid.")
+    inv.supplier.status == :active || error("Supplier $(inv.supplier.supplier_id) is on hold.")
+    open_amt = open_amount(p2p, inv)
+    dd = discount_date(inv)
+    discount = dd !== nothing && pay_date <= dd ?
+        round(Int64, open_amt * inv.supplier.discount_pct, RoundNearestTiesAway) : 0
+    p = Payment(payment_id, pay_date, inv, open_amt - discount, discount, method)
+    post!(p2p.gl, to_journal(p, p2p.rules))
+    p2p.payments[payment_id] = p
+    inv.status = :paid
+    return p
+end
+```
+
+This `pay!` pays a voucher in full. Partial payments, payment runs and
+supplier holds after a bank change are in @sec-ch07 and @sec-ch13. They
+are good exercises.
+
+## Sample data and a fresh Cedar Valley Health
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The suppliers,
+payment terms, items and standard costs below are copied from
+`erp_p2p.sample_data`, so the Julia module starts from the same master
+data as the Python chapters. They mimic a real hospital group: a few
+suppliers each own a category (paper, PPE, surgical supplies, equipment),
+most bill on net 30 to net 60 terms, and two of them offer an early
+payment discount, such as 2/10 net 30. Real ERP data has the same shape, so everything you learn
+here works on real data too.
+:::
+
+```julia
+# src/sample_data.jl
+const SUPPLIERS = [
+    Supplier("SUP-0101", "Sierra Paper and Janitorial", 30),
+    Supplier("SUP-0102", "Valley Medical Distributors", 45),
+    Supplier("SUP-0103", "Harborview Surgical Supply", 30; discount_pct = 2//100, discount_days = 10),
+    Supplier("SUP-0104", "Granite State Respiratory", 60),
+    Supplier("SUP-0105", "Bluewater PPE Imports", 30),
+    Supplier("SUP-0106", "Meridian Pharma Wholesale", 30; discount_pct = 1//100, discount_days = 15),
+    Supplier("SUP-0107", "Clearbrook Cleaning Products", 30),
+    Supplier("SUP-0108", "Tri-County Biomedical Equipment", 45),
+]
+
+const ITEMS = [
+    Item("ITM-10001", "Toilet tissue, 2-ply, 96 rolls", "14111704", "CS", cents(58.00),
+         "Paper and Janitorial"; expense_account = "6770"),
+    Item("ITM-20001", "Exam gloves, nitrile, medium, 100", "42132203", "BX", cents(8.90), "PPE"),
+    Item("ITM-20003", "Surgical gloves, sterile, size 7, 50 pairs", "42132205", "BX",
+         cents(46.00), "PPE"),
+    Item("ITM-20005", "N95 respirators, 20", "46182002", "BX", cents(24.00), "PPE"),
+]
+```
+
+`new_cedar_valley` is the twin of the Python function with the same
+name (@sec-ch07). It opens the books on 1 January 2020 with 5,000,000
+in cash, 12,000,000 of equipment and 17,000,000 of capital, and loads
+the master data.
+
+```julia
+function new_cedar_valley(; opening_date = Date(2020, 1, 1))
+    gl = Ledger(cedar_valley_chart())
+    e = JournalEntry(opening_date, "Opening balances"; reference = "OPEN")
+    debit!(e, "1000", cents(5_000_000))
+    debit!(e, "1500", cents(12_000_000))
+    credit!(e, "3000", cents(17_000_000))
+    post!(gl, e)
+    p2p = ProcureToPay(gl)
+    for s in SUPPLIERS
+        p2p.suppliers[s.supplier_id] = s
+    end
+    for it in ITEMS
+        p2p.items[it.item_id] = it
+    end
+    return gl, p2p
+end
+```
+
+## One N95 order, start to finish
+
+We now follow the N95 line of PO-100512 from @sec-ch10 through the
+whole process. On 4 March 2020 the PPE buyer orders 400 boxes of N95
+respirators from Bluewater PPE Imports at $24.00 a box. The order goes
+to the Central Distribution Center (DC1), so the line uses inventory
+account 1220.
+
+```julia
+using CedarValleyP2P, Dates
+
+gl, p2p = new_cedar_valley()
+n95 = p2p.items["ITM-20005"]
+
+po = create_po!(p2p, "PO-100512", Date(2020, 3, 4), "SUP-0105"; buyer = "PPE buyer")
+add_line!(po, n95.item_id, 400, n95.standard_cost, account_for(p2p, n95);
+          department = "D410", location = "DC1")
+println(po.po_id, "  ", po.supplier.name, "  total ", fmt(total(po)), "  status ", po.status)
+```
+
+What you should see:
+
+```text
+PO-100512  Bluewater PPE Imports  total 9,600.00  status open
+```
+
+A purchase order is a promise, not money moved, so the ledger still
+holds only the opening entry. On 17 March the first truck brings 150
+boxes. The rest is on back order.
+
+```julia
+rc1 = add_line!(Receipt("RCV-50231", Date(2020, 3, 17), po), 1, 150)
+receive!(p2p, rc1)
+print_entry(gl, gl.entries[rc1.entry_id])
+println("PO status: ", po.status, ", open qty: ", open_qty(line(po, 1)))
+```
+
+What you should see:
+
+```text
+Entry 2 | 2020-03-17 | PO | RCV-50231
+  1220  Inventory - Supplies          3,600.00
+  2010  GR/IR Clearing                            3,600.00
+PO status: partially_received, open qty: 250
+```
+
+The receipt is 150 times $24.00, at the PO price, because no bill has
+arrived yet. Three days later Bluewater's invoice BW-88213 arrives. In
+this appendix we let Bluewater bill $24.03 a box, three cents above the
+PO. (In @sec-ch10 the bill was exactly $24.00. The small change lets us
+see the variance account move.) Before we enter it, we run the match by
+hand:
+
+```julia
+inv1 = add_line!(SupplierInvoice("VCH-20451", "BW-88213", Date(2020, 3, 20), po),
+                 1, 150, cents(24.03))
+for r in match_invoice(inv1)
+    println("line $(r.inv_line): $(r.check), $(r.detail)")
+end
+```
+
+What you should see:
+
+```text
+line 1: ok, matched
+```
+
+The price is 3 cents above the PO. That is far below 2% of $24.00,
+which is 48 cents. On the whole line it is $4.50, just under the $5.00
+cap. So the line matches. Had Bluewater billed $24.05, the line
+difference would be $7.50, and the match would fail:
+
+```julia
+draft = add_line!(SupplierInvoice("VCH-TEST", "TEST", Date(2020, 3, 20), po), 1, 150, cents(24.05))
+println(match_invoice(draft)[1].detail)
+```
+
+What you should see:
+
+```text
+price 24.05 vs PO 24.00
+```
+
+We never entered the draft, so nothing changed. Now we enter the real
+invoice:
+
+```julia
+enter_invoice!(p2p, inv1)
+println(inv1.voucher_id, " ", inv1.status, ", total ", fmt(total(inv1)), ", due ", due_date(inv1))
+print_entry(gl, gl.entries[inv1.entry_id])
+```
+
+What you should see:
+
+```text
+VCH-20451 posted, total 3,604.50, due 2020-04-19
+Entry 3 | 2020-03-20 | AP | VCH-20451
+  2010  GR/IR Clearing                3,600.00
+  6710  Purchase Price Variance           4.50
+  2000  Accounts Payable                          3,604.50
+```
+
+GR/IR is cleared at the PO price, 3,600.00. The extra 4.50 goes to
+purchase price variance. Accounts payable holds the full bill. The due
+date is 30 days after the invoice date, from Bluewater's net 30 terms.
+
+On 26 March Bluewater bills the other 250 boxes before they arrive.
+The quantity check fails, so the voucher waits as an exception:
+
+```julia
+inv2 = add_line!(SupplierInvoice("VCH-20467", "BW-88390", Date(2020, 3, 26), po),
+                 1, 250, cents(24.00))
+enter_invoice!(p2p, inv2)
+println(inv2.voucher_id, " ", inv2.status, ": ", match_invoice(inv2)[1].detail)
+```
+
+What you should see:
+
+```text
+VCH-20467 exception: billed 250 but only 0 received and not yet billed
+```
+
+On 30 March the second truck arrives with all 250 boxes. `receive!`
+posts the receipt, then retries the waiting voucher, which now matches
+and posts by itself:
+
+```julia
+rc2 = add_line!(Receipt("RCV-50318", Date(2020, 3, 30), po), 1, 250)
+receive!(p2p, rc2)
+println(inv2.voucher_id, " ", inv2.status, ", PO ", po.status)
+print_entry(gl, gl.entries[inv2.entry_id])
+```
+
+What you should see:
+
+```text
+VCH-20467 posted, PO received
+Entry 5 | 2020-03-26 | AP | VCH-20467
+  2010  GR/IR Clearing                6,000.00
+  2000  Accounts Payable                          6,000.00
+```
+
+The receipt is entry 4 (Dr 1220, Cr 2010, 6,000.00). The voucher is
+entry 5. It keeps its own invoice date, 26 March, even though it posted
+after the receipt, just as in the Python version.
+
+Now we pay both vouchers. Bluewater gives no early payment discount, so
+the discount line stays out of the entry.
+
+```julia
+pay1 = pay!(p2p, "PAY-70301", Date(2020, 4, 17), "VCH-20451")
+pay2 = pay!(p2p, "PAY-70302", Date(2020, 4, 24), "VCH-20467")
+print_entry(gl, gl.entries[6])
+for a in ["1000", "1220", "2010", "2000", "6710"]
+    println(a, "  ", rpad(gl.chart[a].name, 26), lpad(fmt(balance(gl, a)), 14))
+end
+```
+
+What you should see:
+
+```text
+Entry 6 | 2020-04-17 | AP | VCH-20451
+  2000  Accounts Payable              3,604.50
+  1000  Cash - Operating Bank                     3,604.50
+1000  Cash - Operating Bank       4,990,395.50
+1220  Inventory - Supplies            9,600.00
+2010  GR/IR Clearing                      0.00
+2000  Accounts Payable                    0.00
+6710  Purchase Price Variance             4.50
+```
+
+Read the balances as a story. All 400 boxes sit in inventory at the PO
+price, 9,600.00. GR/IR and accounts payable are back to zero: every
+receipt has its invoice, and every invoice is paid. Cash went down by
+9,604.50: the goods plus the 4.50 price variance. The variance is the
+only cost that did not land in inventory.
+
+### The discount line
+
+To see account 6720 move, we need a supplier with discount terms.
+Harborview Surgical Supply offers 2/10 net 30. We order 40 boxes of
+sterile surgical gloves at $46.00, receive them, enter the bill and pay
+it on day 7.
+
+```julia
+gloves = p2p.items["ITM-20003"]
+po2 = create_po!(p2p, "PO-100415", Date(2020, 3, 27), "SUP-0103"; buyer = "OR buyer")
+add_line!(po2, gloves.item_id, 40, gloves.standard_cost, account_for(p2p, gloves);
+          department = "D410", location = "DC1")
+receive!(p2p, add_line!(Receipt("RCV-50415", Date(2020, 4, 1), po2), 1, 40))
+inv3 = add_line!(SupplierInvoice("VCH-20481", "HSS-55131", Date(2020, 4, 3), po2),
+                 1, 40, gloves.standard_cost)
+enter_invoice!(p2p, inv3)
+println("discount window closes ", discount_date(inv3))
+pay!(p2p, "PAY-70303", Date(2020, 4, 10), "VCH-20481")
+print_entry(gl, gl.entries[end])
+for a in ["1000", "6720"]
+    println(a, "  ", rpad(gl.chart[a].name, 26), lpad(fmt(balance(gl, a)), 14))
+end
+```
+
+What you should see:
+
+```text
+discount window closes 2020-04-13
+Entry 10 | 2020-04-10 | AP | VCH-20481
+  2000  Accounts Payable              1,840.00
+  1000  Cash - Operating Bank                     1,803.20
+  6720  Purchase Discounts Taken                     36.80
+1000  Cash - Operating Bank       4,988,592.30
+6720  Purchase Discounts Taken          -36.80
+```
+
+The payment settles the whole 1,840.00 bill. The bank pays 1,803.20,
+and the 2% discount, 36.80, is a credit to account 6720. It is an
+expense account with a credit balance, so `balance` shows it as a
+negative expense: it lowers our costs. All ten entries, the opening
+entry included, are the same as the Python package posts for the same
+steps.
+
+## Reading the book's data from Julia
+
+The Julia module above is small. For analytics we do not need it at
+all. We need the four years of simulated data from @sec-ch17, and Julia
+can read it in two ways: from CSV files or from the database.
+
+::: {.callout-note title="This is sample data"}
+The files and tables below come from `simulate_cedar_valley()` with
+seed 2020, the same data as Parts 3 to 5. They mimic four years of a
+real hospital group's purchasing, from January 2019 to December 2022:
+steady weekly orders in 2019, panic orders in March 2020, empty months
+after it, and later COVID-19 waves. Real ERP data has the same tables:
+purchase orders, receipts, vouchers, payments and internal requests. So
+everything you learn here works on real data too.
+:::
+
+### From the CSV export
+
+Write the files once in Python, as in @sec-ch17:
+
+```python
+from erp_p2p.simulate import simulate_cedar_valley
+sim = simulate_cedar_valley()            # seed 2020, about 6 seconds
+sim.save_csv("data/cedar_valley")        # one CSV file per table
+```
+
+Then read them in Julia with CSV.jl. `CSV.read` returns a DataFrame and
+turns `2019-01-08` into a real `Date` without being asked.
+
+```julia
+using CSV, DataFrames, Dates, CedarValleyP2P   # CedarValleyP2P for fmt
+
+folder = "data/cedar_valley"
+po = CSV.read(joinpath(folder, "po_header.csv"), DataFrame)
+println(nrow(po), " purchase orders, ", minimum(po.po_date), " to ", maximum(po.po_date))
+
+po.year = year.(po.po_date)
+yearly = sort(combine(groupby(po, :year), :total => sum => :spend, nrow => :pos), :year)
+for r in eachrow(yearly)
+    println(r.year, lpad(r.pos, 7), lpad(fmt(round(Int64, 100 * r.spend)), 16))
+end
+```
+
+What you should see:
+
+```text
+5173 purchase orders, 2019-01-08 to 2022-12-27
+2019   1454    8,208,363.80
+2020   1154   23,006,538.51
+2021   1281   14,630,048.98
+2022   1284   10,051,346.44
+```
+
+`groupby` then `combine` is pandas' `groupby().agg()`. The pair
+`:total => sum => :spend` reads "take column total, apply sum, call the
+result spend". `nrow => :pos` counts the rows. The dot in `year.(...)`
+is **broadcasting**: apply `year` to every date in the column.
+
+These are committed spend totals by PO date, the first of the four
+spend numbers in @sec-ch19. 2020 spent almost three times as much as
+2019, on fewer orders. Now the same by month, with the five largest
+months:
+
+```julia
+po.month = firstdayofmonth.(po.po_date)
+monthly = sort(combine(groupby(po, :month), :total => sum => :spend), :month)
+for r in eachrow(first(sort(monthly, :spend; rev = true), 5))
+    println(Dates.format(r.month, "yyyy-mm"), lpad(fmt(round(Int64, 100 * r.spend)), 16))
+end
+```
+
+What you should see:
+
+```text
+2020-03    8,210,378.50
+2020-04    5,310,741.27
+2021-02    2,747,670.63
+2021-01    2,609,553.24
+2022-01    2,233,968.72
+```
+
+March 2020 alone spent as much as all of 2019. A normal 2019 month was
+about 684,000. The winter wave of 2021 shows up in January and
+February. Plots.jl draws the whole series:
+
+```julia
+using Plots
+p = plot(monthly.month, monthly.spend ./ 1e6; marker = :circle, legend = false,
+         title = "Cedar Valley Health PO spend by month (sample data)",
+         xlabel = "Month", ylabel = "Spend (million USD)", size = (800, 400))
+savefig(p, "spend_by_month.png")
+```
+
+Expect a low, flat line in 2019, a tall spike in March and April 2020,
+a near-empty June 2020 when DC1 was full, and smaller bumps in the
+winters of 2021 and 2022. It is the same shape as the monthly charts
+in @sec-ch19.
+
+### From the database
+
+@sec-ch18 loads the same tables into SQLite or Postgres. Julia reads
+both. The SQL is the portable kind from @sec-ch18: `substr` and `CAST`
+work on both databases.
+
+```julia
+using SQLite, DBInterface, DataFrames
+
+sql = """
+    SELECT substr(CAST(po_date AS TEXT), 1, 7) AS month,
+           SUM(total) AS spend, COUNT(*) AS pos
+    FROM po_header
+    GROUP BY month
+    ORDER BY month"""
+
+db = SQLite.DB("cedar_valley.db")             # the file from chapter 18
+spend_sqlite = DataFrame(DBInterface.execute(db, sql))
+```
+
+For Postgres, LibPQ.jl does the same job. The connection string uses
+the local test server from @sec-ch18. Use your own user and password.
+
+```julia
+using LibPQ, DataFrames
+
+conn = LibPQ.Connection("host=localhost port=5432 dbname=cedarvalley user=p2p password=p2p")
+spend_pg = DataFrame(LibPQ.execute(conn, sql))
+close(conn)
+```
+
+Both queries return 48 rows, one per month from 2019-01 to 2022-12.
+The row for 2020-03 has spend 8,210,378.50 and 141 purchase orders,
+the same as the CSV route. Both results are DataFrames, so every
+DataFrames.jl function works on them. In Postgres, `po_date` is a
+timestamp, so `CAST(po_date AS TEXT)` gives `2020-03-04 00:00:00`. The
+first seven characters are still the month.
+
+## A simple forecast in Julia
+
+Part 5 forecasts demand. @sec-ch26 forecasts material requests by
+region with statsmodels. Here we try the simplest idea from that part
+in Julia: forecast next week's N95 requests from the past weeks. A
+**material service request** (MSR) is a department's internal order
+to DC1 (@sec-ch08). We add up the boxes asked for in each week.
+
+```julia
+using CSV, DataFrames, Dates, Statistics
+
+h = CSV.read(joinpath(folder, "msr_header.csv"), DataFrame)
+l = CSV.read(joinpath(folder, "msr_line.csv"), DataFrame)
+n95 = innerjoin(filter(:item_id => ==("ITM-20005"), l), h; on = :msr_id)
+n95.week = firstdayofweek.(n95.msr_date)            # the Monday of that week
+weekly = sort(combine(groupby(n95, :week), :qty => sum => :qty), :week)
+y = Float64.(weekly.qty)
+println(length(y), " weeks, peak ", maximum(y), " boxes in the week of ",
+        weekly.week[argmax(y)])
+```
+
+What you should see:
+
+```text
+208 weeks, peak 2829.0 boxes in the week of 2020-03-23
+```
+
+A normal week in 2019 asked for about 250 boxes. The peak week asked
+for more than eleven times that.
+
+We compare three forecasts. Each one uses only the weeks before the
+week it forecasts:
+
+| Forecast | Rule |
+|----------|------|
+| Last week | Next week is the same as this week. This is the **naive** baseline from Part 5. |
+| 4-week average | Next week is the average of the last four weeks. |
+| Last week plus last change | Next week is this week plus the change from last week to this week. Some books call this a drift forecast. |
+
+We train nothing, so there is nothing to split. But we still test only
+on the last year, 2022, as Part 5 does: a forecast is judged on weeks
+it has not seen. The metric is the **mean absolute error** (MAE), the
+average size of the miss in boxes:
+
+$$
+\text{MAE} = \frac{1}{n} \sum_{t=1}^{n} \left| y_t - \hat{y}_t \right|
+$$
+
+- $y_t$ is the boxes really asked for in week $t$.
+- $\hat{y}_t$ is the forecast for week $t$.
+- $n$ is the number of test weeks, here the 52 weeks of 2022.
+
+```julia
+n = length(y)
+naive = [t > 1 ? y[t-1] : NaN for t in 1:n]
+avg4  = [t > 4 ? mean(y[t-4:t-1]) : NaN for t in 1:n]
+drift = [t > 2 ? 2 * y[t-1] - y[t-2] : NaN for t in 1:n]
+
+test = weekly.week .>= Date(2022, 1, 1)
+mae(f) = mean(abs.(y[test] .- f[test]))
+println("test weeks: ", sum(test), ", average ", round(mean(y[test]); digits = 1), " boxes")
+for (name, f) in ["last week" => naive, "4-week average" => avg4,
+                  "last week plus last change" => drift]
+    println(rpad(name, 28), round(mae(f); digits = 2))
+end
+```
+
+What you should see:
+
+```text
+test weeks: 52, average 319.9 boxes
+last week                   25.25
+4-week average              53.42
+last week plus last change  22.02
+```
+
+Three lessons hide in these numbers:
+
+1. **The baseline is hard to beat.** Last week misses by about 25
+   boxes, under 8% of an average week. The 4-week average is twice as
+   bad. It lags behind every rise and every fall.
+2. **The trend helps a little.** Adding last week's change cuts the
+   error to 22 boxes, about 13% better than the baseline. N95 demand
+   moves in long, smooth waves, so the direction of the last week says
+   something about the next.
+3. **The data is simulated.** Our simulator builds demand from smooth
+   wave curves plus small noise. Real requests are noisier, with
+   holidays, data entry errors and panic orders. Expect every error to
+   be larger on real data, and the gap between the methods to shrink.
+
+The comprehensions like `[t > 1 ? y[t-1] : NaN for t in 1:n]` read
+like the rule in the table. They are also fast: Julia compiles them to
+a plain loop. For real models, StateSpaceModels.jl fits exponential
+smoothing and SARIMA, and MLJ.jl plays the role of scikit-learn, as the
+next section shows.
+
+## Python tools and their Julia twins
+
+The table maps every main Python tool in this book to a Julia package.
+All of them are registered Julia packages or part of Julia itself.
+
+| Python (this book) | Julia twin | Note |
+|--------------------|-----------|------|
+| `dataclass`, frozen `dataclass` | `mutable struct`, `struct` | `Base.@kwdef` adds default values |
+| `Decimal` | integer cents, FixedPointDecimals.jl | rationals like `2//100` for percentages |
+| methods on a class | functions with multiple dispatch | `to_journal(doc, rules)` |
+| numpy | built-in arrays, Statistics, LinearAlgebra | add a dot to broadcast: `x .* 2` |
+| pandas | DataFrames.jl | `groupby` then `combine`, `innerjoin` |
+| `pd.read_csv` | CSV.jl | `CSV.read(file, DataFrame)` |
+| matplotlib | Plots.jl, or Makie (CairoMakie) | the first edition used Makie |
+| SQLAlchemy and `sqlite3` | SQLite.jl with DBInterface.jl | plain SQL; Julia has no ORM as widely used as SQLAlchemy |
+| psycopg (Postgres) | LibPQ.jl | `LibPQ.execute(conn, sql)` |
+| networkx (@sec-ch02, @sec-ch21) | Graphs.jl | nodes are numbered 1 to n; keep a dict from ids to numbers |
+| Neo4j Python driver (@sec-ch21) | HTTP.jl and JSON3.jl | call Neo4j's HTTP API with Cypher in the request body |
+| scikit-learn (@sec-ch23 to @sec-ch27) | MLJ.jl | one interface over many model packages, like scikit-learn |
+| decision trees and random forests | DecisionTree.jl | also usable through MLJ.jl |
+| k-means clustering | Clustering.jl | |
+| statsmodels regression | GLM.jl | formulas like `@formula(qty ~ week + wave)` |
+| statsmodels time series (@sec-ch26, @sec-ch28) | StateSpaceModels.jl | SARIMA and exponential smoothing |
+| scipy.stats | Distributions.jl, HypothesisTests.jl | |
+| fuzzy text matching for duplicates (@sec-ch29) | StringDistances.jl | Levenshtein, Jaro-Winkler and others |
+| FastAPI (@sec-ch30) | Oxygen.jl or Genie.jl | Oxygen.jl is small and close to FastAPI; Genie.jl is a full web framework |
+| pydantic | StructTypes.jl with JSON3.jl | the first edition's REST API used both |
+| httpx | HTTP.jl | client and server in one package |
+| pytest | Test (built in) | `@test`, `@testset`, `@test_throws` |
+| Jupyter | Pluto.jl, or Jupyter with IJulia | Pluto notebooks are reactive |
+| venv and `pyproject.toml` | `Project.toml` and `Manifest.toml` | built into Julia's Pkg |
+
+A test file for the module follows book 1's pattern. These three tests
+check the rules this appendix cares about most:
+
+```julia
+# test/runtests.jl
+using Test, Dates, CedarValleyP2P
+
+@testset "three-way match" begin
+    gl, p2p = new_cedar_valley()
+    po = create_po!(p2p, "PO-T1", Date(2020, 3, 4), "SUP-0105")
+    add_line!(po, "ITM-20005", 100, cents(24.00), "1220")
+    receive!(p2p, add_line!(Receipt("RCV-T1", Date(2020, 3, 6), po), 1, 100))
+    inv = add_line!(SupplierInvoice("VCH-T1", "T1", Date(2020, 3, 7), po), 1, 100, cents(24.06))
+    @test !is_matched(inv)                    # 6 cents x 100 = $6.00, over the $5 cap
+    @test_throws ErrorException receive!(p2p, add_line!(Receipt("RCV-T2", Date(2020, 3, 8), po), 1, 1))
+    @test balance(gl, "2010") == cents(2_400)  # GR/IR waits for a matching bill
+end
+```
+
+```bash
+julia --project=. test/runtests.jl
+```
+
+::: {.callout-warning title="Common mistakes"}
+- **Counting from zero.** Julia counts from 1. PO line 1 is `po.lines[1]`,
+  which is why `line(po, n)` needs no `n - 1`.
+- **Floats for money.** `24.03 * 150` in floats is not exactly 3604.5.
+  Convert to cents with `cents` once, at the edge, and stay in integers.
+- **Forgetting the dot.** `year(po.po_date)` fails on a column. Write
+  `year.(po.po_date)`.
+- **Different random numbers.** Julia's random generator is not numpy's.
+  Do not simulate the data again in Julia and expect the same totals.
+  Read the CSV files or the database instead, as we did above.
+- **Dict order.** A Julia `Dict` has no fixed order. Sort before you
+  print a report, as we sorted `yearly` and `monthly`.
+:::
+
+## Closing
+
+The first edition asked a question in Julia: why did the shelves go
+empty when we had the data and the technology? This edition asked it
+again in Python, with a full general ledger under every purchase. The
+answer does not depend on the language. It depends on the data model:
+items, suppliers, purchase orders, receipts, invoices and payments, each
+one posting a balanced entry into one ledger.
+
+In Julia, that model fits in a few hundred lines. Structs hold the
+documents. Integer cents and rationals keep every amount exact. Multiple
+dispatch gives each document its own `to_journal` method, and adding a
+new document never touches the old ones. DataFrames.jl, CSV.jl,
+SQLite.jl and LibPQ.jl read the same data as pandas and SQLAlchemy. So
+you can choose the language that suits your team, and keep the same
+accounts, the same match rules and the same numbers.
+
+## Summary
+
+- The first edition was written in Julia. This appendix rebuilds the
+  heart of `erp_p2p` in Julia with the same account numbers.
+- juliaup installs Julia. `Project.toml` and `Manifest.toml` describe
+  the project, like a virtual environment and `pyproject.toml`.
+- Money is integer cents, and tolerances and discounts are exact
+  rationals such as `2//100`.
+- `to_journal` has one method per document: the receipt posts Dr 1220,
+  Cr 2010; the invoice posts Dr 2010 and 6710, Cr 2000; the payment
+  posts Dr 2000, Cr 1000 and 6720.
+- The three-way match uses the same rules as Python: 0% extra quantity,
+  price within 2% and at most $5.00 per line.
+- CSV.jl, SQLite.jl and LibPQ.jl read the book's data into DataFrames,
+  and a few lines give spend by month and a weekly forecast.
+
+## Try it yourself
+
+1. Add a duplicate check to `enter_invoice!`: refuse an invoice when
+   the same supplier already has a voucher with the same invoice
+   number, ignoring case and spaces, like `find_duplicate` in @sec-ch11.
+   Test it with `"bw-88213 "`.
+2. Write `gr_ir_open(p2p)`, which adds up `(qty_received - qty_invoiced)
+   * unit_price` over all PO lines. After the first N95 receipt and
+   before the first invoice, check that it equals `balance(gl, "2010")`.
+3. Add partial payments: give `pay!` a keyword `amount = nothing`, set
+   the status to `:partially_paid` when money remains, and allow the
+   discount only on a full payment, as in @sec-ch13.
+4. In the forecast section, add a fourth forecast: the same week last
+   year (a seasonal naive forecast). Does it beat "last week" in 2022?
+   Explain why, using the shape of the waves.
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Julia | A programming language made for fast numerical work; the language of the first edition |
+| juliaup | The official tool to install, update and switch Julia versions |
+| Environment | A folder with `Project.toml` and `Manifest.toml` that fixes package versions |
+| Multiple dispatch | Choosing which method of a function runs from the types of all its arguments |
+| Method | One version of a function for one set of argument types |
+| Inner constructor | A function inside a `struct` that checks data before `new` builds the object |
+| Rational number | An exact fraction such as `2//100`, built into Julia |
+| Symbol | A short fixed name such as `:posted`, used for statuses |
+| Broadcasting | Applying a function to every element, written with a dot: `f.(v)` |
+| Named tuple | A small fixed record such as `(department = "D410", location = "DC1")` |
+| Mean absolute error (MAE) | The average size of a forecast's miss, in the units of the data |

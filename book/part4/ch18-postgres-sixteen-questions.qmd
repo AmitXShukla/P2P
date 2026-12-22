@@ -1,0 +1,1459 @@
+# Postgres and sixteen business questions {#sec-ch18}
+
+**In this chapter**
+
+- Why four years of procure to pay documents belong in a database, and how one setting picks SQLite or Postgres.
+- How `erp_p2p.db` loads the tables: load order, primary keys, foreign keys and inserts in chunks.
+- How to put book 1's general ledger in the same database, and tie it to the documents with SQL.
+- The sixteen business questions of the first edition, asked again of Cedar Valley Health and answered with one SQL query each.
+
+## Sixteen questions on a Monday morning
+
+It is a Monday in early 2023 at Cedar Valley Health. The pandemic
+years are behind it. The board meets on Thursday. The chief
+financial officer (CFO) and the director of supply chain send the
+analytics team a list of questions. Some are about money. What did the
+pandemic cost? What would we save if we closed a site? Some are
+about supplies. Which items surged? Which suppliers were late? Which
+items were short, and for how long?
+
+The answers are all in the data. Part 3 built that data: four years of
+simulated documents, from January 2019 to December 2022. There are
+requests from departments, purchase orders, receipts, invoices and
+payments. In @sec-ch17 we kept them as pandas DataFrames and saved them
+as CSV files.
+
+That worked for one person on one laptop. It does not work for a team
+of five people who need answers by Thursday. They need one copy of the
+data that everyone can read at the same time. They need a common
+language to ask questions. That is a **database**, and the language is
+**SQL** (Structured Query Language).
+
+The first edition of this book asked sixteen questions like these. It
+loaded random sample rows into a graph database and wrote one query per
+question. This chapter keeps the sixteen questions. We load the
+simulation into a relational database, and answer each question with
+one SQL query, a small table or chart, and a few sentences.
+
+This chapter opens Part 4, which is about analytics. Part 2 and Part 3
+built the documents. Part 4 reads them.
+
+## Why a database now
+
+Here is what changes when the data moves from CSV files into a
+database.
+
+| Need | CSV files and pandas | A database |
+|---|---|---|
+| Many people read at once | Everyone copies the files | One copy, many users |
+| Ask a question | Write Python | Write SQL, from any tool |
+| Keys and relations | Only in our heads | The database checks them |
+| Large data | Must fit in memory | Reads only what the query needs |
+| Same as the ERP | No | Yes, every ERP stores its data this way |
+
+The last row matters most. Oracle, SAP, PeopleSoft and every small ERP
+keep their documents in a relational database. A **relational
+database** stores data in tables with rows and columns, and links the
+tables with keys. When you learn to ask questions of our database in
+SQL, you learn to ask questions of a real ERP.
+
+Book 1 (General Ledger from Scratch) stored its ledger in SQLite in
+chapter 9 and moved it to Postgres in chapter 12. We use the same two
+databases here.
+
+- **SQLite** is a database in one file. There is no server to install.
+  Python can use it out of the box. It is perfect for learning and for
+  one user.
+- **Postgres** (PostgreSQL) is a database server. Many users connect to
+  it over the network at the same time. Many companies run their
+  reporting on it.
+
+Our code runs on both, unchanged. One **environment variable** decides:
+a named setting that your operating system gives to every program you
+start. If `P2P_DATABASE_URL` is set, we use that database. If it is not
+set, we use a SQLite file called `cedar_valley.db` in the current
+folder.
+
+A **database URL** names the database in one string. It has the same
+shape for every database:
+
+```text
+dialect+driver://user:password@host:port/database
+sqlite:///cedar_valley.db
+postgresql+psycopg://p2p:p2p@localhost:5432/cedarvalley
+```
+
+To use your own Postgres server, set the variable before you start
+Python or Jupyter:
+
+```bash
+# macOS and Linux
+export P2P_DATABASE_URL="postgresql+psycopg://p2p:p2p@localhost:5432/cedarvalley"
+
+# Windows PowerShell
+$env:P2P_DATABASE_URL = "postgresql+psycopg://p2p:p2p@localhost:5432/cedarvalley"
+```
+
+The password `p2p` is fine for a practice database on your laptop.
+Never write a real password in your code. A real company keeps it in a
+secret store.
+
+Now the code. `get_engine()` reads the variable and returns an
+**engine**: SQLAlchemy's connection to one database, the same idea as in
+book 1. `ensure_loaded(engine)` makes sure the simulation is in that
+database. The first time, it runs `simulate_cedar_valley()` with seed
+2020 and loads every table. After that, it sees the data is already
+there and returns at once.
+
+```{python}
+import os
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sqlalchemy import inspect
+from sqlalchemy.orm import Session
+
+from erp_p2p.db import (get_engine, load_simulation, ensure_loaded, query,
+                        PRIMARY_KEYS, FOREIGN_KEYS, LOAD_ORDER)
+from erp_p2p.simulate import simulate_cedar_valley, post_to_ledger, ELECTIVE_PAUSE
+from erp_p2p.sample_data import new_cedar_valley, unspsc_codes
+from erp_p2p.statements import income_statement
+from erp_gl.db import create_schema, save_ledger, trial_balance_sql
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+pd.set_option("display.float_format", "{:,.2f}".format)
+
+engine = get_engine()                  # P2P_DATABASE_URL, or sqlite:///cedar_valley.db
+loaded_now = ensure_loaded(engine)     # simulates and loads only the first time
+print("Database:", engine.dialect.name)
+print("URL:     ", engine.url.render_as_string(hide_password=True))
+print("Loaded in this run:", loaded_now)
+```
+
+On your laptop, without the variable, this prints `sqlite`. On the
+book's website it prints `postgresql`. The book is built by **GitHub
+Actions**, a free service that runs a script every time the author
+pushes a change to GitHub. The workflow file
+`.github/workflows/publish-book.yml` starts a Postgres 16 server as a
+**service** next to the build, waits until it answers, and sets
+`P2P_DATABASE_URL` to point at it. Then it renders the book. So every
+query you see on the published website ran on Postgres. The same cells
+also run on SQLite, unchanged.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health, its suppliers and every number in this database
+are made up. The tables come from the simulation of @sec-ch17. It plays
+out the business rules of a real hospital network week by week: true
+use that rises in winter and in five COVID waves, panic requests in
+March 2020, a seven-week pause of planned surgery, overseas suppliers
+that ship later and less in every wave, price spikes, messy invoices
+and a Friday payment run. Real ERP data has the same tables and keys,
+so every query in this chapter works on real data too.
+:::
+
+## A little SQL
+
+If you have not written SQL before, here is the part we need. A query
+is one statement that starts with `SELECT`. It reads like a sentence.
+
+```sql
+SELECT supplier_id, COUNT(*) AS pos, SUM(total) AS spend   -- the columns we want
+FROM po_header                                             -- the table
+WHERE substr(CAST(po_date AS TEXT), 1, 4) = '2020'         -- which rows
+GROUP BY supplier_id                                       -- one row per supplier
+ORDER BY spend DESC                                        -- biggest first
+```
+
+| Word | What it does |
+|---|---|
+| `SELECT` | Lists the columns or calculations we want back |
+| `FROM` | Names the table |
+| `JOIN ... ON` | Adds a second table, matching rows by a key |
+| `WHERE` | Keeps only some rows |
+| `GROUP BY` | Makes one row per group, with totals such as `SUM`, `COUNT` and `MAX` |
+| `ORDER BY` | Sorts the result |
+| `WITH name AS (...)` | Names a small query so a bigger query can use it |
+
+The last one is a **common table expression (CTE)**. It lets us build a
+long query in steps, each step with a name. We use CTEs often in this
+chapter, because a query in named steps is much easier to read.
+
+The helper `query(engine, sql, **params)` runs a query and returns a
+pandas DataFrame. Values go in as **parameters**: `:category` in the
+SQL and `category="PPE"` in Python. Never paste values into the SQL
+string yourself. Parameters are safer and the database can reuse the
+query plan.
+
+```{python}
+sql = """
+SELECT supplier_id, COUNT(*) AS pos, SUM(total) AS spend
+FROM po_header
+WHERE substr(CAST(po_date AS TEXT), 1, 4) = :year
+GROUP BY supplier_id
+ORDER BY spend DESC
+"""
+query(engine, sql, year="2020").head(3)
+```
+
+::: {.callout-warning title="Common mistakes: SQL that runs on one database only"}
+SQLite and Postgres speak almost the same SQL, but not quite. Every
+query in this book follows five rules, so it runs on both.
+
+- Dates are stored as timestamps in Postgres and as text in SQLite. For
+  the year or the month, turn the date into text first:
+  `substr(CAST(po_date AS TEXT), 1, 7)` gives `2020-03` in both.
+- Do date arithmetic, such as days between two dates, in pandas after
+  the query. Each database has its own date functions.
+- Booleans are `true`/`false` in Postgres and `1`/`0` in SQLite. Write
+  `CAST(is_duplicate AS INTEGER) = 0`, which works in both.
+- Avoid functions that only one database has: `EXTRACT`, `DATE_TRUNC`,
+  `strftime`, `ILIKE`.
+- Write table and column names in lower case, without quotes.
+:::
+
+## Loading the tables
+
+`ensure_loaded()` did the loading for us. Let us look inside, because
+loading data well is half of any analytics project. The code is in
+`erp_p2p/db.py`. The function `load_simulation(sim, engine)` takes the
+tables of a simulation and writes them into a database in four steps.
+
+```{mermaid}
+%%| label: fig-load-steps
+%%| fig-cap: "The four steps of load_simulation. Old tables are dropped children first. New tables are written parents first. Keys are added at the end, when all rows are in."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A["1. Drop old tables, children first"] --> B["2. Write each table with to_sql, parents first, in chunks"]
+    B --> C["3. Add primary keys"]
+    C --> D["4. Add foreign keys (Postgres only)"]
+```
+
+### Load order
+
+A **parent** table is one that other tables point to. `po_header` is a
+parent of `po_line`, because every PO line names its PO. The list
+`LOAD_ORDER` puts parents before children: items and suppliers first,
+then requests, then POs, receipts, vouchers and payments last.
+
+```{python}
+print(" -> ".join(LOAD_ORDER))
+```
+
+When we drop old tables, we go the other way: children first. On
+Postgres a foreign key stops you from dropping a parent while a child
+still points to it, so the function adds `CASCADE`, which drops the
+links too.
+
+### Primary keys
+
+A **primary key** is the column, or the set of columns, that names one
+row. No two rows may share it, and it may not be empty. `po_id` is the
+primary key of `po_header`. A PO line needs two columns: `po_id` and
+`line_no`. A key with more than one column is a **composite key**.
+
+```{python}
+pd.DataFrame([(t, ", ".join(cols)) for t, cols in PRIMARY_KEYS.items()],
+             columns=["table", "primary key"])
+```
+
+Notice that `usage` has no primary key. It is the true weekly use that
+only a simulation can know. A real ERP has no such table, so we treat
+it as a plain table of facts.
+
+Postgres adds a primary key to a table that already has rows with
+`ALTER TABLE ... ADD PRIMARY KEY`. SQLite cannot add a primary key
+after a table exists. So on SQLite the function creates a **unique
+index** instead. An index is a sorted lookup list that makes searches
+fast. A unique index also refuses a second row with the same key, so it
+does the same job.
+
+### Foreign keys
+
+A **foreign key** says that a value in a child table must exist in a
+parent table. Every `po_id` in `po_line` must exist in `po_header`.
+Every `supplier_id` on a voucher must exist in `suppliers`. The
+database then refuses an orphan row: a PO line for a PO that does not
+exist.
+
+```{python}
+pd.DataFrame([(child, ", ".join(c), parent, ", ".join(p))
+              for child, c, parent, p in FOREIGN_KEYS],
+             columns=["child table", "columns", "parent table", "parent columns"])
+```
+
+The function adds these thirteen foreign keys on Postgres only. SQLite
+can only declare foreign keys when it creates a table, and pandas
+creates the tables for us without them. We can ask the database which
+foreign keys it holds:
+
+```{python}
+fk_count = sum(len(inspect(engine).get_foreign_keys(t)) for t in PRIMARY_KEYS)
+print(f"{engine.dialect.name}: {fk_count} foreign keys in the database")
+```
+
+On Postgres this prints 13. On SQLite it prints 0. On SQLite, then, we
+check the relations ourselves, with SQL. @sec-ch17 promised to write
+its data quality checks in SQL. Here they are. A `LEFT JOIN` keeps every
+row of the first table, even when the second table has no match. Rows
+with no match get empty values, and `WHERE ... IS NULL` finds them.
+
+```{python}
+checks = query(engine, """
+SELECT
+  (SELECT COUNT(*) FROM receipt_header r LEFT JOIN po_header p ON p.po_id = r.po_id
+   WHERE p.po_id IS NULL)                                AS receipts_without_po,
+  (SELECT COUNT(*) FROM payment y LEFT JOIN voucher_header v ON v.voucher_id = y.voucher_id
+   WHERE v.voucher_id IS NULL)                           AS payments_without_voucher,
+  (SELECT COUNT(*) FROM msr_line WHERE qty_issued > qty) AS issued_more_than_asked,
+  (SELECT COUNT(*) FROM stock_weekly WHERE on_hand < 0)  AS negative_stock
+""")
+print(checks.T.rename(columns={0: "bad rows"}))
+assert checks.iloc[0].sum() == 0
+```
+
+All four counts are zero. On Postgres the foreign keys make the first
+two impossible. On SQLite these queries are our only check.
+
+### Inserts in chunks
+
+Step 2 writes each table with pandas `to_sql`. With `method="multi"`,
+one `INSERT` statement carries many rows at once, which is much faster
+than one statement per row. But databases limit how many values one
+statement may hold. So the function cuts each table into **chunks**:
+
+$$
+\text{chunk} = \max\left(1,\ \min\left(5000,\ \left\lfloor \frac{30000}{c} \right\rfloor\right)\right)
+$$
+
+where:
+
+- $\text{chunk}$ is the number of rows in one `INSERT`.
+- $c$ is the number of columns in the table.
+- $30000$ is the most values we put in one statement, well inside the
+  limits of both databases.
+- $5000$ is the most rows in one statement, so no single statement gets
+  too big.
+- $\lfloor \cdot \rfloor$ means round down to a whole number.
+
+The same formula in Python, for three tables:
+
+```{python}
+def chunk_size(columns):
+    return max(1, min(5000, 30000 // max(1, columns)))
+
+for name, cols in [("items", 13), ("msr_line", 6), ("voucher_header", 16)]:
+    print(f"{name:15s} {cols:>2} columns -> {chunk_size(cols):>5,} rows per INSERT")
+```
+
+### A live load, into a scratch file
+
+Now we watch a full load. The shared `cedar_valley.db` file and the
+Postgres server are used by every chapter of Part 4, so we never reload
+them from a chapter. Instead we load a fresh simulation into a
+**scratch** database: a separate SQLite file that we delete when we are
+done. The simulation takes a few seconds, and the load a few more.
+
+```{python}
+sim = simulate_cedar_valley()                    # seed 2020, the same data as the shared database
+scratch_file = "scratch_ch18.db"
+if os.path.exists(scratch_file):
+    os.remove(scratch_file)
+scratch = get_engine(f"sqlite:///{scratch_file}")
+loaded = load_simulation(sim, scratch)
+print(loaded.to_string(index=False))
+print(f"Total rows: {loaded.rows.sum():,}")
+```
+
+We keep this scratch file open for the next section, where the ledger
+joins the documents. We delete it at the end of that section.
+
+### Row counts with SQL
+
+Back in the shared database, we count the rows of every table with SQL.
+`UNION ALL` stacks the results of several queries into one table. We
+build the query from the list of table names, so we do not type sixteen
+lines by hand.
+
+```{python}
+count_sql = "\nUNION ALL\n".join(
+    f"SELECT '{t}' AS table_name, COUNT(*) AS row_count FROM {t}" for t in LOAD_ORDER)
+print(count_sql.splitlines()[0])
+counts = query(engine, count_sql).set_index("table_name").loc[LOAD_ORDER].reset_index()
+print(counts.to_string(index=False))
+print(f"Total rows: {counts.row_count.sum():,}")
+```
+
+A database does not promise any order of rows unless the query says
+`ORDER BY`, so we sort the result in pandas, in load order. The counts
+match the scratch load row for row, because both come from the same
+seed. About 140,000 rows: small for a database, but already
+too many to read by eye.
+
+### The tables and their keys
+
+This diagram shows the main tables with their primary keys (PK) and
+foreign keys (FK). Headers and lines come in pairs: one header per
+document, one or more lines per header.
+
+```{mermaid}
+%%| label: fig-erd-keys
+%%| fig-cap: "The main procure to pay tables in the database, with their primary keys (PK) and foreign keys (FK). On Postgres every line in this diagram is a foreign key that the database enforces."
+erDiagram
+    suppliers ||--o{ po_header : "supplier_id"
+    items ||--o{ po_line : "item_id"
+    items ||--o{ msr_line : "item_id"
+    msr_header ||--|{ msr_line : "msr_id"
+    requisition_header ||--|{ requisition_line : "req_id"
+    po_header ||--|{ po_line : "po_id"
+    po_header ||--o{ receipt_header : "po_id"
+    receipt_header ||--|{ receipt_line : "receipt_id"
+    po_line ||--o{ receipt_line : "po_id, po_line"
+    po_header ||--o{ voucher_header : "po_id"
+    suppliers ||--o{ voucher_header : "supplier_id"
+    voucher_header ||--|{ voucher_line : "voucher_id"
+    voucher_header ||--o| payment : "voucher_id"
+    po_header {
+        string po_id PK
+        date po_date
+        string supplier_id FK
+        string req_id
+        string status
+    }
+    po_line {
+        string po_id PK, FK
+        int line_no PK
+        string item_id FK
+        float qty
+        float unit_price
+    }
+    receipt_header {
+        string receipt_id PK
+        date receipt_date
+        string po_id FK
+    }
+    receipt_line {
+        string receipt_id PK, FK
+        int line_no PK
+        string po_id FK
+        int po_line FK
+        float qty
+    }
+    voucher_header {
+        string voucher_id PK
+        string supplier_id FK
+        string po_id FK
+        float total
+        bool is_duplicate
+    }
+    payment {
+        string payment_id PK
+        string voucher_id FK
+        float amount
+    }
+    msr_header {
+        string msr_id PK
+        date msr_date
+        string department
+        string to_location
+    }
+    msr_line {
+        string msr_id PK, FK
+        int line_no PK
+        string item_id FK
+        float qty
+        float qty_issued
+    }
+```
+
+## The ledger in the same database
+
+Documents are half of the story. Accounting is the other half. In book
+1 the ledger lived in a database through the module `erp_gl.db`. It
+describes the ledger's tables once, with SQLAlchemy classes, and
+SQLAlchemy writes the right SQL for SQLite or Postgres.
+
+Its tables have their own names: `business_unit`, `account`,
+`fiscal_period`, `journal_header`, `journal_line`, `party` and
+`exchange_rate`. None of these names is used by the procure to pay
+tables, so both sets can live in one database. That is how an ERP works
+too: payables, purchasing and the general ledger share one database,
+and a report can join them.
+
+We build the ledger as in @sec-ch17. `new_cedar_valley(opening_date=...)`
+gives a ledger with opening balances and all suppliers and items.
+`post_to_ledger(sim, gl)` posts one summary entry per month and source:
+receipts, invoices, payments, issues, and the hospital's own revenue
+and costs. Then `create_schema` makes the ledger tables, `save_ledger`
+writes the entries, and `trial_balance_sql` asks the database for the
+**trial balance**: the balance of every account, which must add up to
+zero when debits are positive and credits negative.
+
+```{python}
+gl, p2p = new_cedar_valley(opening_date=date(2019, 1, 1))
+post_to_ledger(sim, gl)
+
+create_schema(scratch)                       # the ledger tables, next to the documents
+with Session(scratch) as session:
+    written = save_ledger(gl, session)
+    session.commit()
+    tb = pd.DataFrame(trial_balance_sql(session, business_unit=gl.business_unit),
+                      columns=["account", "name", "net"])
+tb["net"] = tb.net.astype(float)
+print(f"Journal entries saved: {written}")
+print(tb.to_string(index=False))
+print(f"Sum of all balances: {tb.net.sum():,.2f}")
+```
+
+The sum is zero: the database agrees that the ledger balances.
+
+Why the scratch file and not the shared database? `save_ledger` adds
+entries. It does not replace them. Each entry has a unique pair of
+business unit and entry number, so a second save of the same ledger
+breaks that rule. The database refuses it:
+
+```{python}
+from sqlalchemy.exc import IntegrityError
+
+try:
+    with Session(scratch) as session:
+        save_ledger(gl, session)
+except IntegrityError:
+    print("Refused: these journal entries are already in the database.")
+```
+
+This is a good thing. The database protects us from posting the same
+month twice. But it also means a chapter that saves the ledger cannot
+run twice against the same database. On your own computer you can save
+the ledger into your `engine` once. In the book we keep it in the
+scratch file, so every build starts clean.
+
+### Tie the ledger to the documents, in SQL
+
+Now the benefit of one database. The ledger and the documents sit side
+by side, so one SQL query can compare them. In @sec-ch14 and @sec-ch17
+we proved in pandas that accounts payable in the ledger equals the
+unpaid vouchers. Here we do it in SQL.
+
+```{python}
+tie = query(scratch, """
+WITH gl AS (
+    SELECT l.account, SUM(l.debit - l.credit) AS balance
+    FROM journal_line l JOIN journal_header h ON h.id = l.header_id
+    WHERE h.business_unit = 'CVH01'
+    GROUP BY l.account
+), unpaid AS (
+    SELECT SUM(total) AS amount FROM voucher_header
+    WHERE CAST(is_duplicate AS INTEGER) = 0 AND paid_date IS NULL
+), stock AS (
+    SELECT SUM(CASE WHEN i.account = '1230' THEN 0 ELSE w.value END) AS supplies,
+           SUM(CASE WHEN i.account = '1230' THEN w.value ELSE 0 END) AS pharmacy
+    FROM stock_weekly w JOIN items i ON i.item_id = w.item_id
+    WHERE w.week = (SELECT MAX(week) FROM stock_weekly)
+)
+SELECT 'Accounts payable (2000)' AS check_name,
+       -(SELECT balance FROM gl WHERE account = '2000') AS ledger,
+       (SELECT amount FROM unpaid) AS documents
+UNION ALL
+SELECT 'Inventory - supplies (1220)', (SELECT balance FROM gl WHERE account = '1220'),
+       (SELECT supplies FROM stock)
+UNION ALL
+SELECT 'Inventory - pharmacy (1230)', (SELECT balance FROM gl WHERE account = '1230'),
+       (SELECT pharmacy FROM stock)
+""")
+tie["difference"] = tie.ledger - tie.documents
+tie
+```
+
+Accounts payable agrees to the cent. AP is a credit balance, so we flip
+its sign. The ledger here holds every entry, including January 2023,
+when the last December deliveries were billed. So we compare it with
+every voucher that is not yet paid. Duplicates are left out, because
+`post_to_ledger` leaves them out.
+
+Inventory agrees within a few cents. The ledger adds up issues that
+were rounded to the cent each month. The stock table values each item
+once, at the end. A difference of cents from rounding is normal. A
+difference of dollars would need a closer look.
+
+We are done with the scratch database, so we close it and delete the
+file.
+
+```{python}
+scratch.dispose()                    # close all connections to the file
+os.remove(scratch_file)
+print("Scratch database removed:", not os.path.exists(scratch_file))
+```
+
+## The sixteen questions
+
+The first edition grouped its sixteen questions into finance and
+supply chain. We keep the groups and the spirit of each question, and
+adapt the details to our data. Where our data cannot answer the
+original question, we say so and ask the closest question it can
+answer.
+
+| # | Question | Main tables |
+|---|---|---|
+| 1 | What would we save if a quarter of our sites closed? | `msr_line`, `po_line` |
+| 2 | How much freight did we pay, by supplier and year? | `voucher_header` |
+| 3 | How much sales tax and freight per dollar of goods? | `voucher_header` |
+| 4 | How did 2020 change cash paid to suppliers, and income? | `payment`, ledger |
+| 5 | Which UNSPSC family surged most in 2020? | `po_line`, `items` |
+| 6 | Which cleaning items were used above their 2019 average? | `stock_weekly` |
+| 7 to 9 | Most requested cleaning, essential and critical items | `msr_line`, `requisition_line` |
+| 10 | Did surgery items fall during the elective surgery pause? | `msr_line` |
+| 11 | What was bought together with ventilators? | `requisition_line` |
+| 12 | Did use of critical pharmacy medicines rise? | `msr_line`, `items` |
+| 13 | Which items were backordered most often, and for how long? | `msr_line` |
+| 14 | Which receipts came late, and from which suppliers? | `receipt_header`, `po_header` |
+| 15 | Who supplied the items whose demand rose most, and where? | `msr_line`, `suppliers` |
+| 16 | Which items had both higher demand and late receipts? | all of the above |
+
+### Finance
+
+#### Question 1: what would we save if a quarter of our sites closed?
+
+The first edition asked: if employees work from home, what would we
+save if a quarter of the locations closed? Cedar Valley Health has four
+sites that use supplies: two hospitals and two clinics. A quarter of
+four is one site. A simple **what-if** analysis closes the site that
+spends the least, and asks how much of the total spend goes away.
+
+Spend at a site has two parts. Supplies that DC1 issued to the site,
+from `msr_line`. And equipment bought for the site, from `po_line`
+lines on account 1500.
+
+```{python}
+q1 = query(engine, """
+WITH supplies AS (
+    SELECT h.to_location AS location, SUM(l.issued_value) AS spend
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    GROUP BY h.to_location
+), equipment AS (
+    SELECT location, SUM(amount) AS spend
+    FROM po_line
+    WHERE account = '1500'
+    GROUP BY location
+)
+SELECT s.location, s.spend AS supplies, COALESCE(e.spend, 0) AS equipment,
+       s.spend + COALESCE(e.spend, 0) AS total
+FROM supplies s LEFT JOIN equipment e ON e.location = s.location
+ORDER BY total
+""")
+q1["share_pct"] = q1.total / q1.total.sum() * 100
+closed = q1.iloc[0]
+print(q1.to_string(index=False))
+print(f"Close {closed.location}: about ${closed.total / 4:,.0f} a year, "
+      f"{closed.share_pct:.1f}% of supply and equipment spend")
+```
+
+```{python}
+#| label: fig-q1-site-share
+#| fig-cap: "Share of supply and equipment spend by site, 2019 to 2022. The smallest site, shown in amber, is the one a simple what-if would close."
+fig, ax = plt.subplots(figsize=(6, 3))
+colors = [AMBER if i == 0 else BLUE for i in range(len(q1))]
+ax.barh(q1.location, q1.share_pct, color=colors)
+for y, v in enumerate(q1.share_pct):
+    ax.text(v + 0.5, y, f"{v:.1f}%", va="center", color=NAVY)
+ax.set_title("Share of spend by site")
+ax.set_xlabel("Percent of supply and equipment spend")
+plt.show()
+```
+
+The answer is small. The two clinics spend only a few percent each,
+because the simulation sizes them at 0.15 of the Fresno hospital and
+they have only two departments. Closing the smallest one saves the
+amount printed above, on supplies alone.
+
+Treat this as a rough estimate, for three reasons. Patients of a closed
+clinic go to another site, so much of the demand moves instead of
+going away. The big savings of a closure are rent, payroll and
+utilities, and our ledger does not split those by site. And a closure
+has costs of its own. A real what-if joins this query with the ledger
+by location, and with patient volumes.
+
+#### Questions 2 and 3: freight and sales tax
+
+The first edition asked two questions about travel. Did road travel and
+lodging stay the same when air travel stopped in 2020? How much travel
+cost could go back to employees as an incentive? Our data has no travel
+expenses at all. Cedar Valley's simulation covers purchasing, not
+employee expenses. So we ask instead about the extra costs on supplier
+invoices: **freight**, the shipping charge a supplier adds to an
+invoice, and **sales tax**.
+
+```{python}
+q2 = query(engine, """
+SELECT v.supplier_id, s.name,
+       substr(CAST(v.invoice_date AS TEXT), 1, 4) AS year,
+       COUNT(*) AS invoices,
+       SUM(CASE WHEN v.freight > 0 THEN 1 ELSE 0 END) AS with_freight,
+       SUM(v.merchandise) AS merchandise, SUM(v.freight) AS freight, SUM(v.tax) AS tax
+FROM voucher_header v JOIN suppliers s ON s.supplier_id = v.supplier_id
+WHERE CAST(v.is_duplicate AS INTEGER) = 0
+  AND substr(CAST(v.invoice_date AS TEXT), 1, 4) IN ('2019', '2020', '2021', '2022')
+GROUP BY v.supplier_id, s.name, substr(CAST(v.invoice_date AS TEXT), 1, 4)
+ORDER BY v.supplier_id, year
+""")
+freight = q2.pivot_table(index="supplier_id", columns="year", values="freight", aggfunc="sum")
+freight.round(0)
+```
+
+```{python}
+#| label: fig-q2-freight
+#| fig-cap: "Freight paid by supplier and invoice year. Bluewater PPE Imports pays the most freight in 2020, the year of its largest orders."
+fig, ax = plt.subplots(figsize=(8, 3.6))
+freight.plot.bar(ax=ax, color=[GREY, AMBER, RED, BLUE], width=0.8)
+money_axis(ax)
+ax.set_title("Freight by supplier and year")
+ax.set_xlabel("")
+ax.set_ylabel("Freight on invoices")
+ax.tick_params(axis="x", rotation=30)
+ax.legend(title="Invoice year", ncol=4)
+plt.tight_layout()
+plt.show()
+```
+
+Question 2: freight follows the money. When Cedar Valley bought more
+in 2020 and 2021, freight rose with it, and most of all at Bluewater
+PPE Imports, the overseas PPE supplier. Freight falls back in 2022.
+
+Question 3 asks for tax and freight per dollar of goods. We use the
+same query result and add up by year.
+
+```{python}
+q3 = q2.groupby("year")[["invoices", "with_freight", "merchandise", "freight", "tax"]].sum()
+q3["freight_pct"] = q3.freight / q3.merchandise * 100
+q3["tax_pct"] = q3.tax / q3.merchandise * 100
+q3["share_with_freight"] = q3.with_freight / q3.invoices
+q3[["merchandise", "freight", "tax", "freight_pct", "tax_pct", "share_with_freight"]]
+```
+
+The tax column is zero in every year. That is a real answer, and a
+lesson. The simulation bills no sales tax: its suppliers put all tax in
+the price. Always look at a column before you build a report on it. A
+column that is always zero, or always empty, is common in ERP extracts.
+Freight is small: it is on a minority of invoices and adds well under
+one percent to the cost of goods. In the simulation a supplier adds
+freight of 1% to about 15 invoices in 100, and the output agrees.
+
+#### Question 4: how did 2020 change cash paid and income?
+
+The first edition asked about the loss in cash flow, income and revenue
+during 2020. We answer in two parts. First, cash paid to suppliers by
+month, from the `payment` table.
+
+```{python}
+q4 = query(engine, """
+SELECT substr(CAST(payment_date AS TEXT), 1, 7) AS month,
+       COUNT(*) AS payments, SUM(amount) AS paid, SUM(discount) AS discount
+FROM payment
+WHERE substr(CAST(payment_date AS TEXT), 1, 4) IN ('2019', '2020')
+GROUP BY substr(CAST(payment_date AS TEXT), 1, 7)
+ORDER BY month
+""")
+q4["year"] = q4.month.str[:4]
+q4["month_no"] = q4.month.str[5:7].astype(int)
+print(q4.groupby("year")[["payments", "paid", "discount"]].sum())
+```
+
+```{python}
+#| label: fig-q4-payments
+#| fig-cap: "Cash paid to suppliers by month, 2019 and 2020. Payments jump in April and May 2020, a few weeks after the panic orders of March. The simulation starts in January 2019, so the first payments fall in February."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+for year, color in [("2019", GREY), ("2020", AMBER)]:
+    g = q4[q4.year == year]
+    ax.plot(g.month_no, g.paid, marker="o", color=color, lw=2, label=year)
+money_axis(ax)
+ax.set_xticks(range(1, 13), ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
+ax.set_title("Cash paid to suppliers by month")
+ax.set_ylabel("Paid")
+ax.legend()
+plt.show()
+```
+
+Cash paid to suppliers in 2020 was far above 2019. The peak comes in
+spring, about a month after the panic orders, because Cedar Valley pays
+on 30 to 60 day terms. Part of the gap is that 2019 has no January
+payments, but most of it is more units at higher prices.
+
+Second, income. The ledger from the previous section is still in
+memory, so we use `income_statement()` from @sec-ch14 for each year.
+
+```{python}
+def year_income(year):
+    return income_statement(gl, date(year, 1, 1), date(year, 12, 31)).set_index("line").amount
+
+inc = pd.DataFrame({"2019": year_income(2019), "2020": year_income(2020)})
+inc["change"] = inc["2020"] - inc["2019"]
+lines = ["Inpatient Revenue", "Outpatient Revenue", "Total revenue", "Salaries and Wages",
+         "Medical and Surgical Supplies Expense", "Housekeeping and Paper Supplies Expense",
+         "Total expenses", "Net income"]
+(inc.loc[lines] / 1e6).round(2).rename(columns=lambda c: f"{c} ($M)")
+```
+
+Revenue went up in 2020, because inpatient revenue rises in a wave. But
+outpatient revenue fell during the surgery pause, and expenses rose
+faster than revenue: payroll for overtime and agency nurses, and supply
+costs. Net income fell. The supply lines are a small part of a
+hospital's costs next to payroll, but they rose the most in percent.
+
+### Supply chain
+
+#### Question 5: which UNSPSC family surged most in 2020?
+
+UNSPSC codes have four levels (@sec-ch06). The first two digits are the
+**segment**, the first four the **family**. We cut the family out of the
+code with `substr` and glue on four zeros with `||`, the SQL operator
+that joins two strings. Then we compare PO quantity and spend in 2019
+and 2020.
+
+```{python}
+q5 = query(engine, """
+SELECT substr(i.unspsc, 1, 4) || '0000' AS family,
+       substr(CAST(h.po_date AS TEXT), 1, 4) AS year,
+       SUM(l.qty) AS qty, SUM(l.amount) AS spend
+FROM po_line l
+JOIN po_header h ON h.po_id = l.po_id
+JOIN items i ON i.item_id = l.item_id
+WHERE substr(CAST(h.po_date AS TEXT), 1, 4) IN ('2019', '2020')
+GROUP BY substr(i.unspsc, 1, 4) || '0000', substr(CAST(h.po_date AS TEXT), 1, 4)
+""")
+titles = unspsc_codes().query("level == 'family'").set_index("code").title
+surge = q5.pivot_table(index="family", columns="year", values=["qty", "spend"])
+surge.columns = [f"{a}_{b}" for a, b in surge.columns]
+surge["qty_ratio"] = surge.qty_2020 / surge.qty_2019
+surge["spend_ratio"] = surge.spend_2020 / surge.spend_2019
+surge.insert(0, "title", titles.reindex(surge.index).values)
+surge = surge.sort_values("spend_ratio", ascending=False)
+surge[["title", "qty_ratio", "spend_ratio"]].head(6)
+```
+
+```{python}
+#| label: fig-q5-surge
+#| fig-cap: "PO spend in 2020 divided by PO spend in 2019, by UNSPSC family. A value of 2 means spend doubled. The gap between the two bars of a family is the price effect."
+top = surge.head(8).iloc[::-1]
+fig, ax = plt.subplots(figsize=(8, 4))
+y = np.arange(len(top))
+ax.barh(y - 0.2, top.qty_ratio, height=0.4, color=TEAL, label="Quantity")
+ax.barh(y + 0.2, top.spend_ratio, height=0.4, color=BLUE, label="Spend")
+ax.set_yticks(y, [f"{f} {t[:32]}" for f, t in zip(top.index, top.title)], fontsize=8)
+ax.axvline(1, color=GREY, lw=1)
+ax.set_title("2020 compared with 2019, by UNSPSC family")
+ax.set_xlabel("2020 / 2019")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+
+The answer depends on how you measure a surge, so we show both. By
+spend, the respiratory and medical apparel families grew most, because
+both the quantity and the price went up. By quantity, the families
+with gowns, gloves, hand sanitizer and soap lead. When the spend bar is
+much longer than the quantity bar, prices rose too. Chapter 19 takes
+spend apart in exactly this way.
+
+#### Question 6: which cleaning items were used above their 2019 average?
+
+A real ERP does not know true usage. It knows what DC1 issued to the
+departments. The `stock_weekly` table has one row per item and week,
+with `requested` and `issued`. We take the cleaning and disinfecting
+items for 2019 and 2020.
+
+```{python}
+q6 = query(engine, """
+SELECT w.week, w.item_id, i.description, w.requested, w.issued
+FROM stock_weekly w JOIN items i ON i.item_id = w.item_id
+WHERE i.category = :category
+  AND substr(CAST(w.week AS TEXT), 1, 4) IN ('2019', '2020')
+ORDER BY w.item_id, w.week
+""", category="Cleaning and Disinfecting")
+q6["week"] = pd.to_datetime(q6.week)
+issued = q6.pivot_table(index="week", columns="item_id", values="issued")
+avg_2019 = issued.loc["2019"].mean()
+ratio_2020 = issued.loc["2020"] / avg_2019
+names = q6.drop_duplicates("item_id").set_index("item_id").description
+pd.DataFrame({
+    "description": names,
+    "avg_week_2019": avg_2019.round(0),
+    "avg_week_2020": issued.loc["2020"].mean().round(0),
+    "weeks_above_2019_avg": (ratio_2020 > 1).sum(),
+    "peak_times_2019": ratio_2020.max().round(1),
+    "extra_units_2020": (issued.loc["2020"] - avg_2019).sum().round(0),
+})
+```
+
+```{python}
+#| label: fig-q6-cleaning
+#| fig-cap: "Weekly issues of cleaning items in 2020, as a multiple of each item's 2019 weekly average. All five items peak in March 2020 and stay above normal for most of the year."
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for (item_id, s), color in zip(ratio_2020.items(), [BLUE, TEAL, AMBER, NAVY, RED]):
+    ax.plot(s.index, s, color=color, lw=1.6, label=names[item_id][:30])
+ax.axhline(1, color=GREY, lw=1, ls="--")
+ax.set_title("Cleaning items issued in 2020")
+ax.set_ylabel("Times the 2019 weekly average")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+All five cleaning items were issued above their 2019 average in most
+weeks of 2020. The peak is in March, during the panic. Smaller rises
+come in July and December, with the next two waves. The last column gives the
+answer to "by how much": the extra units issued in 2020 compared with
+a year at the 2019 average.
+
+#### Questions 7 to 9: the most requested items
+
+Three questions of the first edition ask for the most requested items
+in three groups: cleaning supplies, essential items and critical items.
+Our `items` table has a `category` column and two flags, `essential`
+and `critical`. Departments request supplies from DC1 on MSRs. They
+request equipment on requisitions, which the auto replenishment
+(`AUTO_REPL`) does not make. One query stacks both kinds of request
+with `UNION ALL` and returns every item with its group columns. Then
+pandas picks the top items of each group.
+
+```{python}
+q7 = query(engine, """
+WITH requests AS (
+    SELECT item_id, qty FROM msr_line
+    UNION ALL
+    SELECT l.item_id, l.qty
+    FROM requisition_line l JOIN requisition_header h ON h.req_id = l.req_id
+    WHERE h.requester <> 'AUTO_REPL'
+)
+SELECT i.item_id, i.description, i.uom, i.category,
+       CAST(i.essential AS INTEGER) AS essential,
+       CAST(i.critical AS INTEGER) AS critical,
+       COUNT(*) AS request_lines, SUM(r.qty) AS qty_requested,
+       SUM(r.qty * i.standard_cost) AS value_at_standard
+FROM requests r JOIN items i ON i.item_id = r.item_id
+GROUP BY i.item_id, i.description, i.uom, i.category, i.essential, i.critical
+""")
+print(q7.groupby(["essential", "critical"]).item_id.count().rename("items"))
+cols = ["item_id", "description", "uom", "qty_requested", "value_at_standard"]
+```
+
+```{python}
+groups = {
+    "Q7 cleaning": (q7.category == "Cleaning and Disinfecting", "qty_requested"),
+    "Q8 essential": (q7.essential == 1, "qty_requested"),
+    "Q9 critical": (q7.critical == 1, "value_at_standard"),
+}
+for title, (mask, by) in groups.items():
+    print(f"--- {title}, ranked by {by}")
+    print(q7[mask].nlargest(5, by)[cols].to_string(index=False))
+```
+
+Question 7: hand sanitizer and disinfecting wipes are the most
+requested cleaning items. Question 8: most items are essential, so the
+essential list is led by the items every department uses every day,
+the two sizes of exam gloves.
+
+Question 9 needs care. Critical items come in very different units: a
+box of 50 masks, a case of IV bags, one ventilator. Counting units would
+put masks first and ventilators last. So we rank critical items by
+their value at standard cost: units times the normal price. Ranked that
+way, intensive care ventilators come near the top, even though only a
+few dozen were requested in four years. When you compare items with
+different units, compare money, not units.
+
+#### Question 10: did surgery items fall during the elective surgery pause?
+
+The first edition asked whether implants fell during COVID, a sign that
+cardiac and other planned surgery was delayed. Our item master has no
+implants. It does have two items that only Surgery (D120) uses:
+sterile surgical gloves and sterile surgical gowns. We let the database
+find them: items whose requests all come from D120. `HAVING` filters
+groups after `GROUP BY`, the way `WHERE` filters rows before it.
+
+```{python}
+q10 = query(engine, """
+WITH surgery_items AS (
+    SELECT l.item_id
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    GROUP BY l.item_id
+    HAVING MIN(h.department) = 'D120' AND MAX(h.department) = 'D120'
+)
+SELECT l.item_id, i.description, h.msr_date, SUM(l.qty_issued) AS issued
+FROM msr_line l
+JOIN msr_header h ON h.msr_id = l.msr_id
+JOIN items i ON i.item_id = l.item_id
+WHERE l.item_id IN (SELECT item_id FROM surgery_items)
+  AND substr(CAST(h.msr_date AS TEXT), 1, 4) IN ('2019', '2020')
+GROUP BY l.item_id, i.description, h.msr_date
+""")
+q10["week"] = pd.to_datetime(q10.msr_date).dt.to_period("W-SUN").dt.start_time
+weekly = q10.pivot_table(index="week", columns="description", values="issued", aggfunc="sum")
+start, end = ELECTIVE_PAUSE
+year = pd.DateOffset(years=1)
+pd.DataFrame({"same weeks of 2019": weekly.loc[start - year:end - year].mean(),
+              "8 weeks before the pause": weekly.loc[start - pd.Timedelta(weeks=8):start].iloc[:-1].mean(),
+              "during the pause": weekly.loc[start:end].mean()}).round(0)
+```
+
+MSRs are dated on different weekdays, so we put each one in its
+calendar week (Monday to Sunday) in pandas before we compare.
+
+```{python}
+#| label: fig-q10-surgery
+#| fig-cap: "Sterile surgical gloves and gowns issued to Surgery per week, January to July 2020. The shaded band is the elective surgery pause. The dashed lines are the 2019 weekly averages."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+part = weekly.loc["2020-01-01":"2020-07-31"]
+for (name, s), color in zip(part.items(), [BLUE, TEAL]):
+    ax.plot(s.index, s, color=color, lw=2, label=name)
+    ax.axhline(weekly.loc["2019", name].mean(), color=color, lw=1, ls="--")
+ax.axvspan(start, end, color=AMBER, alpha=0.18, lw=0, label="Elective surgery pause")
+ax.set_title("Surgery items issued per week, 2020")
+ax.set_ylabel("Units per week")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+Yes, they fell. During the pause, Surgery received about half of what
+it received in the eight weeks before. But they did not fall below
+2019. Two forces pushed in opposite directions. Sterile gloves and
+gowns are PPE, so the wave and the panic pushed their use up. The pause
+pushed it down. A planner who looks at one force only gets the wrong
+answer. Real implant data would show the pause more clearly, because
+implants have no wave effect.
+
+#### Question 11: what was bought together with ventilators?
+
+To find items bought together, we first look for items on the same
+purchase order. One query settles it fast:
+
+```{python}
+query(engine, """
+SELECT MAX(lines) AS most_lines_on_one_po
+FROM (SELECT po_id, COUNT(*) AS lines FROM po_line GROUP BY po_id) per_po
+""")
+```
+
+Every PO in the simulation has exactly one line, and so does every
+requisition. So nothing shares a PO with a ventilator. This is a fact
+about our data, and many real ERPs look the same for capital equipment:
+each large item gets its own requisition and its own approval. So we
+widen "together" to "at the same site in the same month". The query
+pairs every ventilator requisition with the other department
+requisitions of its site and month.
+
+```{python}
+q11 = query(engine, """
+WITH vent AS (
+    SELECT h.req_id, h.location, substr(CAST(h.req_date AS TEXT), 1, 7) AS month
+    FROM requisition_header h
+    JOIN requisition_line l ON l.req_id = h.req_id
+    JOIN items i ON i.item_id = l.item_id
+    WHERE i.category = 'Equipment' AND i.description LIKE 'Ventilator%'
+), other AS (
+    SELECT h.req_id, h.location, substr(CAST(h.req_date AS TEXT), 1, 7) AS month, l.item_id
+    FROM requisition_header h JOIN requisition_line l ON l.req_id = h.req_id
+    WHERE h.requester <> 'AUTO_REPL'
+)
+SELECT o.item_id, i.description,
+       COUNT(DISTINCT v.req_id) AS ventilator_reqs, COUNT(DISTINCT o.month) AS months
+FROM vent v
+JOIN other o ON o.location = v.location AND o.month = v.month AND o.req_id <> v.req_id
+JOIN items i ON i.item_id = o.item_id
+GROUP BY o.item_id, i.description
+ORDER BY ventilator_reqs DESC
+""")
+q11
+```
+
+Bedside pulse oximeters, infusion pumps and wheelchairs show up in the
+same site and month as ventilators. So do ventilators of the other
+kind: an intensive care ventilator and a transport ventilator ordered
+in the same month. The counts are small, so read this as a hint, not a
+rule. Supplies that go with a ventilator, such as HME filters, come
+through DC1 on their own schedule, so no key links them to a
+ventilator order. Chapter 24 asks the "bought together" question
+properly, with market basket analysis.
+
+#### Question 12: did use of critical pharmacy medicines rise?
+
+The first edition asked about **controlled substances**: drugs such as
+opioids that the law tracks closely. Our sample has no controlled
+substance data. It has three pharmacy items on inventory account 1230,
+and two of them are flagged critical: heparin, a blood thinner, and
+dexamethasone, a steroid.
+
+```{python}
+q12 = query(engine, """
+SELECT l.item_id, i.description, CAST(i.critical AS INTEGER) AS critical,
+       substr(CAST(h.msr_date AS TEXT), 1, 7) AS month,
+       SUM(l.qty) AS asked, SUM(l.qty_issued) AS issued
+FROM msr_line l
+JOIN msr_header h ON h.msr_id = l.msr_id
+JOIN items i ON i.item_id = l.item_id
+WHERE i.account = '1230'
+GROUP BY l.item_id, i.description, i.critical, substr(CAST(h.msr_date AS TEXT), 1, 7)
+""")
+q12["quarter"] = pd.PeriodIndex(q12.month, freq="M").asfreq("Q")
+by_quarter = q12.pivot_table(index="quarter", columns="description", values="issued", aggfunc="sum")
+print(q12.drop_duplicates("item_id").sort_values("item_id")[["item_id", "description", "critical"]].to_string(index=False))
+by_quarter.loc["2019Q1":"2021Q2"]
+```
+
+```{python}
+#| label: fig-q12-pharmacy
+#| fig-cap: "Pharmacy items issued per quarter. Dexamethasone rises with the waves from mid-2020. Heparin and acetaminophen rise only in the first months of 2020 and in winter."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+x = by_quarter.index.astype(str)
+for (name, s), color in zip(by_quarter.items(), [AMBER, RED, BLUE]):
+    ax.plot(x, s, marker="o", color=color, lw=2, label=name)
+ax.set_title("Pharmacy items issued per quarter")
+ax.set_ylabel("Units issued")
+ax.tick_params(axis="x", rotation=60, labelsize=8)
+ax.legend(fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+Dexamethasone stands out. Its use follows the waves from the second
+half of 2020: the simulation starts that link in June 2020, the week a
+large trial reported that the drug helps very sick patients. Heparin
+rises in early 2020 and in winter, like most items, but it does not
+follow the later waves. A pharmacy buyer who watched this query each
+quarter would have seen the dexamethasone change within weeks.
+
+#### Question 13: which items were backordered most often, and for how long?
+
+An MSR is **backordered** when DC1 cannot issue the full quantity of a
+line. In the data, `qty_issued` is less than `qty`, and the header's
+`status` is `backordered`. The query returns every short line. Pandas
+then counts the short lines per item and finds the longest run of
+weeks in a row with a shortage.
+
+```{python}
+q13 = query(engine, """
+SELECT l.item_id, i.description, h.msr_date, h.to_location,
+       l.qty, l.qty_issued, l.qty - l.qty_issued AS short
+FROM msr_line l
+JOIN msr_header h ON h.msr_id = l.msr_id
+JOIN items i ON i.item_id = l.item_id
+WHERE l.qty_issued < l.qty
+""")
+q13["week"] = pd.to_datetime(q13.msr_date).dt.to_period("W-SUN").dt.start_time
+
+def longest_run(weeks):
+    """Most weeks in a row with at least one short line."""
+    w = pd.Series(sorted(weeks.unique()))
+    new_run = w.diff() != pd.Timedelta(weeks=1)
+    return int(new_run.cumsum().value_counts().max())
+
+backorders = (q13.groupby(["item_id", "description"])
+              .agg(short_lines=("qty", "size"), units_short=("short", "sum"),
+                   weeks_short=("week", "nunique"), longest_run_weeks=("week", longest_run))
+              .sort_values("short_lines", ascending=False).reset_index())
+backorders.head(8)
+```
+
+```{python}
+#| label: fig-q13-backorders
+#| fig-cap: "Items with the most backordered MSR lines, 2019 to 2022. The number at the end of each bar is the longest run of weeks in a row with a shortage."
+top = backorders.head(10).iloc[::-1]
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.barh(top.description.str[:34], top.short_lines, color=RED, alpha=0.85)
+for y, (n, run) in enumerate(zip(top.short_lines, top.longest_run_weeks)):
+    ax.text(n + 1, y, f"{run} wk", va="center", fontsize=8, color=NAVY)
+ax.set_title("Most backordered items")
+ax.set_xlabel("Short MSR lines")
+plt.tight_layout()
+plt.show()
+```
+
+The PPE items from Bluewater PPE Imports top the list: surgical masks,
+isolation gowns, exam gloves and N95 respirators. They were short most
+often, and the longest runs lasted about two months. Cleaning items
+come next, with shorter runs. Paper products were short only for a few
+weeks in March 2020: the panic emptied the shelves, and the local
+supplier refilled them quickly. Chapter 20 follows each backlog from
+start to end.
+
+#### Question 14: which receipts came late?
+
+A receipt is late when it takes longer than normal to arrive. We need a
+normal lead time for each supplier. Our `suppliers` table has terms and
+discounts, but no lead time column. So we use the data: the normal lead
+time of a supplier is its **median** lead time on 2019 POs, a calm year.
+The median is the middle value when you sort them, so a few very long
+waits do not move it.
+
+The query returns one row per receipt with its PO date. The days in
+between we compute in pandas, as our portable SQL rules say.
+
+```{python}
+q14 = query(engine, """
+SELECT r.receipt_id, r.receipt_date, h.po_id, h.po_date, h.supplier_id, s.name
+FROM receipt_header r
+JOIN po_header h ON h.po_id = r.po_id
+JOIN suppliers s ON s.supplier_id = h.supplier_id
+""")
+q14["receipt_date"] = pd.to_datetime(q14.receipt_date)
+q14["po_date"] = pd.to_datetime(q14.po_date)
+q14["lead_days"] = (q14.receipt_date - q14.po_date).dt.days
+q14["po_year"] = q14.po_date.dt.year
+normal = q14[q14.po_year == 2019].groupby("supplier_id").lead_days.median()
+q14["late"] = q14.lead_days > q14.supplier_id.map(normal) + 7
+late_share = q14.pivot_table(index=["supplier_id", "name"], columns="po_year",
+                             values="late", aggfunc="mean")
+late_share.insert(0, "normal_days", normal.values)
+late_share.round(2)
+```
+
+Our rule: a receipt is **late** if it arrives more than seven days after
+the supplier's normal lead time. A buyer can live with a few days. A
+week or more means a stockout risk.
+
+```{python}
+#| label: fig-q14-late
+#| fig-cap: "Share of receipts that came more than a week later than normal, by supplier and PO year. Bluewater PPE Imports is late on most receipts in 2020 and 2021. Valley Medical Distributors and Meridian Pharma Wholesale are rarely late."
+shares = late_share.drop(columns="normal_days").reset_index(level="name", drop=True)
+fig, ax = plt.subplots(figsize=(8, 3.6))
+(shares * 100).plot.bar(ax=ax, color=[GREY, AMBER, RED, BLUE], width=0.8)
+ax.set_title("Late receipts by supplier and year")
+ax.set_xlabel("")
+ax.set_ylabel("Percent of receipts late")
+ax.tick_params(axis="x", rotation=30)
+ax.legend(title="PO year", ncol=4)
+plt.tight_layout()
+plt.show()
+```
+
+In 2019 almost nothing is late, which is what "normal" means. In 2020
+Bluewater PPE Imports is late on more than eight receipts in ten.
+Tri-County Biomedical Equipment and Granite State Respiratory, the
+equipment and respiratory suppliers, are late on half or more. Valley
+Medical Distributors and Meridian Pharma Wholesale stay close to
+normal. Chapter 25 tries to predict
+these late deliveries before they happen, and chapter 27 predicts lead
+times.
+
+#### Question 15: who supplied the items whose demand rose most, and where?
+
+Demand here means what departments asked for on MSRs. One query adds up
+the requested quantity per item and site for 2019 and 2020, and joins
+the supplier. Every item in our data has one supplier, the one on the
+item master, so the join is simple. The `CASE WHEN` inside `SUM` puts
+each line in the column of its year.
+
+```{python}
+q15 = query(engine, """
+WITH asked AS (
+    SELECT l.item_id, h.to_location AS location,
+           SUM(CASE WHEN substr(CAST(h.msr_date AS TEXT), 1, 4) = '2019' THEN l.qty ELSE 0 END) AS qty_2019,
+           SUM(CASE WHEN substr(CAST(h.msr_date AS TEXT), 1, 4) = '2020' THEN l.qty ELSE 0 END) AS qty_2020
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    GROUP BY l.item_id, h.to_location
+)
+SELECT a.item_id, i.description, a.location, a.qty_2019, a.qty_2020,
+       s.supplier_id, s.name AS supplier, s.city, s.state
+FROM asked a
+JOIN items i ON i.item_id = a.item_id
+JOIN suppliers s ON s.supplier_id = i.supplier_id
+""")
+key = ["item_id", "description", "supplier", "city", "state"]
+demand = q15.groupby(key)[["qty_2019", "qty_2020"]].sum().reset_index()
+demand["demand_ratio"] = demand.qty_2020 / demand.qty_2019
+sites = q15.pivot_table(index="item_id", columns="location", values="qty_2020", aggfunc="sum")
+site_pct = (sites.div(sites.sum(axis=1), axis=0) * 100).round(0)
+top15 = demand.nlargest(8, "demand_ratio").merge(site_pct, left_on="item_id", right_index=True)
+top15[["description", "supplier", "city", "state", "demand_ratio", "FRE", "SAC", "BAK", "MOD"]]
+```
+
+The location columns show each site's percent of the 2020 requests.
+
+The items whose requests rose most in 2020 are PPE: isolation gowns,
+masks, exam gloves, N95 respirators and patient gowns, almost three
+times the 2019 requests. Five of the top items come from one supplier,
+Bluewater PPE Imports in Oakland. That is a **concentration risk**:
+when one supplier serves many of your most needed items, one late ship
+hurts everywhere. The Fresno hospital asks for more than half of every
+item and Sacramento for about a third. So a shortage hits Fresno first
+and hardest. Chapter 21 draws these links as a network of suppliers,
+items and sites.
+
+#### Question 16: which items had both higher demand and late receipts?
+
+The last question puts the two risks together. An item whose demand
+rose is a risk. An item whose receipts came late is a risk. An item with
+both is the riskiest of all: more need, less supply. The query brings
+each item's demand change and its 2020 receipts into one result.
+
+```{python}
+q16 = query(engine, """
+WITH demand AS (
+    SELECT l.item_id,
+           SUM(CASE WHEN substr(CAST(h.msr_date AS TEXT), 1, 4) = '2019' THEN l.qty ELSE 0 END) AS qty_2019,
+           SUM(CASE WHEN substr(CAST(h.msr_date AS TEXT), 1, 4) = '2020' THEN l.qty ELSE 0 END) AS qty_2020
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    GROUP BY l.item_id
+)
+SELECT d.item_id, i.description, d.qty_2019, d.qty_2020,
+       p.supplier_id, s.name AS supplier, s.city, s.state,
+       r.receipt_id, p.po_date, r.receipt_date
+FROM demand d
+JOIN items i ON i.item_id = d.item_id
+JOIN po_line pl ON pl.item_id = d.item_id
+JOIN po_header p ON p.po_id = pl.po_id
+JOIN receipt_header r ON r.po_id = p.po_id
+JOIN suppliers s ON s.supplier_id = p.supplier_id
+WHERE substr(CAST(p.po_date AS TEXT), 1, 4) = '2020'
+""")
+q16["lead_days"] = (pd.to_datetime(q16.receipt_date) - pd.to_datetime(q16.po_date)).dt.days
+q16["late"] = q16.lead_days > q16.supplier_id.map(normal) + 7
+risk = (q16.groupby(["item_id", "description", "supplier", "city", "state"])
+        .agg(qty_2019=("qty_2019", "first"), qty_2020=("qty_2020", "first"),
+             receipts=("receipt_id", "count"), late_share=("late", "mean"),
+             median_lead=("lead_days", "median"))
+        .reset_index())
+risk["demand_ratio"] = risk.qty_2020 / risk.qty_2019
+```
+
+We use the normal lead times from question 14, so "late" means the
+same thing in both answers. Now a simple rule for the riskiest list:
+demand at least doubled, and at least three receipts in ten were late.
+
+```{python}
+riskiest = risk[(risk.demand_ratio >= 2) & (risk.late_share >= 0.3)]
+print(riskiest.sort_values("late_share", ascending=False)
+      [["description", "supplier", "state", "demand_ratio", "late_share", "median_lead"]]
+      .to_string(index=False))
+```
+
+```{python}
+#| label: fig-q16-risk
+#| fig-cap: "Every requested item in 2020: demand change against the share of late receipts. Items in the shaded corner had both: demand at least doubled and at least 30% of receipts late. Red points are from Bluewater PPE Imports."
+fig, ax = plt.subplots(figsize=(8, 4.5))
+ax.axvspan(2, risk.demand_ratio.max() + 0.2, ymin=0.3 / 1.0, color=AMBER, alpha=0.12, lw=0)
+colors = np.where(risk.supplier == "Bluewater PPE Imports", RED, BLUE)
+ax.scatter(risk.demand_ratio, risk.late_share, c=colors, s=40, alpha=0.8)
+for _, r in riskiest.iterrows():
+    ax.annotate(r.description[:22], (r.demand_ratio, r.late_share), fontsize=7,
+                xytext=(4, 3), textcoords="offset points", color=NAVY)
+ax.set_ylim(0, 1)
+ax.set_title("Demand change and late receipts, 2020")
+ax.set_xlabel("Requests 2020 / requests 2019")
+ax.set_ylabel("Share of receipts late")
+plt.tight_layout()
+plt.show()
+```
+
+This is the list the supply chain director should read first. The
+Bluewater PPE items sit in the top right corner: their requests nearly
+tripled and most receipts were late. The respiratory items from Granite
+State and some cleaning items from Clearbrook follow. Items from the
+local distributors also had more demand, but their receipts came on
+time, so they stay low in the chart.
+
+This list is the "billion dollar toilet paper" question of @sec-ch01,
+answered with data. The signs were in the ERP: demand rising, receipts
+slipping, the same supplier behind both. A team with this query on a
+weekly schedule would have seen the risk early. Part 5 goes one step
+further and tries to predict it.
+
+::: {.callout-tip title="In the real world"}
+In a large ERP, analysts rarely query the live transaction tables. A
+busy ERP database serves buyers and AP clerks all day, and a heavy
+report slows them down. Most companies copy the data each night into a
+separate reporting database or **data warehouse**, often Postgres, and
+run their questions there. That is what we did in this chapter: the
+simulation is our ERP, and the Postgres database is our reporting copy.
+
+Real data also brings questions our clean data does not ask. Which unit
+of measure is on the PO line? Was the receipt entered on the day the
+truck came? Is this supplier the same as that one with a different
+name? Write those checks in SQL, run them after every load, and stop
+when one fails.
+:::
+
+## What Part 4 does next
+
+We now have the data in a database and a habit of asking questions
+with SQL. The rest of Part 4 builds on that.
+
+- @sec-ch19 takes spend apart: by category, supplier, department and
+  site, and into price and volume, the gap we saw in question 5.
+- @sec-ch20 follows delays and backlogs through the procurement
+  pipeline, from request to payment, and asks how long each step takes.
+- @sec-ch21 loads suppliers, items and sites into Neo4j, a graph
+  database, and looks at the network behind questions 15 and 16.
+- @sec-ch22 turns the best of these queries into dashboards that a
+  buyer opens every Monday morning.
+
+## Summary
+
+- Four years of simulated documents, about 140,000 rows, now live in a
+  database. A database gives many people one copy of the data, a
+  common language (SQL) and keys that the database checks.
+- One environment variable, `P2P_DATABASE_URL`, picks Postgres. Without
+  it, `get_engine()` uses the SQLite file `cedar_valley.db`.
+  `ensure_loaded()` loads the simulation once per database. The book's
+  GitHub Actions workflow starts Postgres, so the website runs every
+  query on Postgres.
+- `load_simulation()` drops old tables children first, writes new ones
+  parents first in chunks, adds primary keys (a unique index on
+  SQLite) and, on Postgres, thirteen foreign keys. Orphan checks in SQL
+  work on both.
+- Book 1's ledger tables fit in the same database. A SQL query ties
+  accounts payable to the unpaid vouchers to the cent, and inventory to
+  the stock table within cents of rounding. `save_ledger` refuses to
+  save the same entries twice.
+- The sixteen questions each take one SQL query. Portable SQL turns
+  dates into text for years and months, casts booleans to integers and
+  leaves date arithmetic to pandas.
+- The answers tell one story: PPE and cleaning demand rose two to three
+  times in 2020, the overseas PPE supplier was late on most receipts,
+  and the items with both problems were the ones that ran short.
+
+## Try it yourself
+
+1. Change question 1 to close the smallest *hospital* instead of the
+   smallest site. How much of the spend goes away? Why is this
+   what-if even rougher than the clinic one?
+2. Write one SQL query that shows, for each supplier and year, the
+   number of vouchers with a match exception and their total. Use
+   `CAST(match_exception AS INTEGER) = 1`. Run it on SQLite, and on
+   Postgres if you have one.
+3. Question 14 uses "more than seven days after normal" as the rule
+   for late. Change it to "more than twice the normal lead time". Which
+   supplier's late share changes most, and why?
+4. Repeat question 16 for 2021 instead of 2020. Use the same normal
+   lead times. Which items leave the riskiest list, and which join it?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Database | A program that stores data in tables and answers questions about it |
+| SQL | Structured Query Language, the language for asking a relational database questions |
+| Relational database | A database of tables linked by keys |
+| SQLite | A database in a single file, with no server |
+| Postgres | A database server that many users can use at once |
+| Environment variable | A named setting that the operating system gives to programs |
+| Database URL | One string that names the kind of database, where it is and how to log in |
+| Engine | SQLAlchemy's connection to one database |
+| Common table expression (CTE) | A named step inside a query, written with `WITH` |
+| Parameter | A value passed to a query separately, written `:name` in the SQL |
+| Parent and child table | A child row points to a parent row with a key |
+| Primary key | The column or columns that name one row |
+| Composite key | A primary key with more than one column |
+| Unique index | A lookup list that also refuses duplicate keys |
+| Foreign key | A rule that a value in a child table must exist in a parent table |
+| Chunk | A group of rows written in one `INSERT` statement |
+| Scratch database | A temporary database that we delete after use |
+| Trial balance | The balance of every account; it must add up to zero |
+| What-if analysis | A rough estimate of what would change under a made-up decision |
+| Freight | The shipping charge a supplier adds to an invoice |
+| Backordered | An MSR line that DC1 could only fill in part |
+| Median | The middle value of a sorted list |
+| Concentration risk | When one supplier serves many of your most needed items |
+| Data warehouse | A separate database for reporting, copied from the ERP |

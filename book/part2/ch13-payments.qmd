@@ -1,0 +1,695 @@
+# Payments and payment runs {#sec-ch13}
+
+**In this chapter**
+
+- The four ways a hospital pays a supplier (ACH, check, wire and card), and what each one costs.
+- Payment terms, due dates and the weekly payment run.
+- The math of an early payment discount, and why paying early can beat cash in the bank.
+- A payment proposal, a payment run, a partial payment and a supplier on hold, all posted to the ledger.
+- A cash requirements forecast, and the controls that stop payment fraud.
+
+## "Which bills must we pay today?"
+
+It is Friday, 17 April 2020, at Cedar Valley Health. A treasury analyst
+opens the cash report before eight in the morning. The news is not good.
+
+About a month ago, hospitals across the country stopped planned
+surgeries.
+Beds had to stay free for COVID-19 patients. Planned surgery is one of
+the main sources of a hospital's income, so money coming in fell fast.
+
+At the same time, money going out rose. Masks, gowns and gloves cost
+much more than a year ago. Suppliers asked for higher prices, and the
+supply chain team paid them, because nurses needed the protection.
+Cedar Valley also bought ten intensive care ventilators in March.
+
+At nine, the chief financial officer (**CFO**) calls. The question is
+short:
+
+> "Which bills must we pay today, and which can wait?"
+
+The analyst cannot answer from the bank balance alone. The answer lives
+in accounts payable. It needs the list of posted vouchers, their due
+dates, their discounts, and any supplier that is blocked. The ERP job
+that builds this list and pays it is the **payment run**. In this
+chapter we build one, run it twice, and look at every journal line it
+posts.
+
+## How a hospital pays a supplier
+
+A **payment** is the step that settles a debt. Cedar Valley owes a
+supplier money because a voucher was posted (@sec-ch11). The payment
+sends cash to the supplier and removes the debt from accounts payable.
+
+The cash can travel in four ways. Each **payment method** has its own
+cost, speed and fraud risk.
+
+| Method | What it is | Typical cost to the payer | Speed | Fraud risk |
+|---|---|---|---|---|
+| ACH | An electronic transfer through the US Automated Clearing House network | Well under a dollar to about $1.50 | 1 to 2 business days (same day is possible) | Medium: thieves try to change the supplier's bank account |
+| Check | A paper order to the bank, printed and mailed | Several dollars once you count paper, postage, printing and staff time | 5 to 10 days by mail, then the check must clear | High: checks are stolen, copied and changed |
+| Wire | A same-day bank-to-bank transfer | About $15 to $50 per wire | Same day | High: a wire is final and very hard to recall |
+| Card | A purchasing card or a virtual card number for one payment | Often free; many banks even pay the buyer a small rebate. The supplier pays a card fee | Same day to a few days | Low: card networks have dispute rules |
+
+Most hospitals pay most suppliers by ACH. It is cheap, fast enough and
+easy to automate. Checks remain for small suppliers who never sent bank
+details. Wires are for urgent or very large payments. Cards suit small,
+frequent purchases, and some suppliers refuse them because of the fee.
+
+The cost numbers are typical ranges, not quotes. Your bank charges its
+own prices. The order between the methods is what matters: wires cost
+the most, ACH the least, and checks are the slowest and the easiest to
+steal.
+
+## Payment terms and the payment run
+
+Every supplier has **payment terms**: the rule that says when an invoice
+is due. Cedar Valley's suppliers use three kinds of terms.
+
+| Terms | Meaning | Supplier at Cedar Valley |
+|---|---|---|
+| Net 30 | Pay the full amount within 30 days of the invoice date | Sierra Paper, Bluewater PPE, Clearbrook |
+| Net 45, net 60 | The same, with 45 or 60 days | Valley Medical, Tri-County (45), Granite State (60) |
+| 2/10 net 30 | Take 2% off if you pay within 10 days; otherwise pay in full by day 30 | Harborview Surgical |
+| 1/15 net 30 | Take 1% off if you pay within 15 days; otherwise pay in full by day 30 | Meridian Pharma |
+
+The **due date** is the invoice date plus the net days. The **discount
+date** is the invoice date plus the discount days. Between the invoice
+date and the discount date is the **discount window**.
+
+Nobody pays invoices one at a time. Accounts payable collects them and
+pays them in a **payment run**: a batch job that runs on a fixed day.
+Cedar Valley runs it every Friday. Each run has two dates:
+
+- The **run date** is the day the money leaves the bank.
+- The **pay-through date** is the last due date this run must cover.
+  Cedar Valley uses the day before the next run, so nothing falls
+  between two runs. For the run on Friday 17 April, the pay-through
+  date is Thursday 23 April.
+
+A voucher joins a run if it is due on or before the pay-through date,
+or if its discount window is still open on the run date. The first rule
+keeps the hospital from paying late. The second rule keeps it from
+losing a discount.
+
+The run first builds a **payment proposal**: the list of vouchers it
+plans to pay, with amounts and discounts. A person reviews the list,
+removes or changes lines, and approves it. Only then does the run pay.
+@fig-payment-run-flow shows the whole run.
+
+```{mermaid}
+%%| label: fig-payment-run-flow
+%%| fig-cap: "A weekly payment run. The system proposes, a person reviews, a second person approves the bank file, and each payment posts a journal entry."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Posted vouchers in accounts payable"] --> B{"Due by pay-through date or inside discount window?"}
+  B -- "No" --> W["Wait for a later run"]
+  B -- "Yes" --> C["Payment proposal"]
+  C --> D{"Supplier on hold?"}
+  D -- "Yes" --> H["Listed but blocked"]
+  D -- "No" --> E["Treasury review: remove lines or pay part"]
+  E --> F["Second person approves the payment file"]
+  F --> G["Bank file sent: ACH, check list, wire"]
+  G --> J["Journal: Dr AP 2000, Cr cash 1000, Cr discounts 6720"]
+  J --> K["Voucher status paid or partially paid"]
+  K --> R["Reconcile AP to the general ledger"]
+```
+
+## The math of an early payment discount
+
+@sec-ch07 met the terms "2/10 net 30" when we set up suppliers. Here we
+look at the money side. Is a 2% discount worth paying 20 days early?
+
+Two percent sounds small. But you earn it for giving up your cash for
+only 20 days. To compare it with a bank's interest rate, we turn it
+into a yearly rate, the same formula as in @sec-ch07:
+
+$$
+r = \frac{d}{1 - d} \times \frac{365}{N - n}
+$$
+
+- $r$ is the **annualized return**: the discount as a yearly interest rate.
+- $d$ is the discount as a fraction (2% is $0.02$).
+- $N$ is the net days (30). This is the last day you may pay in full.
+- $n$ is the discount days (10). This is the last day you may take the discount.
+- $N - n$ is how many days earlier you pay to get the discount.
+- We divide by $1 - d$ because you really pay $98$ to save $2$, not $100$.
+
+For 2/10 net 30, the result is about 37% a year. In April 2020, US
+banks paid almost no interest on cash. The central bank had cut its
+rate to near zero in March. Even a bank loan cost only a few percent.
+So a hospital that has the cash, or can borrow it cheaply, should take
+every 2/10 discount. Paying early is an investment that returns 37%.
+
+The same formula in Python, for both discount suppliers:
+
+```{python}
+def annualized_return(d, net_days, discount_days):
+    """The early payment discount as a yearly rate."""
+    return d / (1 - d) * 365 / (net_days - discount_days)
+
+for terms, d, net, disc in [("2/10 net 30 (Harborview)", 0.02, 30, 10),
+                            ("1/15 net 30 (Meridian)", 0.01, 30, 15)]:
+    print(f"{terms:26} {annualized_return(d, net, disc):6.1%} a year")
+```
+
+Meridian's 1/15 net 30 is still worth about 24.6% a year. Both beat any
+savings account by far.
+
+There is one exception. When cash is so short that the hospital might
+miss payroll, the discount must wait. A 37% return means nothing if the
+nurses are not paid. That is why the CFO asks the question every week,
+and why a person reviews every proposal.
+
+## Six weeks of purchases
+
+Now we need data. We start a fresh Cedar Valley Health with
+`new_cedar_valley()`. It gives a ledger with opening balances and loads
+every supplier and item.
+
+Real suppliers have bank details on file. Our sample suppliers have an
+empty `remit_to` field, so we give each one a masked account number
+first. We store only the last four digits, never the full number.
+
+```{python}
+import dataclasses
+from datetime import date, timedelta
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_p2p import Receipt, SupplierInvoice
+from erp_p2p.sample_data import new_cedar_valley
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+gl, p2p = new_cedar_valley()
+
+for n, (sid, s) in enumerate(sorted(p2p.suppliers.items())):
+    p2p.add_supplier(dataclasses.replace(s, remit_to=f"ACH ****{4811 + 37 * n}"))
+
+pd.DataFrame([{"supplier_id": s.supplier_id, "name": s.name, "net_days": s.payment_terms_days,
+               "discount": f"{s.discount_pct:.0%}/{s.discount_days}" if s.discount_pct else "",
+               "remit_to": s.remit_to} for s in p2p.suppliers.values()])
+```
+
+Next, a small helper does one full purchase: a purchase order, a
+receipt two days before the invoice, and the supplier's invoice. The
+invoice matches the PO, so it posts at once. @sec-ch09 to @sec-ch12
+explain each of these steps. Here we only need the posted vouchers.
+
+```{python}
+def buy(n, inv_date, supplier_id, dept, loc, lines):
+    """PO, receipt and posted voucher for one purchase. lines: (item_id, qty, price)."""
+    po = p2p.create_po(f"PO-{100400 + n}", inv_date - timedelta(days=10), supplier_id,
+                       buyer="buyer.supply")
+    for item_id, qty, price in lines:
+        po.add(item_id, qty, price, p2p.account_for(p2p.items[item_id]), dept, loc)
+    rcv = Receipt(f"RCV-{50400 + n}", inv_date - timedelta(days=2), po)
+    inv = SupplierInvoice(f"VCH-{20500 + n}", f"INV-{inv_date:%y%m%d}-{n:02d}",
+                          inv_date, p2p.suppliers[supplier_id], po)
+    for line_no, (item_id, qty, price) in enumerate(lines, start=1):
+        rcv.add(line_no, qty)
+        inv.add(line_no, qty, price)
+    p2p.receive(rcv)
+    return p2p.enter_invoice(inv)
+```
+
+Here are 21 purchases from 3 March to 15 April 2020. Look at the prices.
+N95 respirators have a standard cost of $24 a box, but Bluewater now
+charges $36. Isolation gowns went from $62 to $95 a case, and surgical
+masks from $6.50 to $14 a box. The ventilators are the big one: ten at
+$28,500, or $285,000 on one invoice.
+
+```{python}
+D = date
+PURCHASES = [  # n, invoice date, supplier, department, location, lines
+    (1,  D(2020, 3, 3),  "SUP-0101", "D310", "DC1", [("ITM-10001", 150, 58.00)]),
+    (2,  D(2020, 3, 4),  "SUP-0102", "D410", "DC1", [("ITM-30004", 400, 27.50)]),
+    (3,  D(2020, 3, 5),  "SUP-0103", "D120", "DC1", [("ITM-20003", 120, 46.00)]),
+    (4,  D(2020, 3, 6),  "SUP-0108", "D130", "FRE", [("ITM-50001", 10, 28500.00)]),
+    (5,  D(2020, 3, 10), "SUP-0105", "D410", "DC1", [("ITM-20005", 500, 36.00)]),
+    (6,  D(2020, 3, 11), "SUP-0106", "D210", "DC1", [("ITM-60002", 200, 74.00)]),
+    (7,  D(2020, 3, 12), "SUP-0107", "D310", "DC1", [("ITM-10008", 1500, 15.80)]),
+    (8,  D(2020, 3, 17), "SUP-0104", "D130", "DC1", [("ITM-40002", 300, 118.00)]),
+    (9,  D(2020, 3, 18), "SUP-0105", "D410", "DC1", [("ITM-20006", 400, 95.00)]),
+    (10, D(2020, 3, 19), "SUP-0102", "D410", "DC1", [("ITM-30003", 250, 64.00)]),
+    (11, D(2020, 3, 20), "SUP-0103", "D130", "DC1", [("ITM-30006", 150, 96.00)]),
+    (12, D(2020, 3, 24), "SUP-0101", "D310", "DC1", [("ITM-10002", 200, 41.50),
+                                                     ("ITM-10001", 100, 58.00)]),
+    (13, D(2020, 3, 25), "SUP-0105", "D410", "DC1", [("ITM-20004", 3000, 14.00)]),
+    (14, D(2020, 3, 26), "SUP-0108", "D130", "SAC", [("ITM-50003", 20, 3200.00)]),
+    (15, D(2020, 4, 1),  "SUP-0106", "D210", "DC1", [("ITM-60003", 300, 33.00)]),
+    (16, D(2020, 4, 2),  "SUP-0104", "D130", "DC1", [("ITM-40001", 400, 52.00)]),
+    (17, D(2020, 4, 13), "SUP-0103", "D120", "DC1", [("ITM-20007", 150, 102.00)]),
+    (18, D(2020, 4, 9),  "SUP-0107", "D310", "DC1", [("ITM-10005", 1200, 21.50)]),
+    (19, D(2020, 4, 13), "SUP-0101", "D310", "DC1", [("ITM-10001", 200, 58.00)]),
+    (20, D(2020, 4, 14), "SUP-0106", "D210", "DC1", [("ITM-60001", 400, 21.00)]),
+    (21, D(2020, 4, 15), "SUP-0102", "D410", "DC1", [("ITM-30001", 300, 19.80)]),
+]
+print(len(PURCHASES), "purchases worth",
+      f"${sum(q * p for *_, lines in PURCHASES for _, q, p in lines):,.2f}")
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We wrote these 21
+purchases by hand so they look like a real hospital group's spring of
+2020: supplies bought every week, protective equipment at two to three
+times its normal price, a few large equipment invoices, and suppliers
+with different terms. Real ERP data has the same shape: vouchers with
+invoice dates, terms, due dates and discounts. So everything you learn
+here works on real data too.
+:::
+
+## The runs before 17 April
+
+The purchases did not arrive all at once. Each week, new invoices were
+posted, and each Friday a payment run paid what was due. We replay that
+history: for each Friday from 6 March to 10 April, we post the week's
+invoices and run the package's `payment_run`.
+
+```{python}
+history, done = [], set()
+for run_date in pd.date_range("2020-03-06", "2020-04-10", freq="W-FRI").date:
+    for n, inv_date, sid, dept, loc, lines in PURCHASES:
+        if inv_date <= run_date and n not in done:
+            buy(n, inv_date, sid, dept, loc, lines)
+            done.add(n)
+    paid = p2p.payment_run(f"RUN-{run_date:%m%d}", run_date, run_date + timedelta(days=6))
+    history.append({"run_id": f"RUN-{run_date:%m%d}", "run_date": run_date,
+                    "payments": len(paid), "cash_paid": float(sum(p.amount for p in paid)),
+                    "discount": float(sum(p.discount for p in paid))})
+pd.DataFrame(history)
+```
+
+Look at the `discount` column. The runs on 6, 13 and 20 March and on
+3 April paid Harborview and Meridian invoices only days after the
+invoice date, weeks before the due date. The run on 6 March paid
+Harborview's glove invoice one day after it arrived. That is the
+discount rule at work: the proposal picks up a voucher as soon as its
+discount window is open.
+
+The run on 27 March has no discount. It paid Sierra Paper's first
+invoice, which was due on 2 April, the Thursday before the next run.
+
+Now we post the invoices that arrived between 11 and 16 April.
+
+```{python}
+for n, inv_date, sid, dept, loc, lines in PURCHASES:
+    if n not in done and inv_date <= D(2020, 4, 16):
+        buy(n, inv_date, sid, dept, loc, lines)
+        done.add(n)
+print(len(p2p.invoices), "vouchers posted,", len(p2p.payments), "payments so far")
+```
+
+## A supplier on hold
+
+On Tuesday 14 April, an email arrives at the accounts payable desk. It
+looks like it comes from Bluewater PPE Imports. It says Bluewater has a
+new bank and asks Cedar Valley to send all future payments to a new
+account.
+
+This is one of the most common payment frauds. It even has a name:
+**business email compromise**. A thief takes over or copies a
+supplier's email and asks for a bank change. The next payment goes to
+the thief. In spring 2020, US law enforcement warned of fraud around protective
+equipment, because hospitals were paying such suppliers large sums in a
+hurry.
+
+An accounts payable clerk enters the change. The package records who
+changed what, and because `remit_to` is a sensitive field, it puts the
+supplier **on hold**. A supplier on hold gets no payments until a
+different person releases it.
+
+```{python}
+p2p.update_supplier("SUP-0105", changed_by="ap.clerk2", on=D(2020, 4, 14),
+                    remit_to="ACH ****7730")
+print("Bluewater status:", p2p.suppliers["SUP-0105"].status)
+pd.DataFrame(p2p.supplier_log)
+```
+
+The log shows the old account, the new account, the clerk and the date.
+An auditor can read this table years later and see exactly who changed
+the bank details, and when.
+
+## The payment proposal for 17 April
+
+Back to Friday. The analyst asks the system for the proposal: run date
+17 April, pay-through date 23 April.
+
+```{python}
+run_date, pay_through = D(2020, 4, 17), D(2020, 4, 23)
+proposal = p2p.payment_proposal(run_date, pay_through)
+proposal
+```
+
+Six vouchers made the list. Each is there for a reason:
+
+| Voucher | Why it is in the run |
+|---|---|
+| VCH-20502 Valley Medical | Due 18 April (net 45). Must be paid today. |
+| VCH-20504 Tri-County | The ventilators, $285,000, due 20 April. Must be paid before the next run. |
+| VCH-20509 Bluewater | Due 17 April, but the supplier is on hold (`hold` is `True`). |
+| VCH-20512 Sierra Paper | Due 23 April, the pay-through date. |
+| VCH-20517 Harborview | Due 13 May, but its 2% discount window closes on 23 April. |
+| VCH-20520 Meridian | Due 14 May, but its 1% discount window closes on 29 April. |
+
+The last two are not due for weeks. They are in the run only because of
+the discount. If the analyst waits, the discount is lost. The
+`discount` column shows how much each one saves.
+
+A quick summary helps the CFO decide:
+
+```{python}
+summary = proposal.assign(group=proposal.hold.map({True: "on hold", False: "can pay"}))
+print(summary.groupby("group")[["open_amount", "discount", "pay_amount"]].sum()
+      .map(lambda v: f"${v:,.2f}"))
+```
+
+Without the hold, the run would pay about $371,000 today. Three quarters
+of that is the ventilator invoice.
+
+## The CFO decides
+
+The analyst calls the CFO with the proposal. The decisions are:
+
+1. **Pay everything that is due, except the ventilators.** Small
+   suppliers are suffering too, and late payment damages trust.
+2. **Take both discounts.** They return 37% and 25% a year, and they
+   cost only about $23,000 of cash today.
+3. **Pay half of the ventilator invoice today, by wire.** Tri-County agrees to wait
+   one more week for the rest.
+4. **Bluewater stays on hold** until someone confirms the bank change.
+
+The package's `payment_run` pays every line that is not on hold. A real
+run has one more step: a person removes lines from the proposal before
+the bank file is made. We write that step as a small function. It is
+the same loop as `payment_run`, but it pays only the approved rows.
+
+```{python}
+def pay_approved(run_id, run_date, approved, method="ACH"):
+    """Pay the rows of a reviewed proposal. Ids look like RUN-0417-001."""
+    return [p2p.pay(f"{run_id}-{n:03d}", run_date, row.voucher_id, method)
+            for n, row in enumerate(approved.itertuples(), start=1)]
+
+approved = proposal[~proposal.hold & (proposal.voucher_id != "VCH-20504")]
+run1 = pay_approved("RUN-0417", run_date, approved)
+pd.DataFrame([{"payment_id": p.payment_id, "voucher_id": p.invoice.voucher_id,
+               "supplier": p.invoice.supplier.name, "method": p.method,
+               "cash": float(p.amount), "discount": float(p.discount),
+               "status": p.invoice.status} for p in run1])
+```
+
+Four payments left the bank. Two of them carry a discount. Harborview's
+invoice was $15,300, but Cedar Valley paid only $14,994. The other $306
+is the discount.
+
+### The journal lines of the run
+
+Each payment posts one journal entry. The debit to accounts payable is
+the full invoice amount, because the whole debt is settled. The credit
+to cash is what really left the bank. The difference is credited to
+account 6720, Purchase Discounts Taken.
+
+```{python}
+def show_entries(entry_ids):
+    lines = gl.lines_frame()
+    cols = ["entry_id", "date", "reference", "account", "account_name", "debit", "credit"]
+    return lines[lines.entry_id.isin(entry_ids)][cols]
+
+je = show_entries([p.entry_id for p in run1])
+print("Debits:", f"{je.debit.sum():,.2f}", "| Credits:", f"{je.credit.sum():,.2f}")
+je
+```
+
+For Harborview, the entry reads:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 2000 Accounts Payable | 15,300.00 | |
+| 1000 Cash - Operating Bank | | 14,994.00 |
+| 6720 Purchase Discounts Taken | | 306.00 |
+
+Account 6720 is an expense account with a credit balance. A credit to
+an expense account lowers total expense. So the discount makes the
+supplies cheaper, which is exactly what happened. Some companies credit
+the discount to the item's cost instead. Both are correct. Cedar Valley
+keeps one account so the CFO can see the total discounts in one place.
+
+### A partial payment for the ventilators
+
+Now the ventilators. A **partial payment** pays less than the open
+amount. The voucher stays open for the rest. We pass `amount=` to `pay`
+and use the wire method.
+
+```{python}
+vent = p2p.pay("PAY-70401", run_date, "VCH-20504", method="wire", amount=142_500)
+inv = p2p.invoices["VCH-20504"]
+print(f"Paid ${vent.amount:,} by {vent.method}. Discount: ${vent.discount}.")
+print(f"Voucher {inv.voucher_id}: status {inv.status}, "
+      f"still open ${p2p.open_amount(inv):,}")
+show_entries([vent.entry_id])
+```
+
+The status is now `partially_paid`. Accounts payable went down by
+$142,500, and $142,500 is still owed. A partial payment never takes a
+discount in our package. Most suppliers grant the discount only for full
+payment on time, and Tri-County offers no discount anyway.
+
+### Next week: release and pay
+
+On Monday 20 April, the accounts payable manager checks the Bluewater
+change. The manager does not reply to the email, and does not call the
+phone number printed in it. The manager calls Bluewater's sales office
+at the number already on file. Bluewater confirms the new bank. Now the
+manager releases the hold.
+
+```{python}
+try:
+    p2p.release_supplier("SUP-0105", released_by="ap.clerk2", on=D(2020, 4, 20))
+except PermissionError as err:
+    print("Refused:", err)
+
+p2p.release_supplier("SUP-0105", released_by="ap.manager", on=D(2020, 4, 20))
+print("Bluewater status:", p2p.suppliers["SUP-0105"].status,
+      "| remit to:", p2p.suppliers["SUP-0105"].remit_to)
+```
+
+The first try fails on purpose. The clerk who made the change cannot
+release it. This is **segregation of duties**: one person makes a
+change and a different person checks it.
+
+By Friday 24 April, the CFO is ready to pay the rest of the ventilator
+invoice. California also announced that week that hospitals could start
+planned surgeries again, so money coming in should recover. This time
+the CFO approves the proposal as it is, so the package's `payment_run`
+can pay every line.
+
+```{python}
+run_date2, pay_through2 = D(2020, 4, 24), D(2020, 4, 30)
+print(p2p.payment_proposal(run_date2, pay_through2)
+      [["voucher_id", "supplier", "due_date", "open_amount", "hold"]].to_string(index=False))
+run2 = p2p.payment_run("RUN-0424", run_date2, pay_through2)
+pd.DataFrame([{"payment_id": p.payment_id, "voucher_id": p.invoice.voucher_id,
+               "supplier": p.invoice.supplier.name, "cash": float(p.amount),
+               "status": p.invoice.status} for p in run2])
+```
+
+Three payments: the ventilator balance, and both Bluewater invoices.
+The older Bluewater voucher was due on 17 April, so it is paid a week
+late. That is the cost of the hold, and it is a small cost. If the bank
+change had been fraud, the hold would have saved $80,000.
+
+## Cash requirements forecast
+
+The CFO's next question is about the coming weeks: how much cash do we
+need, and when? The report that answers it is the **cash requirements
+forecast**. It takes every open voucher and groups it by the payment
+run that must pay it.
+
+A voucher must be paid by the last Friday on or before its due date. We
+compute that Friday for each open voucher and add up the amounts.
+
+```{python}
+as_of = D(2020, 4, 24)
+open_items = p2p.ap_open_items(as_of)
+due = pd.to_datetime(open_items.due_date)
+open_items["pay_run"] = (due - pd.to_timedelta((due.dt.day_of_week - 4) % 7, unit="D")).dt.date
+needed = open_items.groupby("pay_run").open_amount.sum()
+open_items[["voucher_id", "supplier", "due_date", "pay_run", "open_amount"]]
+```
+
+Seven vouchers are still open, worth about $180,000. None of them is
+due before 1 May.
+
+The analyst also needs the other side: how much cash can go to
+suppliers each week. Our sample ledger holds only purchasing activity.
+It has no patient income and no payroll. So we use a simple treasury
+plan: $60,000 a week for these suppliers in early May, rising as
+planned surgeries return. A real forecast takes this line from the
+treasury team's cash plan.
+
+```{python}
+#| label: fig-cash-requirements
+#| fig-cap: "Cash requirements forecast on 24 April 2020. Bars show the open vouchers each Friday run must pay. The line shows the cash the treasury plan allows for suppliers. The run on 8 May needs more than the plan allows."
+weeks = pd.date_range("2020-05-01", "2020-06-05", freq="W-FRI").date
+need = needed.reindex(weeks, fill_value=0)
+available = pd.Series([60_000, 60_000, 80_000, 90_000, 100_000, 100_000], index=weeks)
+
+fig, ax = plt.subplots(figsize=(8, 4))
+labels = [f"{w:%d %b}" for w in weeks]
+colors = [RED if n > a else BLUE for n, a in zip(need, available)]
+ax.bar(labels, need.values, color=colors, label="Cash needed for open vouchers")
+ax.plot(labels, available.values, color=TEAL, marker="o", linewidth=2,
+        label="Cash available for suppliers")
+money_axis(ax)
+ax.set_xlabel("Friday payment run")
+ax.set_ylabel("Amount")
+ax.set_title("Cash requirements by payment run")
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
+plt.show()
+```
+
+The chart tells the CFO two things at a glance. The run on 8 May needs
+about $101,000, far more than the $60,000 plan. Three invoices fall in
+that week: Tri-County's infusion pumps, Clearbrook's disinfectant and a
+Sierra Paper order. After that, the weeks are quiet.
+
+The analyst now has two weeks to act. Options include paying one of
+the invoices a week earlier, when there is spare cash, or asking a
+supplier for a few more days. Either way, nobody is surprised on 8 May.
+That is the point of the forecast.
+
+## Reconcile after the runs
+
+Every payment lowered accounts payable in two places: the sub-ledger
+(the list of open vouchers) and the general ledger control account
+2000. @sec-ch11 explained why the two must agree. We check.
+
+```{python}
+p2p.reconcile(as_of)
+```
+
+Both differences are zero. The open vouchers add up to the balance of
+account 2000. GR/IR is also zero, because every receipt in this chapter
+has its invoice. The payments, the partial payment and the discounts all
+posted correctly.
+
+A last look at the cash side: how much left the bank in the two runs,
+and how much discount Cedar Valley earned.
+
+```{python}
+april = [p for p in p2p.payments.values() if p.payment_date >= D(2020, 4, 17)]
+print(f"Cash paid 17-24 April: ${sum(p.amount for p in april):,.2f}")
+print(f"Discounts taken in all runs: ${sum(p.discount for p in p2p.payments.values()):,.2f}")
+print(f"Cash balance, GL 1000: ${gl.balance('1000', as_of):,.2f}")
+print(f"Discounts, GL 6720: ${-gl.balance('6720', as_of):,.2f}")
+```
+
+## Controls against payment fraud
+
+Payments are where money leaves the company, so they are where thieves
+aim. Three controls stop most attacks.
+
+**Call-back on bank changes.** Every change to a supplier's bank details
+puts the supplier on hold. A second person calls the supplier on a phone
+number that was on file before the change. Never use a number from the
+email or letter that asked for the change, because the thief wrote it.
+We saw this control in action with Bluewater.
+
+**Dual approval of payment files.** The payment run creates a file for
+the bank. One person builds the file. A different person approves it,
+usually in the bank's own website, with their own login. One person
+alone cannot send money. Many banks also let you set a limit per person,
+so a large file needs a senior approver.
+
+**Positive pay.** With **positive pay**, the hospital sends its bank a
+list of every check it issued: check number, date, amount and payee.
+When a check comes back to the bank for payment, the bank compares it
+with the list. If the amount, number or payee does not match, the bank
+does not pay it and asks the hospital first. A stolen check with a
+changed amount is caught before the money is gone. Banks offer a similar
+service for ACH, which blocks debits that the company did not approve.
+
+These controls slow things down a little. That is the trade-off. A
+payment run that takes one more hour is much cheaper than one wire to a
+thief, because a wire is almost impossible to get back.
+
+::: {.callout-tip title="In the real world"}
+- **Bank files.** A payment run ends with a file for the bank. In the
+  US, ACH payments use the **NACHA** file format, named after the
+  organization that runs the ACH rules. It is a fixed-width text file:
+  a header, one batch per company, one entry line per payment, and
+  control totals. Many banks now also accept ISO 20022 XML payment files
+  (the `pain.001` message), which are common in Europe. Checks go out as
+  a print file plus a positive pay file to the bank.
+- **Named runs.** Large ERPs give the payment run a screen of its own.
+  PeopleSoft calls it Pay Cycle Manager. SAP calls it the payment
+  program (transaction F110). Oracle calls it a payment process request.
+  All of them follow the same steps as our code: select, propose,
+  review, approve, pay, post.
+- **Payment approvals.** The approval of the proposal and the approval
+  of the bank file are usually two different people, and both are
+  logged. Auditors check that nobody can create a supplier, enter an
+  invoice and approve a payment alone.
+- **Voucher holds.** Besides a supplier hold, ERPs let you hold a single
+  voucher, for example during a dispute. We removed the ventilator line
+  by hand; a real system would mark the voucher as "do not pay" so the
+  next run skips it too.
+:::
+
+## Summary
+
+- A **payment** settles a posted voucher: Dr accounts payable, Cr cash,
+  and Cr purchase discounts taken when a discount applies.
+- The four payment methods differ in cost, speed and fraud risk. ACH is
+  cheap and common, checks are slow and easy to steal, wires are fast
+  and final, cards are cheap for the buyer.
+- **Payment terms** set the due date and the discount window. A
+  **payment run** pays, in one batch, every voucher due by the
+  pay-through date or still inside its discount window.
+- A 2/10 net 30 discount is worth about 37% a year. Unless cash is
+  critical, taking it beats keeping the cash in the bank.
+- The **payment proposal** is reviewed by a person. Suppliers on hold
+  are listed but not paid. A **partial payment** leaves the voucher
+  `partially_paid`.
+- A **cash requirements forecast** groups open vouchers by the run that
+  must pay them, so treasury sees the tight weeks early.
+- After every run, the AP sub-ledger must reconcile to account 2000.
+- Call-back on bank changes, dual approval of payment files and positive
+  pay stop most payment fraud.
+
+## Try it yourself
+
+1. Compute the annualized return of "3/10 net 60" with
+   `annualized_return`. Is it better or worse than 2/10 net 30? Why does
+   a longer net period lower the return?
+2. Run `p2p.payment_proposal(D(2020, 5, 8), D(2020, 5, 14))`. Which
+   vouchers appear? Compare the total with the bar for 8 May in
+   @fig-cash-requirements.
+3. Start a fresh `new_cedar_valley()`, post the same purchases, and skip
+   the review: let `payment_run` pay the 17 April proposal as it is. How
+   much more cash leaves the bank that day?
+4. Change Sierra Paper's `tax_id` with `update_supplier`, then try to
+   pay its open voucher `VCH-20519` with `p2p.pay`. Read the error.
+   Release the supplier as a different user and pay again. Which three
+   fields put a supplier on hold?
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Payment | The step that settles a voucher and sends cash to the supplier |
+| Payment method | How the cash travels: ACH, check, wire or card |
+| ACH | The US Automated Clearing House: cheap electronic bank transfers in batches |
+| Wire | A same-day bank transfer that is final and hard to recall |
+| Payment terms | The rule for when an invoice is due, like net 30 or 2/10 net 30 |
+| Discount window | The days in which an early payment discount may be taken |
+| Annualized return | A discount or gain expressed as a yearly interest rate |
+| Payment run | A batch job, often weekly, that pays all vouchers due |
+| Pay-through date | The last due date a payment run covers |
+| Payment proposal | The list of vouchers a run plans to pay, reviewed before paying |
+| Partial payment | A payment of less than the open amount; the voucher stays open |
+| Supplier on hold | A supplier that may not be paid until a second person releases it |
+| Cash requirements forecast | Open vouchers grouped by the week they must be paid |
+| Positive pay | A bank service that pays only checks on the company's issued list |
+| NACHA file | The standard US file format for sending ACH payments to a bank |
+| Business email compromise | A fraud where a thief poses as a supplier by email, often to change bank details |

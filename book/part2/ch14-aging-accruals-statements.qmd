@@ -1,0 +1,812 @@
+# Payables aging, accruals and statements {#sec-ch14}
+
+**In this chapter**
+
+- How to run a quarter of procure to pay, week by week, and post it all to the general ledger.
+- The payables aging report, and which suppliers we owe the most.
+- The accrual for goods received but not invoiced, and the cut-off rule.
+- How to prove the sub-ledgers agree with the ledger, then build the trial balance, income statement, balance sheet and a cash table.
+- Days payable outstanding (DPO), and how to close a period so nobody can post into it.
+
+## "I need the numbers by Friday"
+
+It is Wednesday, 1 April 2020, at Cedar Valley Health. March is over.
+It was the hardest month the supply chain team has seen. Departments
+asked for masks, gowns and disinfectant every day. Buyers sent large
+orders to every supplier. The docks received trucks on weekends.
+
+The controller sends one short email to the accounts payable (AP) team:
+
+> I need three things by the third working day, Friday 3 April:
+> the AP balance and how old it is, the value of goods we received
+> but were not billed for, and the statements for the first quarter.
+
+The **controller** is the person who runs accounting and signs off
+the books each month. The **third working day** is a common deadline.
+March 31 was a Tuesday, so the working days are Wednesday, Thursday
+and Friday.
+
+This work has a name: the **month-end close**. It is a set of steps
+that checks every number of the month, fixes what is wrong, produces
+the reports, and then locks the month so nobody can change it.
+
+This chapter closes part 2. In chapters @sec-ch07 to @sec-ch13 we built
+each document: suppliers, requisitions, purchase orders, receipts,
+vouchers, the three-way match and payments. Now we run all of them
+together for a full quarter, January to March 2020, and close the books.
+
+The first edition had an analytics page with a balance sheet, an income
+statement and a cash flow. It built them from a big ledger of random
+numbers, with sliders for region, year and quarter. That was a good
+start for charts. Here we do something more useful: we build the
+statements from real procure to pay postings. Every dollar on the
+balance sheet comes from a receipt, a voucher, a payment or an issue
+that we can drill down to.
+
+## The month-end checklist
+
+Every ERP team keeps a checklist for the close. The steps for payables
+look like this.
+
+```{mermaid}
+%%| label: fig-close-checklist
+%%| fig-cap: "The month-end close for procure to pay at Cedar Valley Health. Each step must finish before the period is locked."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    A["Cut-off: record every receipt dated in the month"] --> B["Enter every invoice dated in the month"]
+    B --> C["Work the match exception queue"]
+    C --> D["Last payment run of the month"]
+    D --> E["Post other entries: revenue, payroll, rent"]
+    E --> F["Review GR/IR: goods received, not invoiced"]
+    F --> G["Reconcile AP and GR/IR to the ledger"]
+    G --> H{"Differences zero?"}
+    H -- "No" --> I["Find and fix the difference"]
+    I --> G
+    H -- "Yes" --> J["Trial balance and statements"]
+    J --> K["Close the period"]
+    K --> L["Send reports to the controller"]
+```
+
+We follow this list in the rest of the chapter. First we need a quarter
+of data.
+
+## A quarter at Cedar Valley Health
+
+We start with a fresh Cedar Valley Health from `new_cedar_valley()`. It
+has an opening balance on 1 January 2020 (cash, equipment and capital),
+and all suppliers and items are loaded.
+
+```{python}
+from datetime import date, timedelta
+from decimal import Decimal
+from itertools import count
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_gl import JournalEntry, PeriodClosedError
+from erp_gl.subledger import aging_buckets
+from erp_p2p import Receipt, SupplierInvoice, MaterialServiceRequest
+from erp_p2p.sample_data import (new_cedar_valley, items_frame, weekly_usage_and_orders,
+                                 DEPARTMENTS)
+from erp_p2p.statements import income_statement, balance_sheet
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 10)
+pd.set_option("display.float_format", "{:,.2f}".format)
+
+gl, p2p = new_cedar_valley()
+rng = np.random.default_rng(8)
+QUARTER_START, QUARTER_END = date(2020, 1, 1), date(2020, 3, 31)
+print(gl.trial_balance())
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We generate the
+quarter with Python so that it looks like the supply data of a real
+hospital group in early 2020. Each Monday the distribution center orders
+from the usual supplier of each item. Deliveries take one to five days,
+and one order in ten is late by another week or two. Most suppliers send
+the bill within two weeks of delivery, a few later, and a few not yet.
+Usage follows the first COVID-19 wave, and orders jump in mid-March, when
+people bought in panic. The hospital side (patient revenue, payroll,
+rent, collections) uses round monthly amounts. Real ERP data has the
+same documents and postings, so every report in this chapter works on
+real data too.
+:::
+
+### The weekly plan
+
+`weekly_usage_and_orders()` from @sec-ch06's sample data gives, for one
+item, the units used and the units ordered each week. We give each
+category a normal weekly spend, turn it into units, and keep the 13
+weeks of the first quarter. Equipment is not stocked, so we leave it out
+here.
+
+```{python}
+WEEKLY_SPEND = {"Paper and Janitorial": 6000, "Cleaning and Disinfecting": 4000,
+                "PPE": 9000, "Medical-Surgical": 8000, "Respiratory": 6000,
+                "Pharmacy": 10000}
+items = items_frame()
+items = items[items.stocked].reset_index(drop=True)
+
+weeks = []
+for n, it in enumerate(items.itertuples()):
+    units_per_week = WEEKLY_SPEND[it.category] / it.standard_cost
+    w = weekly_usage_and_orders(it.item_id, units_per_week, seed=100 + n)
+    weeks.append(w[(w.week >= "2020-01-01") & (w.week <= "2020-03-31")])
+plan = pd.concat(weeks).merge(items[["item_id", "supplier_id", "category"]], on="item_id")
+plan.groupby("week")[["used", "ordered"]].sum().T
+```
+
+The table shows the total units for all items. In January and February,
+orders follow usage. From early March, orders run far ahead of usage.
+That is the panic buying from @sec-ch01, now inside our own sample data.
+
+### Who uses what
+
+When stock leaves the distribution center, a **material service request**
+(MSR, see @sec-ch08) moves it to a department. We split each category's
+usage across departments with fixed shares. Outpatient clinics are in
+Bakersfield. Everyone else is at the Fresno hospital.
+
+```{python}
+USE = {"Paper and Janitorial": {"D310": 1.0},
+       "Cleaning and Disinfecting": {"D310": 0.6, "D110": 0.2, "D150": 0.2},
+       "PPE": {"D110": 0.35, "D130": 0.25, "D140": 0.25, "D120": 0.15},
+       "Medical-Surgical": {"D140": 0.4, "D120": 0.3, "D110": 0.2, "D150": 0.1},
+       "Respiratory": {"D130": 0.7, "D110": 0.3},
+       "Pharmacy": {"D210": 1.0}}
+SITE = {"D150": "BAK"}          # every other department is at FRE
+
+ids = {"PO": count(100501), "RCV": count(40501), "VCH": count(20501), "MSR": count(70501)}
+def next_id(prefix):
+    return f"{prefix}-{next(ids[prefix])}"
+```
+
+### Ordering and receiving
+
+Each Monday, `order_week()` creates one purchase order per supplier,
+with the planned quantity of each of its items, at the standard cost.
+These are replenishment orders for the distribution center, so they have
+no requisition. In the first week we order two weeks of stock to fill
+the shelves. The function also decides when the truck will arrive.
+
+`receive_po()` receives the whole order. Then it decides when the
+supplier's bill comes. Six receipts in a hundred get no bill this
+quarter. Bills dated after 31 March go into a list called `in_the_mail`:
+they belong to April.
+
+```{python}
+def order_week(monday, deliveries):
+    for supplier_id, lines in plan[plan.week == pd.Timestamp(monday)].groupby("supplier_id"):
+        po = p2p.create_po(next_id("PO"), monday, supplier_id, buyer="rwong")
+        for l in lines.itertuples():
+            qty = l.ordered * (2 if monday == date(2020, 1, 6) else 1)
+            item = p2p.items[l.item_id]
+            po.add(l.item_id, qty, item.standard_cost, p2p.account_for(item), "D410", "DC1")
+        lead = int(rng.integers(1, 6))
+        if rng.random() < 0.10:                       # a late truck
+            lead += int(rng.integers(7, 15))
+        deliveries.append((monday + timedelta(days=lead), po))
+
+def receive_po(day, po, bills, in_the_mail):
+    rcv = Receipt(next_id("RCV"), day, po)
+    for l in po.lines:
+        rcv.add(l.line_no, l.qty)
+    p2p.receive(rcv)
+    if rng.random() < 0.06:
+        return                                        # no bill yet
+    inv = SupplierInvoice(next_id("VCH"), f"INV{rcv.receipt_id[4:]}",
+                          day + timedelta(days=int(rng.integers(0, 15))), po.supplier, po=po)
+    for l in rcv.lines:
+        inv.add(l.po_line, l.qty, po.line(l.po_line).unit_price)
+    (bills if inv.invoice_date <= QUARTER_END else in_the_mail).append(inv)
+```
+
+### Issuing stock
+
+Each Friday, `issue_week()` issues the week's usage to the departments,
+one MSR per department. We can only issue what is on the shelf, so we
+count down what is left of each item as we go. `p2p.issue()` posts
+Dr the item's expense account (6750, 6760 or 6770) and Cr inventory
+(1220 or 1230), at average cost, as we saw in @sec-ch08.
+
+```{python}
+def issue_week(friday):
+    monday = pd.Timestamp(friday - timedelta(days=4))
+    msrs = {}
+    for l in plan[plan.week == monday].itertuples():
+        left = p2p.on_hand(l.item_id)
+        for dept, share in USE[l.category].items():
+            qty = min(Decimal(round(l.used * share)), left)
+            left -= qty
+            if qty > 0:
+                if dept not in msrs:
+                    msrs[dept] = MaterialServiceRequest(next_id("MSR"), friday, dept,
+                                                        SITE.get(dept, "FRE"), requester="dc1")
+                msrs[dept].add(l.item_id, qty)
+    for msr in msrs.values():
+        p2p.issue(msr)
+```
+
+### The rest of the hospital
+
+A ledger with only supply postings does not look like a hospital. A
+hospital earns money from patients and spends most of it on staff. So we
+post four kinds of ordinary journal entries with `erp_gl.JournalEntry`,
+the same way as in book 1:
+
+| Entry | When | Debit | Credit |
+|---|---|---|---|
+| Patient revenue | last day of the month | 1100 Patient Accounts Receivable | 4000 Inpatient Revenue, 4100 Outpatient Revenue |
+| Payroll | 15th and last day | 6000 Salaries and Wages | 1000 Cash |
+| Rent | 1st of the month | 6100 Rent | 1000 Cash |
+| Patient collections | 10th and 25th | 1000 Cash | 1100 Patient Accounts Receivable |
+
+Patients and their insurers pay later, so revenue first goes to
+receivables. We collect 90% of last month's revenue in two parts. In
+March, outpatient revenue drops, because many hospitals stopped
+planned (elective) procedures in the middle of the month.
+
+```{python}
+REVENUE = {1: (3_300_000, 2_000_000), 2: (3_250_000, 1_950_000), 3: (3_350_000, 1_500_000)}
+
+def post_gl(day, description, ref, debits, credits):
+    e = JournalEntry(day, description, source="GL", reference=ref)
+    for account, amount in debits:
+        e.debit(account, amount)
+    for account, amount in credits:
+        e.credit(account, amount)
+    gl.post(e)
+
+def hospital_entries(day):
+    m, month_end = day.month, (pd.Timestamp(day) + pd.offsets.MonthEnd(0)).date()
+    if day.day == 1:
+        post_gl(day, "Monthly rent", f"RENT-{m:02d}", [("6100", 300_000)], [("1000", 300_000)])
+    if day.day == 15 or day == month_end:
+        post_gl(day, "Payroll", f"PAYROLL-{m:02d}-{day.day}", [("6000", 1_800_000)], [("1000", 1_800_000)])
+    if day.day in (10, 25) and m - 1 in REVENUE:
+        amount = round(0.45 * sum(REVENUE[m - 1]), 2)
+        post_gl(day, "Patient collections", f"COLL-{m:02d}-{day.day}", [("1000", amount)], [("1100", amount)])
+    if day == month_end:
+        inpatient, outpatient = REVENUE[m]
+        post_gl(day, "Patient revenue", f"REV-{m:02d}", [("1100", inpatient + outpatient)],
+                [("4000", inpatient), ("4100", outpatient)])
+```
+
+### Running the quarter
+
+Now one loop walks through every day of the quarter. On each day it
+posts the hospital entries, orders on Monday, receives the trucks that
+arrive, enters the bills dated that day, and on Friday issues stock and
+runs the weekly `payment_run()` from @sec-ch13.
+
+One more rule is part of our story. From 16 March, the CFO asks AP to
+keep cash for the surge: the payment run pays only bills that are at
+least two weeks past due. Bills inside a discount window are still
+paid early, because `payment_proposal()` always includes them.
+
+```{python}
+def simulate_quarter():
+    deliveries, bills, in_the_mail = [], [], []
+    day = QUARTER_START
+    while day <= QUARTER_END:
+        hospital_entries(day)
+        if day.weekday() == 0:                       # Monday
+            order_week(day, deliveries)
+        for due, po in [d for d in deliveries if d[0] == day]:
+            receive_po(day, po, bills, in_the_mail)
+        for inv in [b for b in bills if b.invoice_date == day]:
+            p2p.enter_invoice(inv)
+        if day.weekday() == 4:                       # Friday
+            issue_week(day)
+            pay_through = day - timedelta(days=14) if day >= date(2020, 3, 16) else day
+            p2p.payment_run(f"RUN-{day:%m%d}", day, pay_through)
+        day += timedelta(days=1)
+    return in_the_mail
+
+in_the_mail = simulate_quarter()
+pd.Series({"purchase orders": len(p2p.pos), "receipts": len(p2p.receipts),
+           "vouchers": len(p2p.invoices), "payments": len(p2p.payments),
+           "MSR issues": len(p2p.msrs), "bills dated in April": len(in_the_mail),
+           "journal entries": len(gl.entries)})
+```
+
+That is a full quarter of documents. Each receipt, voucher, payment and
+issue posted one journal entry. Now we can start the close.
+
+## The payables aging
+
+The first question is: how much do we owe suppliers, and how old is it?
+`ap_open_items(as_of)` lists every posted voucher that is not fully paid
+on that date. For each one it shows the due date and the **days
+overdue**: how many days past the due date it is, or zero if it is not
+due yet.
+
+```{python}
+ap = p2p.ap_open_items(QUARTER_END)
+print(f"Open vouchers: {len(ap)}, total ${ap.open_amount.sum():,.2f}")
+ap.sort_values("days_overdue", ascending=False).head(6)
+```
+
+An **aging report** groups these open items into buckets by days
+overdue. Book 1 built `aging_buckets()` for this, and it works on our
+voucher table as it is, because the table has the two columns it needs:
+`days_overdue` and `open_amount`.
+
+```{python}
+aging = aging_buckets(ap)
+aging.to_frame("open_amount")
+```
+
+```{python}
+#| label: fig-ap-aging
+#| fig-cap: "Accounts payable aging at Cedar Valley Health on 31 March 2020. Most of the balance is not due yet. The 1-30 bucket is the result of the slower payments from mid-March."
+fig, ax = plt.subplots(figsize=(7, 4))
+colors = [TEAL, AMBER, RED, RED, RED]
+ax.bar(aging.index.astype(str), aging.values, color=colors)
+for x, v in enumerate(aging.values):
+    ax.text(x, v, f"${v:,.0f}", ha="center", va="bottom", fontsize=9)
+ax.set_title("AP aging, 31 March 2020")
+ax.set_xlabel("Days past due")
+ax.set_ylabel("Open amount")
+money_axis(ax)
+plt.show()
+```
+
+Most of what we owe is **current**: not due yet. That is healthy. The
+1-30 bucket is the money we chose to hold back from 16 March. Nothing is
+older than 30 days. An AP manager reads this chart every week. A growing
+61-90 or 90+ bucket means a supplier may soon stop shipping.
+
+### Who we owe the most
+
+The controller also wants to know which suppliers hold the biggest
+balances. A supplier with a big overdue balance will call soon.
+
+```{python}
+by_supplier = (ap.assign(overdue=ap.open_amount.where(ap.days_overdue > 0, 0))
+                 .groupby("supplier")[["open_amount", "overdue"]].sum()
+                 .sort_values("open_amount", ascending=False))
+by_supplier["share"] = (by_supplier.open_amount / by_supplier.open_amount.sum()).round(3)
+by_supplier
+```
+
+Bluewater PPE Imports and Clearbrook Cleaning Products are at the top,
+because March brought large orders of masks, gowns and disinfectant.
+Bluewater also has the biggest overdue amount, so the AP team should
+expect its call first. Notice that the
+suppliers with an early payment discount (Harborview and Meridian) owe
+little that is overdue. The payment run pays them early to take the
+discount.
+
+## Goods received, not invoiced: the accrual
+
+The second question is about goods that arrived but have no bill yet.
+
+### The idea in plain words
+
+The **matching principle** of accounting says: record a cost in the
+month when you get the goods, not in the month when the bill arrives.
+If Sierra Paper delivers toilet tissue on 30 March and sends the bill on
+6 April, the tissue still belongs to March. The hospital owned it and
+used it in March. It owes the money from the day the truck was unloaded.
+
+An amount we owe but have not been billed for yet is an **accrual**.
+More exactly, it is an **accrued liability**: a debt that is real, but
+not yet on a supplier's invoice.
+
+In our design, the receipt already posts this accrual. As we saw in
+@sec-ch10, the receipt posts Dr inventory, Cr **GR/IR clearing** (2010).
+The voucher later posts Dr GR/IR, Cr accounts payable. So the GR/IR
+account holds exactly the goods received but not invoiced. Here is a
+T-account for one order of 40 cases of toilet tissue at $58 (total
+$2,320), received on 30 March and billed on 6 April.
+
+| Date | GR/IR 2010, debit | GR/IR 2010, credit | Why |
+|---|---|---|---|
+| 30 March | | 2,320 | Receipt: we owe for goods, no bill yet |
+| 31 March balance | | **2,320** | The accrual on the March balance sheet |
+| 6 April | 2,320 | | Voucher: the debt moves to accounts payable |
+| 6 April balance | | 0 | Accrual cleared |
+
+On 31 March, the $2,320 sits in GR/IR, a liability. On 6 April, it
+moves to accounts payable. The total debt never changes. Only its label
+changes, from "not billed yet" to "billed".
+
+### The accrual at Cedar Valley Health
+
+`gr_ir_open()` lists every PO line where received and invoiced
+quantities differ.
+
+```{python}
+grir = p2p.gr_ir_open()
+print(f"Open GR/IR lines: {len(grir)}, total ${grir.open_value.sum():,.2f}")
+grir.groupby("supplier").open_value.agg(["count", "sum"]).sort_values("sum", ascending=False)
+```
+
+Where does this balance come from? Some bills are already dated in
+April. They are in the mail. The rest are receipts that the supplier has
+not billed at all. That second group needs a follow-up call.
+
+```{python}
+in_mail = sum(float(inv.total) for inv in in_the_mail)
+pd.Series({"bills dated in April (in the mail)": in_mail,
+           "receipts with no bill yet": grir.open_value.sum() - in_mail,
+           "GR/IR accrual on 31 March": grir.open_value.sum()})
+```
+
+The whole GR/IR account for the quarter looks like a T-account too:
+receipts on the credit side, vouchers on the debit side.
+
+```{python}
+lines = gl.lines_frame()
+t = lines[lines.account == "2010"]
+pd.DataFrame({"debit (vouchers)": [t.debit.sum()], "credit (receipts)": [t.credit.sum()],
+              "balance (credit)": [t.credit.sum() - t.debit.sum()]}, index=["GR/IR 2010"])
+```
+
+### The cut-off rule
+
+The **cut-off rule** says: a transaction belongs to the period of its
+date. Goods received on 31 March belong to March, even if the truck
+arrived at 11 pm and the clerk keys the receipt the next morning. The
+receipt must carry the date 31 March.
+
+Why does it matter? If the 31 March receipt is dated 1 April, March
+loses both the inventory and the liability. The balance sheet is too
+small on both sides. If the goods were also used in March, March cost is
+too low and profit is too high. Here are the receipts from the last day
+of the quarter.
+
+```{python}
+last_day = [r for r in p2p.receipts.values() if r.receipt_date == QUARTER_END]
+pd.DataFrame([{"receipt_id": r.receipt_id, "po_id": r.po.po_id, "supplier": r.po.supplier.name,
+               "value": float(sum(r.value(l) for l in r.lines)),
+               "in GR/IR": r.po.po_id in set(grir.po_id)} for r in last_day])
+```
+
+They are dated 31 March, so they are in the March balance sheet, and
+their value is part of the GR/IR accrual. Many hospitals remind the
+receiving dock of the cut-off in the last days of a quarter.
+
+::: {.callout-tip title="In the real world"}
+Not every ERP accrues on receipt like we do. There are two common
+designs.
+
+- **Accrue on receipt** (SAP, and Oracle for inventory items). The
+  receipt posts to GR/IR at once, like our code. The accrual is always
+  up to date.
+- **Accrue at period end** (common for expense items in Oracle and
+  PeopleSoft). The receipt posts nothing. On the last day of the month,
+  an accrual job finds goods received and not invoiced, and posts
+  Dr expense, Cr accrued liabilities. On day 1 of the next month, the
+  ERP posts the **reversal**: the same entry with debit and credit
+  swapped. When the real invoice arrives in the new month, it posts
+  the expense again, and the reversal cancels the duplicate.
+
+Book 1, chapter 8 showed an accrual with an auto-reversal, and
+`Ledger.reverse()` posts such a mirror entry for us. Both designs give the same March balance sheet. The second one
+needs the accrual job to run on time every month.
+:::
+
+## Reconcile before you report
+
+Before any report goes to the controller, we prove that the sub-ledgers
+agree with the ledger. `reconcile()` compares two pairs:
+
+- the open vouchers with the accounts payable control account (2000),
+- the open GR/IR lines with the GR/IR clearing account (2010).
+
+```{python}
+recon = p2p.reconcile(QUARTER_END)
+assert (recon.difference == 0).all()
+recon
+```
+
+Both differences are zero. That is the most important line in this
+chapter. If a difference is not zero, someone posted to a control account
+by hand, or a document lost its journal entry. The close stops until we
+find it, as the checklist shows.
+
+### The trial balance
+
+The **trial balance** lists every account with its debit or credit
+balance. If every entry was balanced, the two columns add up to the same
+number.
+
+```{python}
+tb = gl.trial_balance(as_of=QUARTER_END)
+print(tb.to_string(index=False))
+print(f"\nTotal debits  ${tb.debit.sum():,.2f}\nTotal credits ${tb.credit.sum():,.2f}")
+```
+
+The totals agree. Note that the trial balance cannot tell us if a
+number is in the wrong account. That is why we reconcile first.
+
+## The statements for the first quarter
+
+Book 1 built statements for a coffee roaster with fixed account numbers.
+`erp_p2p.statements` builds them for any chart, by account type. Book 1,
+chapter 16 explains the statements in full. Here is the short version.
+
+- The **income statement** shows what we earned and what we spent in a
+  period. Its last line is the result, or **net income**.
+- The **balance sheet** shows what we own and what we owe on one day.
+  Assets must equal liabilities plus equity.
+
+### Income statement, January to March 2020
+
+```{python}
+inc = income_statement(gl, QUARTER_START, QUARTER_END)
+inc
+```
+
+Line by line:
+
+- **Inpatient and Outpatient Revenue** are the monthly patient revenue
+  entries. Outpatient is lower in March because planned procedures
+  stopped.
+- **Salaries and Wages** is payroll, six runs. It is the biggest cost of
+  any hospital.
+- **Rent** is three monthly rent entries.
+- **Purchase Discounts Taken** is negative. It is money we kept by
+  paying Harborview and Meridian early. A negative expense makes total
+  expenses smaller.
+- **Medical and Surgical Supplies Expense** (6750), **Pharmaceuticals
+  Expense** (6760) and **Housekeeping and Paper Supplies Expense**
+  (6770) come only from MSR issues. A purchase does not become an
+  expense when we buy it. It becomes an expense when a department uses
+  it.
+- **Net income** is revenue minus expenses. For this quarter it is a
+  small loss, caused by March: revenue fell and supply use rose.
+
+Purchase price variance and freight do not appear, because every bill in
+our quarter matched the PO price and had no freight. With real bills,
+those lines would show up too.
+
+### Balance sheet, 31 March 2020
+
+```{python}
+bs = balance_sheet(gl, QUARTER_END)
+bs
+```
+
+Line by line:
+
+- **Cash - Operating Bank** is the opening $5 million, plus collections,
+  minus payroll, rent and supplier payments.
+- **Patient Accounts Receivable** is revenue that patients and insurers
+  still owe. It is large because we collect last month's revenue during
+  the next month.
+- **Inventory - Supplies** (1220) and **Inventory - Pharmacy** (1230)
+  are the goods on the shelves at DC1. Supplies grew a lot in March.
+  This is the panic buying again: we bought much more than we used.
+- **Medical Equipment** is the opening balance. We bought no equipment
+  this quarter.
+- **Accounts Payable** is the open vouchers from the aging report.
+- **GR/IR Clearing** is the accrual for goods received, not invoiced.
+- **Contributed Capital** is the opening equity.
+- **Result not yet closed** is the net income of the quarter. It moves
+  to retained earnings when we close the periods.
+- The **Check** line, liabilities plus equity, equals total assets.
+
+Look at cash and what we owe suppliers together. Cash is under $1
+million. Accounts payable and GR/IR together are more than five times
+that, and most of it falls due in April and May. The statements tell
+the controller a clear story: March's stock pile is not paid for yet.
+
+### Where the cash went
+
+The first edition also showed a cash flow statement. A full cash flow
+statement is a topic for book 1. Here we build a simple version: every
+line of the cash account, grouped by month and by the kind of entry.
+
+```{python}
+cash = lines[(lines.account == "1000") & (lines.date <= pd.Timestamp(QUARTER_END))].copy()
+kind = {"OPEN": "Opening balance", "COLL": "Patient collections",
+        "PAYROLL": "Payroll", "RENT": "Rent"}
+cash["kind"] = cash.reference.str.split("-").str[0].map(kind)
+cash.loc[cash.source == "AP", "kind"] = "Supplier payments"
+cash["amount"] = cash.debit - cash.credit
+moves = cash.pivot_table(index="kind", columns="period", values="amount",
+                         aggfunc="sum", fill_value=0)
+moves.loc["Net change"] = moves.sum()
+moves.loc["Closing cash"] = moves.loc["Net change"].cumsum()
+moves
+```
+
+In January we paid only a few suppliers, because most bills were not
+yet due. In February and March the supplier payments grow. Collections
+start in February, because January's revenue is collected in February.
+
+### Supply expense by department
+
+The last report for the controller shows which departments used the
+supplies. Each MSR line carries the department, so `lines_frame()` can
+group the three supply expense accounts by department and month.
+
+```{python}
+supply = lines[lines.account.isin(["6750", "6760", "6770"]) & (lines.source == "IN")]
+names = DEPARTMENTS.set_index("department").name
+by_dept = (supply.assign(dept=supply.department.map(names))
+                 .pivot_table(index="period", columns="dept", values="debit", aggfunc="sum",
+                              fill_value=0))
+by_dept.round(0)
+```
+
+```{python}
+#| label: fig-supply-by-dept
+#| fig-cap: "Supply expense (accounts 6750, 6760 and 6770) by department and month. Emergency, Intensive Care and Inpatient Nursing use much more in March, when the first COVID-19 wave started."
+fig, ax = plt.subplots(figsize=(8, 4.5))
+by_dept.plot(kind="bar", stacked=True, ax=ax, width=0.6,
+             color=[BLUE, TEAL, AMBER, NAVY, RED, "#8cc3ea", GREY])
+ax.set_title("Supply expense by department, Q1 2020")
+ax.set_xlabel("Month")
+ax.set_ylabel("Supply expense")
+ax.tick_params(axis="x", rotation=0)
+ax.legend(title="Department", bbox_to_anchor=(1.02, 1), loc="upper left")
+money_axis(ax)
+plt.show()
+```
+
+## A KPI: days payable outstanding
+
+A **KPI** (key performance indicator) is one number that shows how a
+process is doing. For payables, the classic KPI is **days payable
+outstanding** (DPO): on average, how many days do we take to pay our
+suppliers?
+
+$$
+\text{DPO} = \frac{AP}{P} \times d
+$$
+
+- $AP$ is the accounts payable balance at the end of the period.
+- $P$ is the purchases in the period. Here we use the value of supplier
+  invoices posted in the period (the credits to account 2000).
+- $d$ is the number of days in the period: 31 for March.
+
+If we owe $100 and buy $310 in a 31-day month, we buy $10 a day, and we
+owe 10 days of purchases. DPO is 10 days.
+
+```{python}
+def dpo(month_end):
+    start = month_end.replace(day=1)
+    in_month = lines[(lines.account == "2000") & (lines.date >= pd.Timestamp(start))
+                     & (lines.date <= pd.Timestamp(month_end))]
+    purchases = in_month.credit.sum()
+    ap_balance = float(gl.balance("2000", as_of=month_end))
+    days = (month_end - start).days + 1
+    return {"AP": ap_balance, "purchases": purchases, "days": days,
+            "DPO": round(ap_balance / purchases * days, 1)}
+
+pd.DataFrame({m: dpo(d) for m, d in [("Jan", date(2020, 1, 31)), ("Feb", date(2020, 2, 29)),
+                                      ("Mar", date(2020, 3, 31))]}).T
+```
+
+Compare DPO with the payment terms. Most of our suppliers give 30 days,
+Valley Medical and Tri-County give 45, and Granite State gives 60. A
+DPO far below the terms means we pay too early and give away cash. A DPO
+far above the terms means suppliers are waiting, and they may put us on
+credit hold. Our DPO went up from about 24 days in January to about 31 in March,
+because of the slower payments from 16 March. Be careful with one month,
+though: in March, purchases jumped, so the bottom of the fraction grew
+fast, and that pulls DPO down. Many teams use a three-month average for
+this reason.
+
+Many companies compute DPO with the cost of goods sold instead of
+purchases. A hospital has no cost of goods sold, so purchases is the
+better choice here.
+
+## Close the periods
+
+The reports are done. The last step of the checklist locks the months.
+Book 1, chapter 10 built `close_period()`. It moves the month's revenue
+and expense balances into retained earnings (3100) with a closing entry,
+and then refuses any new entry dated in that month.
+
+```{python}
+for period in ["2020-01", "2020-02", "2020-03"]:
+    entry = gl.close_period(period)
+    moved = sum((l.credit - l.debit) for l in entry.lines if l.account == "3100")
+    print(f"{period}: closed, result moved to retained earnings {moved:+,.2f}")
+print(sorted(gl.closed_periods))
+```
+
+Now a clerk finds a delivery slip from 31 March that was never keyed.
+The dock tries to post the receipt with the March date.
+
+```{python}
+open_po = next(po for po in p2p.pos.values() if po.status == "open")
+late = Receipt("RCV-40999", QUARTER_END, open_po).add(1, open_po.line(1).qty)
+try:
+    p2p.receive(late)
+except PeriodClosedError as err:
+    print("Refused:", err)
+```
+
+The ledger refuses it. March is closed, so March's statements can never
+change behind the controller's back. The receipt now goes into April,
+with a note. If it is large, the controller decides whether to reopen
+March. Most companies allow that only with a written approval.
+
+April is open, so the bills that were in the mail post as normal. Each
+one clears its part of the GR/IR accrual. What is left in GR/IR is the
+receipts that nobody has billed yet.
+
+```{python}
+before = gl.balance("2010")
+for inv in in_the_mail:
+    p2p.enter_invoice(inv)
+print(f"GR/IR before ${before:,.2f}, after April bills ${gl.balance('2010'):,.2f}")
+```
+
+The balance sheet of 31 March does not change. `balance_sheet()` reads
+only entries up to its date, and it leaves out the closing entries.
+
+```{python}
+assert balance_sheet(gl, QUARTER_END).equals(bs)
+print("31 March balance sheet unchanged")
+```
+
+## Summary
+
+- The **month-end close** checks every number of the month, produces the
+  reports and locks the month. A checklist keeps the steps in order.
+- We ran a quarter of procure to pay: weekly purchase orders, receipts,
+  vouchers, MSR issues and payment runs, plus hospital entries for
+  revenue, payroll, rent and collections.
+- The **aging report** groups open vouchers by days past due.
+  `ap_open_items()` and book 1's `aging_buckets()` build it in two lines.
+- **GR/IR clearing** holds the **accrual** for goods received but not
+  invoiced. The **cut-off rule** says goods received on 31 March belong
+  to March.
+- `reconcile()` must show zero differences before any report goes out.
+  Then come the trial balance, the income statement and the balance
+  sheet.
+- Supplies become an expense when a department uses them, not when we
+  buy them. Panic buying shows up as inventory and payables, not as
+  expense.
+- **DPO** = AP / purchases × days. Compare it with the payment terms.
+- `close_period()` locks a month. Posting into it raises
+  `PeriodClosedError`.
+
+## Try it yourself
+
+1. Change the payment rule so that every run from 16 March pays all bills
+   due by the run date (no two-week hold). Run the chapter again. What
+   happens to the 1-30 aging bucket, to cash and to March DPO?
+2. Build an aging report by supplier: one row per supplier, one column
+   per bucket. (Hint: apply `aging_buckets()` to each supplier's group.)
+3. Write a function `period_end_accrual(p2p, as_of)` that returns the
+   GR/IR lines as a journal entry: Dr 6750, Cr a new account 2020
+   Accrued Liabilities. Then write its reversal for 1 April with
+   `gl.reverse()`. Which design from the "In the real world" box is
+   this?
+4. Compute DPO for the whole quarter and compare it with the March value.
+   Use 91 days, because 2020 is a leap year.
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Controller | The person who runs accounting and signs off the books |
+| Month-end close | The steps that check, report and lock one month of accounting |
+| Days overdue | How many days past its due date an unpaid bill is |
+| Aging report | Open bills grouped into buckets by days overdue |
+| Current | Not due yet |
+| Matching principle | Record a cost in the period when you get the goods |
+| Accrual (accrued liability) | A debt that is real but not yet on an invoice |
+| GR/IR clearing | The account for goods received and not yet invoiced |
+| Cut-off rule | A transaction belongs to the period of its date |
+| Reversal | A mirror entry that cancels an earlier one, often on day 1 of the next month |
+| Trial balance | Every account with its balance; debits must equal credits |
+| Income statement | Revenue, expenses and net income for a period |
+| Balance sheet | Assets, liabilities and equity on one day |
+| Net income | Revenue minus expenses |
+| KPI | One number that shows how a process is doing |
+| DPO | Days payable outstanding: AP divided by purchases, times days |
+| Close period | Move the result to retained earnings and lock the month |

@@ -1,0 +1,1238 @@
+# Forecasting material requests by region {#sec-ch26}
+
+**In this chapter**
+
+- How to turn "how much will each region ask for?" into a forecasting question with numbers: weekly requests, by site, 4 to 12 weeks ahead.
+- Trend, season and shock, with a decomposition of one hospital's requests, and why requests are not the same as true use.
+- Six forecasting methods, from "same as last week" to SARIMAX and a regression on lags, tested fairly with a rolling-origin backtest.
+- Four error measures (MAE, MAPE, WAPE and bias), and an honest look at what no model could see in March 2020.
+- Prediction intervals and safety stock, and a simple check that the regional forecasts add up to the network forecast.
+
+## Monday morning at DC1
+
+It is Monday, 2 March 2020. The planner at the Central Distribution
+Center (DC1) in Fresno opens the weekly planning meeting. Three people
+bring three questions.
+
+The warehouse manager asks how many pickers to schedule for the next
+month. The buyer asks how much stock to order from each supplier. The
+finance team asks how much the four sites will draw from the warehouse
+this quarter, in dollars.
+
+All three are the same question. How much will each site ask DC1 for,
+week by week, over the next few weeks?
+
+Every week, each department at each site sends DC1 a **material service
+request (MSR)**: a request to move stock from the warehouse to the
+department (@sec-ch08). DC1 picks the items, ships them on its truck
+and charges the department at average cost. So the MSRs are DC1's
+customer orders. If the planner can forecast them, everything
+downstream gets easier: staff, trucks, purchase orders and cash.
+
+On that Monday the requests are already rising. Departments ask for far
+more toilet tissue and hand sanitizer than usual. Within a few weeks,
+requests will reach their highest level in four years. Could a forecast
+have seen it coming? That is the honest question of this chapter.
+
+The first edition of this book had a notebook called "predict increase
+material service request by region". This chapter rebuilds that idea in
+Python, with a fair test.
+
+## The question in numbers
+
+A **region** here is one of the four sites that DC1 serves. Each site is
+its own delivery stop, with its own mix of departments.
+
+```{python}
+import time
+import warnings
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from statsmodels.tsa.seasonal import STL
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from sklearn.linear_model import Ridge
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.sample_data import LOCATIONS
+from erp_p2p.simulate import SUPPLIER_PROFILE
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+warnings.filterwarnings("ignore")        # statsmodels warns a lot about convergence
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+start_clock = time.time()
+
+engine = get_engine()
+ensure_loaded(engine)
+print(engine.dialect.name)
+```
+
+As in part 4, `get_engine()` opens SQLite or Postgres, depending on the
+environment variable `P2P_DATABASE_URL`, and `ensure_loaded(engine)`
+loads the simulated data only if it is not there yet (@sec-ch18).
+
+```{python}
+LOCATIONS[LOCATIONS.location != "DC1"][["location", "name", "kind"]]
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The tables come from
+the simulation of @sec-ch17. Each week, every department uses supplies
+and asks DC1 for them. Use rises a little in winter and a lot in five
+COVID waves. In March 2020 departments ask for far more than they use,
+because they fear running out. The two hospitals are bigger than the two
+clinics, and each site's departments follow the same rules. Real ERP
+data has the same MSR tables and the same kinds of surges, so the code
+in this chapter works on real data too. The numbers are not statistics
+about any real hospital or any real pandemic.
+:::
+
+Here is the forecasting question, stated precisely.
+
+| Part of the question | Our choice |
+|---|---|
+| What we forecast | Requests to DC1: the quantity on MSR lines, as asked |
+| Unit | Dollars at standard cost for a site's total; boxes for one item |
+| Level | Each of the four sites, the whole network, and three key items |
+| Time step | One week, Monday to Sunday |
+| Horizon | The next 4 weeks and the next 12 weeks |
+
+Two choices need a word. First, why dollars? A site asks for many
+different items. We cannot add boxes of gloves to gallons of bleach. So
+we weigh each unit by the item's **standard cost**: a fixed price per
+unit kept in the item master. Standard cost does not move when a
+supplier raises its price. So a rise in our series means more units, not
+higher prices. Prices belong in spend and expense forecasts (@sec-ch19, @sec-ch28).
+
+Second, why requests and not issues? An **issue** is what DC1 actually
+shipped. When DC1 runs out, it issues less than was asked (@sec-ch20). A
+forecast of issues would learn the stockouts and plan for them again. We
+want to know what the sites will *ask for*, so we forecast requests.
+
+The query adds up MSR lines by date, site and item. The date math
+happens in pandas, so the SQL runs on both databases.
+
+```{python}
+lines = query(engine, """
+    SELECT h.msr_date, h.to_location AS region, l.item_id,
+           SUM(l.qty) AS qty, SUM(l.qty * i.standard_cost) AS value
+      FROM msr_header h
+      JOIN msr_line l ON l.msr_id = h.msr_id
+      JOIN items i ON i.item_id = l.item_id
+     WHERE h.from_location = 'DC1'
+     GROUP BY h.msr_date, h.to_location, l.item_id
+""")
+lines["msr_date"] = pd.to_datetime(lines.msr_date)
+lines["week"] = lines.msr_date.dt.to_period("W-SUN").dt.start_time
+lines = lines.sort_values(["msr_date", "region", "item_id"], ignore_index=True)
+REGIONS = ["FRE", "SAC", "BAK", "MOD"]
+requests = (lines.pivot_table(index="week", columns="region", values="value", aggfunc="sum")
+            [REGIONS].asfreq("W-MON").round(2))
+requests["NET"] = requests[REGIONS].sum(axis=1)
+print(f"{len(lines):,} rows, {len(requests)} weeks, "
+      f"{requests.index.min():%Y-%m-%d} to {requests.index.max():%Y-%m-%d}")
+(requests.loc["2019"].mean() / 1000).round(1).to_frame("2019 average, $ thousand per week")
+```
+
+`to_period("W-SUN")` moves each MSR date back to the Monday of its week,
+as in @sec-ch20. The result, `requests`, has one row per week and one
+column per site, plus `NET` for the whole network. `asfreq("W-MON")`
+tells pandas that the rows are weekly, which statsmodels needs. We sort
+the rows and round to cents, so that SQLite and Postgres give exactly
+the same numbers: the model fits below are sensitive to differences in
+the last decimal place.
+
+In a calm year, Fresno asks for about $88.6 thousand of supplies a week,
+Sacramento $53.1 thousand and each clinic about $8 thousand. The network
+total is $157.7 thousand a week. These sizes follow the site scale of
+the simulation (@sec-ch17): Sacramento is 0.6 of Fresno and each clinic
+0.15.
+
+```{python}
+#| label: fig-ch26-regions
+#| fig-cap: "Weekly requests to DC1 at standard cost, by site. Top: the two hospitals. Bottom: the two clinics, which have the same size in the simulation, so their lines lie almost on top of each other. Every site has the same shape: flat in 2019, a huge spike in March 2020, and smaller waves after."
+fig, axes = plt.subplots(2, 1, figsize=(8, 5.2), sharex=True)
+for region, color in [("FRE", NAVY), ("SAC", BLUE)]:
+    axes[0].plot(requests.index, requests[region] / 1000, color=color, label=region)
+for region, color in [("BAK", TEAL), ("MOD", AMBER)]:
+    axes[1].plot(requests.index, requests[region] / 1000, color=color, label=region)
+axes[0].set_title("Hospitals: requests to DC1 at standard cost")
+axes[1].set_title("Clinics: requests to DC1 at standard cost")
+for ax in axes:
+    ax.set_ylabel("$ thousand per week")
+    ax.legend(fontsize=8)
+plt.show()
+```
+
+@fig-ch26-regions shows the whole problem. For more than a year, the
+lines are flat. Any method could forecast them. Then, in a few weeks,
+requests multiply, and four smaller waves follow. A forecast that is
+good in 2019 may be useless in March 2020.
+
+## Time series in brief
+
+A **time series** is a list of numbers in time order, one per period.
+Our weekly requests are a time series. Book 1 has a full part on
+statistics and machine learning, so here we only recall the three
+pieces that most time series are made of.
+
+| Piece | Plain meaning | In our data |
+|---|---|---|
+| **Trend** | The slow, long-term direction | Almost flat: the hospitals do not grow |
+| **Season** | A pattern that repeats every year | A small winter bump, 6% above normal in January (@sec-ch17) |
+| **Shock** | A sudden change from outside | The panic of March 2020 and the COVID waves |
+
+A shock is the hard part. It is not in the past data until it happens,
+so no method that only reads the past can predict its start.
+
+One tool splits a series into these pieces: **STL**, short for
+"seasonal and trend decomposition using Loess". Loess is a way to draw a
+smooth curve through noisy points. STL draws a smooth trend, then a
+smooth yearly pattern, and calls the rest the **remainder**. We give it
+the length of a year in weeks (`period=52`) and ask it to be **robust**:
+to give less weight to a few wild weeks, so they do not bend the trend.
+
+We split the logarithm of the requests, not the requests themselves. On
+a **log scale**, a doubling is the same step whether a site asks for $10
+thousand or $500 thousand. A COVID wave multiplies demand, so the log
+scale suits it. It also keeps forecasts above zero, because we turn them
+back with the exponential function.
+
+```{python}
+#| label: fig-ch26-stl
+#| fig-cap: "STL splits Fresno's weekly requests (log scale) into trend, seasonal and remainder. The trend is almost flat. The March 2020 spike lands in the remainder. The winter waves of January 2021 and January 2022 came back at the same time of year, so STL gives a large part of them to the seasonal piece."
+stl = STL(np.log(requests["FRE"]), period=52, robust=True).fit()
+fig, axes = plt.subplots(4, 1, figsize=(8, 6.4), sharex=True)
+parts = [("Requests (log)", stl.observed, NAVY), ("Trend", stl.trend, BLUE),
+         ("Seasonal", stl.seasonal, TEAL), ("Remainder", stl.resid, RED)]
+for ax, (title, series, color) in zip(axes, parts):
+    ax.plot(series.index, series, color=color, lw=1.2)
+    ax.set_title(title, fontsize=9, loc="left")
+fig.suptitle("Fresno requests, split by STL")
+plt.show()
+spread = pd.Series({"trend": stl.trend.max() - stl.trend.min(),
+                    "seasonal": stl.seasonal.max() - stl.seasonal.min(),
+                    "remainder": stl.resid.max() - stl.resid.min()})
+spread.round(2).to_frame("range on the log scale")
+```
+
+Read the table from the bottom. The remainder has the widest range,
+2.24 on the log scale. That is the March 2020 spike: STL cannot explain
+it as trend or season, so it is left over. The trend moves only 0.17.
+
+The seasonal piece moves 0.95, which is far more than the small winter
+bump that the simulation puts in. The simulation's season is only 6%
+above and below normal, about 0.12 from top to bottom on the log scale.
+What happened? The winter waves of 2021 and 2022 both peaked in
+January. With only four years of data, STL cannot tell a true season
+from a shock that happened to come back at the same time of year.
+
+The lesson: a decomposition is a description, not the truth. With few
+years of history, a "season" may just be two bad winters. Check that
+the pieces make sense in the business before you trust a model that
+leans on them.
+
+## Requests are not usage
+
+In @sec-ch20 we split the bullwhip effect into links. The first link
+was from **true use** (what departments really consume) to **requests**
+(what they ask DC1 for). In a real ERP you do not see true use. You see
+requests and issues. The simulation gives us the truth in the `usage`
+table, so we can compare.
+
+```{python}
+use = query(engine, """
+    SELECT u.week, u.location AS region, SUM(u.used * i.standard_cost) AS value
+      FROM usage u JOIN items i ON i.item_id = u.item_id
+     GROUP BY u.week, u.location
+""")
+use["week"] = pd.to_datetime(use.week)
+usage = use.pivot_table(index="week", columns="region", values="value")[REGIONS].asfreq("W-MON").round(2)
+usage["NET"] = usage[REGIONS].sum(axis=1)
+ratio = (requests["NET"] / usage["NET"]).groupby(requests.index.year).agg(["mean", "max"])
+ratio.round(2)
+```
+
+The table shows requests divided by true use, for the whole network, by
+year. In 2019, 2021 and 2022 the ratio stays close to 1: departments ask
+for about what they use, plus a little noise. In 2020 the average is 1.2
+and the worst week reaches 3.13. In that week, departments asked for
+more than three times what they used.
+
+```{python}
+#| label: fig-ch26-req-use
+#| fig-cap: "Whole network, at standard cost: true use (teal) and requests to DC1 (amber). The two lines agree except in spring 2020, when requests ran far ahead of use. The later waves raise use and requests together."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.plot(usage.index, usage["NET"] / 1000, color=TEAL, lw=2, label="True use")
+ax.plot(requests.index, requests["NET"] / 1000, color=AMBER, lw=1.4, label="Requests to DC1")
+ax.set_ylabel("$ thousand per week")
+ax.set_title("Whole network: requests and true use, at standard cost")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+So which one should DC1 forecast? The answer depends on the decision.
+
+- **Requests** are what DC1 must pick, pack and ship. Staff, trucks and
+  short-term stock follow requests. If the sites panic, DC1 still faces
+  the panic, whether it is justified or not.
+- **Use** is the real need of patients. A forecast of use tells DC1 how
+  much stock the network will truly burn. In real hospitals, requests
+  above use end up in closets and on carts, and often come back as
+  lower requests later. The simulation keeps it simple: once the panic
+  fades, requests return to use.
+
+This chapter forecasts requests, because that is the planner's
+question. Later we forecast use with the same method and compare.
+
+## How to test a forecast fairly
+
+Before we build any model, we decide how to grade it.
+
+In earlier part 5 chapters, we split data into a training set and a
+test set. With a time series, the split must follow time. If we picked
+test weeks at random, the model would train on weeks *after* some test
+weeks. It would learn from April 2020 how to forecast March 2020. That
+is called **leakage**: information from the future leaks into the past.
+A leaky test looks great and fails on the first real Monday.
+
+So we copy what a planner really does. Pick a week, the **forecast
+origin**. Give the method only the data up to and including that week.
+Ask it for the next 12 weeks. Compare with what really happened. Then
+move the origin forward and do it again. This is a **rolling-origin
+backtest**. A **backtest** is a test on past data that pretends we are
+standing at a past date. The number of weeks ahead is the **horizon**.
+
+```{python}
+H = 12                                       # the longest horizon, in weeks
+weeks = requests.index
+origins = weeks[(weeks >= "2020-01-06") & (weeks <= weeks[-1 - H])][::4]
+print(f"{len(origins)} forecast origins, from {origins[0]:%Y-%m-%d} to {origins[-1]:%Y-%m-%d}")
+```
+
+We place an origin every fourth week, from the first week of 2020 to the
+last week that still has 12 weeks of actual data after it. The first
+origin has about one year of history. Later origins have more,
+because each one keeps all the data before it. This is an **expanding
+window**.
+
+```{python}
+#| label: fig-ch26-rolling
+#| fig-cap: "A rolling-origin backtest, with four of the origins drawn. Each method sees only the blue weeks and forecasts the 12 amber weeks. The origin moves forward, the history grows, and the test weeks are always in the method's future."
+fig, ax = plt.subplots(figsize=(8, 2.6))
+first = mdates.date2num(weeks[0])
+for row, origin in enumerate(origins[::11]):
+    o = mdates.date2num(origin)
+    end = mdates.date2num(origin + pd.Timedelta(weeks=H))
+    ax.broken_barh([(first, o - first)], (row - 0.35, 0.7), color=BLUE)
+    ax.broken_barh([(o, end - o)], (row - 0.35, 0.7), color=AMBER)
+ax.set_yticks(range(len(origins[::11])))
+ax.set_yticklabels([f"{o:%Y-%m-%d}" for o in origins[::11]], fontsize=8)
+ax.set_ylabel("Origin")
+ax.xaxis_date()
+ax.invert_yaxis()
+ax.set_title("History (blue) and the 12 weeks we forecast (amber)")
+plt.show()
+```
+
+Origins all through 2020, 2021 and 2022 matter. Tested only in calm
+2022, every method looks good. Tested only in March 2020, every method
+looks bad. A planner needs to know both.
+
+## Measuring forecast error
+
+We sum up thousands of forecast errors in four numbers. Each one
+answers a different question.
+
+$$
+\text{MAE} = \frac{1}{n}\sum_{t=1}^{n} \left| y_t - \hat{y}_t \right|
+\qquad
+\text{MAPE} = \frac{100}{n}\sum_{t=1}^{n} \frac{\left| y_t - \hat{y}_t \right|}{\left| y_t \right|}
+$$
+
+$$
+\text{WAPE} = 100 \times \frac{\sum_{t} \left| y_t - \hat{y}_t \right|}{\sum_{t} \left| y_t \right|}
+\qquad
+\text{bias} = 100 \times \frac{\sum_{t} \left( \hat{y}_t - y_t \right)}{\sum_{t} y_t}
+$$
+
+where:
+
+- $y_t$ is the actual value in week $t$, for example Fresno's requests in dollars.
+- $\hat{y}_t$ ("y hat") is the forecast for that week.
+- $n$ is the number of forecasts we grade.
+- $|\cdot|$ is the absolute value: the size of the error, ignoring its sign.
+- **MAE**, the mean absolute error, is the average miss in the original
+  unit (dollars here). It is easy to read, but a big site has bigger
+  misses than a small one, so you cannot compare sites with it.
+- **MAPE**, the mean absolute percentage error, is the average miss as a
+  share of the actual. Every week counts the same, big or small.
+- **WAPE**, the weighted absolute percentage error, is all misses added
+  up, divided by all actuals added up. Big weeks and big sites count
+  more. Many supply chain teams report WAPE.
+- **Bias** keeps the sign. Positive bias means we forecast too high on
+  the whole, negative means too low. A forecast can have a small bias
+  and a large WAPE, when high and low misses cancel out.
+
+The same four measures in Python:
+
+```{python}
+def mae(actual, forecast):
+    return np.mean(np.abs(actual - forecast))
+
+def mape(actual, forecast):
+    return 100 * np.mean(np.abs(actual - forecast) / np.abs(actual))
+
+def wape(actual, forecast):
+    return 100 * np.sum(np.abs(actual - forecast)) / np.sum(np.abs(actual))
+
+def bias(actual, forecast):
+    return 100 * np.sum(forecast - actual) / np.sum(actual)
+
+small = np.array([0, 2, 0, 5, 1])            # one department, one small item
+guess = np.array([1, 1, 1, 1, 1])
+with np.errstate(divide="ignore"):
+    print(f"MAPE {mape(small, guess)}  WAPE {wape(small, guess):.0f}%  bias {bias(small, guess):.0f}%")
+```
+
+The small example shows MAPE's weak spot. A department that asks for a
+slow item has weeks with zero requests. MAPE divides by the actual, so a
+zero week gives a division by zero, and MAPE becomes infinite. WAPE
+divides by the total, which is not zero, and gives 88%. Bias says the
+guess was 38% too low overall.
+
+Our site totals are never zero, so MAPE works for them. But at the level
+of one item in one department, zero weeks are common in real data.
+There, report WAPE, not MAPE.
+
+## Six forecasting methods
+
+We compare six methods. The first three are **baselines**: simple rules
+that any spreadsheet can do. A model is only worth its complexity if it
+beats them.
+
+### Three baselines
+
+$$
+\hat{y}^{\text{naive}}_{t+h} = y_t
+\qquad
+\hat{y}^{\text{seasonal}}_{t+h} = y_{t+h-52}
+\qquad
+\hat{y}^{\text{MA}}_{t+h} = \frac{1}{k}\sum_{j=0}^{k-1} y_{t-j}
+$$
+
+where:
+
+- $t$ is the forecast origin, the last week we know.
+- $h$ is the horizon, from 1 to 12 weeks ahead.
+- The **naive** forecast says every future week equals the last known week.
+- The **seasonal naive** forecast says a future week equals the same week one year (52 weeks) earlier.
+- The **moving average** says every future week equals the average of the last $k$ weeks. We use $k = 8$.
+
+The moving average with eight weeks is not a random choice. It is the
+forecast that DC1's own order-up-to rule uses in the simulation
+(@sec-ch16). So this baseline tells us how good DC1's current forecast
+is.
+
+```{python}
+def future_weeks(y, h):
+    return pd.date_range(y.index[-1] + pd.Timedelta(weeks=1), periods=h, freq="W-MON")
+
+def naive(y, h):
+    return np.repeat(y.iloc[-1], h)
+
+def seasonal_naive(y, h):
+    return y.iloc[-52:-52 + h].to_numpy()
+
+def moving_average(y, h, k=8):
+    return np.repeat(y.iloc[-k:].mean(), h)
+```
+
+Each method takes `y`, the history up to the origin, and `h`, the number
+of weeks to forecast, and returns `h` forecasts. This common shape lets
+one backtest function run them all.
+
+### Exponential smoothing with a damped trend
+
+**Exponential smoothing** keeps a running estimate of the level of the
+series. Each week it moves the level a little toward the new value.
+Recent weeks count more than old ones, and the weight fades away
+exponentially, which gives the method its name. **Holt's method** adds a
+running estimate of the trend, the change per week. With a **damped
+trend**, the trend fades as we look further ahead, so the forecast
+flattens out instead of climbing forever.
+
+$$
+\ell_t = \alpha z_t + (1-\alpha)(\ell_{t-1} + \phi b_{t-1})
+\qquad
+b_t = \beta(\ell_t - \ell_{t-1}) + (1-\beta)\phi b_{t-1}
+$$
+
+$$
+\hat{z}_{t+h} = \ell_t + (\phi + \phi^2 + \dots + \phi^h)\, b_t
+$$
+
+where:
+
+- $z_t = \log y_t$ is the log of the requests in week $t$.
+- $\ell_t$ is the smoothed level and $b_t$ the smoothed trend.
+- $\alpha$ and $\beta$, between 0 and 1, say how fast the level and the trend react to new data.
+- $\phi$, a little below 1, is the damping factor. The trend shrinks by $\phi$ each week ahead.
+- statsmodels picks $\alpha$, $\beta$ and $\phi$ for us. It finds the values that best forecast each next week in the history.
+
+With a seasonal part too, the method is called **Holt-Winters**. We
+leave the seasonal part out. A weekly season needs two full years of
+history, our first origins have only one, and the true season here is
+small next to the waves.
+
+```{python}
+def holt(y, h):
+    fit = ExponentialSmoothing(np.log(y), trend="add", damped_trend=True,
+                               initialization_method="estimated").fit()
+    return np.exp(fit.forecast(h).to_numpy())
+```
+
+### SARIMAX with a small order
+
+**SARIMAX** is a family of models for time series. The letters stand for
+seasonal, autoregressive, integrated, moving average, with exogenous
+inputs. We use a small member of the family. Its most important part is
+**autoregression**: this week's value depends on the last few weeks'
+values.
+
+$$
+z_t = \beta_1 \sin\theta_t + \beta_2 \cos\theta_t + u_t
+\qquad
+u_t = c + \phi_1 u_{t-1} + \phi_2 u_{t-2} + \varepsilon_t
+$$
+
+where:
+
+- $z_t = \log y_t$ is again the log of the requests.
+- $\theta_t = 2\pi \times \text{day of year} / 365.25$ is the position of week $t$ in the year.
+  The sine and cosine of $\theta_t$ are **Fourier terms**: a smooth yearly
+  wave that costs only two numbers, $\beta_1$ and $\beta_2$. They are the
+  "X", the **exogenous** inputs: values we know in advance for any future week.
+- $u_t$ is what is left after the yearly wave.
+- $\phi_1$ and $\phi_2$ are the **autoregressive** weights on the last two weeks. This is the "(2, 0, 0)" order: two autoregressive terms, no differencing, no moving average terms.
+- $c$ is a constant. Together with $\phi_1$ and $\phi_2$ it fixes the long-run level that the series returns to.
+- $\varepsilon_t$ is random noise, the part no model can forecast.
+
+One property of this model matters a lot here. When the series is far
+above its long-run level, the forecast walks back toward that level,
+week by week. Statisticians call this **mean reversion**. Keep it in
+mind when we read the results.
+
+```{python}
+def fourier(index):
+    angle = 2 * np.pi * index.dayofyear.to_numpy() / 365.25
+    return np.column_stack([np.sin(angle), np.cos(angle)])
+
+FITS = {}                                    # (series, origin, h) -> forecast
+
+def sarimax_fit(y, h):
+    key = (y.name, y.index[-1], h)
+    if key not in FITS:
+        fit = SARIMAX(np.log(y.to_numpy()), exog=fourier(y.index),
+                      order=(2, 0, 0), trend="c").fit(method="powell", disp=False)
+        FITS[key] = fit.get_forecast(h, exog=fourier(future_weeks(y, h)))
+    return FITS[key]
+
+def sarimax(y, h):
+    return np.exp(sarimax_fit(y, h).predicted_mean)
+```
+
+We ask statsmodels to use the Powell optimizer (`method="powell"`). It
+is fast, and it gives the same answer when the input changes only in
+the last decimal place. The default optimizer often stops before it
+settles, and then tiny differences can change the result.
+
+`sarimax_fit` returns a forecast object. It holds the forecast and,
+later in the chapter, the prediction intervals. Fitting takes a moment,
+so we keep each forecast in the dictionary `FITS`, keyed by series,
+origin and horizon. Later sections reuse it instead of fitting the same
+model again. `sarimax` turns the forecast back from logs to dollars.
+
+### A regression on lags, one model for all regions
+
+The last method is machine learning as in earlier part 5 chapters: a
+table of **features** (inputs), a **target** (what we predict), and a
+regression.
+
+The target is the log change from today's level to week $t+h$. The
+features are the last eight weeks, also as log changes from today's
+level. These past values are called **lags**. Two Fourier terms give
+the time of year of the target week, and three yes-or-no columns say
+which region the row belongs to.
+
+Why changes, and not dollars? Fresno asks for about ten times as much
+as Bakersfield, but on the log scale a 20% rise is the same number for
+both. So **one global model** can learn from all four sites at once,
+with the region as a feature. Four times as much data helps when
+history is short.
+
+```{python}
+log_req = np.log(requests[REGIONS])
+
+def lag_features(log_table):
+    rows = []
+    for code, region in enumerate(REGIONS):
+        x = log_table[region].to_numpy()
+        for t in range(8, len(x)):
+            level = x[t - 3:t + 1].mean()                  # last 4 weeks, log scale
+            lags = [x[t - k] - level for k in range(8)]
+            for h in range(1, H + 1):
+                target_week = weeks[t] + pd.Timedelta(weeks=h)
+                angle = 2 * np.pi * target_week.dayofyear / 365.25
+                target = x[t + h] - level if t + h < len(x) else np.nan
+                rows.append([region, weeks[t], h, level, *lags,
+                             np.sin(angle), np.cos(angle), target])
+    cols = (["series", "origin", "h", "level"] + [f"lag{k}" for k in range(8)]
+            + ["sin", "cos", "target"])
+    frame = pd.DataFrame(rows, columns=cols)
+    return frame.join(pd.get_dummies(frame.series, prefix="is", dtype=float))
+
+features = lag_features(log_req)
+X_COLS = [f"lag{k}" for k in range(8)] + ["sin", "cos", "is_SAC", "is_BAK", "is_MOD"]
+print(features.shape)
+features[features.origin == "2019-06-03"].head(3)[["series", "h", "lag0", "lag1", "lag7", "target"]].round(3)
+```
+
+Each row is one site, one origin week and one horizon. The last weeks of
+the data have no target yet, because the future has not happened, so
+their target is missing. Fresno is the region with no yes-or-no column:
+when all three are 0, the row is Fresno.
+
+We fit a separate model for each horizon $h$. This is the **direct
+strategy**: the model for "4 weeks ahead" learns only from rows that
+look 4 weeks ahead. The model is **Ridge regression**: ordinary linear
+regression with a small penalty that keeps the coefficients small, so a
+few odd weeks cannot pull them far.
+
+```{python}
+def ridge_backtest(features, origins=origins):
+    rows = []
+    known_on = features.origin + pd.to_timedelta(7 * features.h, unit="D")
+    for origin in origins:
+        train = features[known_on <= origin]           # only targets we would know
+        test = features[features.origin == origin]
+        for h in range(1, H + 1):
+            tr, te = train[train.h == h], test[test.h == h]
+            model = Ridge(alpha=1.0).fit(tr[X_COLS], tr.target)
+            forecast = np.exp(te.level + model.predict(te[X_COLS]))
+            for region, f in zip(te.series, forecast):
+                actual = requests.loc[origin + pd.Timedelta(weeks=h), region]
+                rows.append(("ridge on lags", region, origin, h, actual, f))
+    return pd.DataFrame(rows, columns=["method", "series", "origin", "h", "actual", "forecast"])
+```
+
+Look at the line with `known_on`. A training row from week $t$ with
+horizon $h$ has its target in week $t+h$. On the origin date, we only
+know that target if $t+h$ is not after the origin. Without this filter,
+the model would train on its own future: the same leakage as a random
+split, hidden one level deeper.
+
+### The backtest
+
+One function runs any method of the common shape over all origins and
+all series, and keeps every forecast next to its actual value.
+
+```{python}
+def backtest(table, series, methods, origins=origins, horizon=H):
+    rows = []
+    for name, method in methods.items():
+        for origin in origins:
+            for s in series:
+                history = table.loc[:origin, s]
+                actual = table[s].iloc[len(history):len(history) + horizon].to_numpy()
+                forecast = method(history, horizon)
+                for h in range(horizon):
+                    rows.append((name, s, origin, h + 1, actual[h], forecast[h]))
+    return pd.DataFrame(rows, columns=["method", "series", "origin", "h", "actual", "forecast"])
+```
+
+`table.loc[:origin, s]` is the key line. It cuts the history at the
+origin, so no method ever sees a week after it. Now we run all six
+methods for the four sites.
+
+```{python}
+clock = time.time()
+METHODS = {"naive": naive, "seasonal naive": seasonal_naive, "moving average 8": moving_average,
+           "Holt damped (ES)": holt, "SARIMAX(2,0,0)": sarimax}
+results = pd.concat([backtest(requests, REGIONS, METHODS), ridge_backtest(features)],
+                    ignore_index=True)
+print(f"{len(results):,} forecasts in {time.time() - clock:.0f} seconds")
+```
+
+## Results
+
+We grade every method twice: on the next 4 weeks after each origin, and
+on the next 12 weeks. All origins and all four sites go into one score.
+
+```{python}
+def scores(frame):
+    a, f = frame.actual.to_numpy(), frame.forecast.to_numpy()
+    return pd.Series({"MAE ($k)": mae(a, f) / 1000, "MAPE %": mape(a, f),
+                      "WAPE %": wape(a, f), "bias %": bias(a, f)})
+
+order = list(METHODS) + ["ridge on lags"]
+table = pd.concat({f"next {k} weeks": results[results.h <= k].groupby("method").apply(scores)
+                   for k in (4, 12)}, axis=1).loc[order]
+table.round(1)
+```
+
+Read the table one method at a time, starting with the baselines.
+
+- **Naive** has a WAPE of 22.4% for the next 4 weeks and 40.7% for the
+  next 12, with a bias near zero.
+- **Seasonal naive** is the worst, with a WAPE of 52.5% at 4 weeks. Last
+  year's same week is a poor guide when only one of the two years had a
+  wave.
+- **Moving average 8**, DC1's own forecast, scores 40.0% at 4 weeks. It
+  is worse than naive. An eight-week average reacts slowly: it is still
+  low when a wave starts and still high when it ends.
+- **Holt damped** is close to naive at 4 weeks (25.4%), but its 12-week
+  WAPE is 336.6%, with a bias of +299.8%. We look at why below.
+- **SARIMAX(2,0,0)** has the lowest MAE, MAPE and WAPE at both
+  horizons: a WAPE of 16.7% at 4 weeks and 29.7% at 12. Its bias is
+  negative (−13.3% at 12 weeks): on the whole it forecast too low.
+- **Ridge on lags** sits between: 30.8% at 4 weeks and 89.0% at 12, with
+  a large positive bias.
+
+MAPE is lower than WAPE for every method. WAPE gives more weight to big
+weeks, and the big misses happen in the big weeks of the waves. For
+DC1, a dollar missed is a dollar missed, so WAPE fits better.
+
+### What happened at the shock
+
+@fig-ch26-paths shows what the SARIMAX forecasts looked like, one
+12-week line from every origin, on top of Fresno's actual requests.
+
+```{python}
+#| label: fig-ch26-paths
+#| fig-cap: "Fresno's actual requests (grey) and the 12-week SARIMAX forecast from every origin (blue). The forecasts made in January and February 2020 are flat: no model saw the spike coming. After the spike, the forecasts fall back toward normal, and in later waves they follow the actual line much more closely."
+paths = results[(results.method == "SARIMAX(2,0,0)") & (results.series == "FRE")]
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(requests.index, requests["FRE"] / 1000, color=GREY, lw=1.4, label="Actual requests")
+for i, (origin, p) in enumerate(paths.groupby("origin")):
+    when = origin + pd.to_timedelta(7 * p.h, unit="D")
+    ax.plot(when, p.forecast / 1000, color=BLUE, lw=1, label="12-week forecasts" if i == 0 else None)
+ax.set_ylabel("$ thousand per week")
+ax.set_title("Fresno: a SARIMAX forecast from every fourth week")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+The forecasts from January and February 2020 are flat lines at the
+normal level. They miss the spike completely. That is not a fault of
+SARIMAX. The past had only calm weeks, so every method forecast calm
+weeks.
+
+From the top of the spike, each forecast walks back down toward normal:
+the mean reversion of the autoregressive model at work. In the later
+waves, the forecasts follow the actual line much better.
+
+@fig-ch26-wape-origin puts one number on each origin: the WAPE of the
+next 4 weeks, across the four sites, for four of the methods.
+
+```{python}
+#| label: fig-ch26-wape-origin
+#| fig-cap: "WAPE of the next 4 weeks at each origin, four sites together, on a log scale. All methods miss badly from the origin of early February 2020. After that, the methods spread apart. SARIMAX stays lowest most of the time. In the calm second half of 2022, all methods are good."
+by_origin = (results[results.h <= 4].groupby(["origin", "method"])
+             .apply(lambda d: wape(d.actual, d.forecast)).unstack())
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for name, color in [("naive", GREY), ("moving average 8", AMBER),
+                    ("SARIMAX(2,0,0)", BLUE), ("ridge on lags", TEAL)]:
+    ax.plot(by_origin.index, by_origin[name], color=color, marker="o", ms=3, lw=1.2, label=name)
+ax.set_yscale("log")
+ax.set_ylabel("WAPE %, next 4 weeks (log scale)")
+ax.set_title("Forecast error by origin, four regions")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+```{python}
+print("next 4 weeks from 2020-02-03:", by_origin.loc["2020-02-03", order].round(0).to_dict())
+shock12 = (results[results.origin.isin(pd.to_datetime(["2020-03-02", "2020-03-30"]))]
+           .groupby(["origin", "method"]).apply(lambda d: wape(d.actual, d.forecast)).unstack())
+shock12[order].round(0)
+```
+
+The table under the chart shows the WAPE of the next 12 weeks from two
+origins in the spike: 2 March 2020, on the way up, and 30 March 2020,
+near the top.
+
+From 2 March, Holt's damped trend has a 12-week WAPE of 4505%. It saw
+requests climbing fast, week after week, and extended the climb. Even a
+damped trend, extended twelve weeks on a log scale from a steep run-up,
+gives forecasts many times too high. That one origin is why Holt's
+12-week score in the main table is so bad.
+
+From 30 March, the ridge regression has a WAPE of 1384%. Its training
+data up to that day held only a few weeks of panic, and in those weeks a
+rising series kept rising. The model learned that rule from a handful of
+rows and applied it at the top. A model trained on a few weeks of a
+crisis learns the crisis, not the business.
+
+SARIMAX had 56% and 33% from the same two origins. From 2 March it was
+no better than naive (54%). From 30 March it was far better than naive
+(195%): its mean reversion pulled the forecast the right way, down
+toward normal, while naive kept forecasting the peak.
+
+::: {.callout-important title="No model foresaw March 2020"}
+From the origin of 3 February 2020, every method in this chapter missed
+the next 4 weeks by about half (a WAPE between 51% and 59%). The history up to that day held nothing
+that pointed to a pandemic. Statistics cannot forecast an event that
+has never appeared in the data. What a good method *can* do is react
+fast once the shock shows up, avoid extending a panic, and return to
+normal as the shock fades. Judge a method on those three things too,
+not only on its average error.
+:::
+
+### After the first wave
+
+The first half of 2020 dominates the averages. So we grade again, using
+only origins from July 2020 on, once the history holds a wave.
+
+```{python}
+after = results[results.origin >= "2020-07-01"]
+calm = pd.DataFrame({
+    "WAPE %, next 4 weeks": after[after.h <= 4].groupby("method").apply(lambda d: wape(d.actual, d.forecast)),
+    "WAPE %, next 12 weeks": after.groupby("method").apply(lambda d: wape(d.actual, d.forecast)),
+    "bias %, next 12 weeks": after.groupby("method").apply(lambda d: bias(d.actual, d.forecast)),
+}).loc[order]
+calm.round(1)
+```
+
+The picture is calmer and clearer.
+
+- SARIMAX is still best: 8.0% WAPE for the next 4 weeks and 19.4% for
+  the next 12, with a small bias (−1.3%).
+- Holt damped (9.8%) and the ridge regression (9.9%) now beat naive
+  (13.3%) at 4 weeks. Once their history includes the waves, they learn
+  that a rise does not last forever.
+- At 12 weeks, Holt (28.5%) and ridge (27.8%) are no better than naive
+  (27.4%). Twelve weeks ahead, a wave can start or end, and only SARIMAX
+  clearly beats "same as last week".
+- The ridge regression has a bias of +12.4%. It still leans toward
+  forecasting rises.
+- DC1's moving average scores 26.6% at 4 weeks, twice the error of
+  naive. DC1 could improve its own order-up-to rule simply by reacting
+  faster.
+
+::: {.callout-warning title="The simulation helps SARIMAX"}
+In the simulation, every wave is a bump that rises and falls back to the
+same normal level (@sec-ch17). So "after a rise comes a return to
+normal" is a rule of this little world, and an autoregressive model
+with a fixed long-run level is built to learn exactly that rule. Real
+demand does not always come back. After 2020, many hospitals kept using
+more masks and gloves than before: a **new normal**. A mean-reverting
+model would forecast too low for months in that case. On real data,
+expect the gap between SARIMAX and the simple methods to be smaller
+than here.
+:::
+
+## Forecasting use instead of requests
+
+Earlier we saw that requests ran ahead of true use only in spring 2020.
+Now we run SARIMAX on both series for the whole network and compare the
+error of the next 4 weeks.
+
+```{python}
+both = pd.DataFrame({"NET": requests["NET"], "true use": usage["NET"]})
+vs_use = backtest(both, ["NET", "true use"], {"SARIMAX(2,0,0)": sarimax})
+vs_use["series"] = vs_use.series.replace({"NET": "requests"})
+vs_use["period"] = np.where(vs_use.origin < "2020-07-01", "first half of 2020", "July 2020 on")
+(vs_use[vs_use.h <= 4].groupby(["series", "period"])
+ .apply(lambda d: wape(d.actual, d.forecast)).unstack().round(1))
+```
+
+From July 2020 on, the two series are about equally easy to forecast:
+7.0% WAPE for requests and 6.8% for true use. In the first half of
+2020, the forecast of requests missed by 34.9%, almost three times the
+12.6% of true use.
+
+The extra error is the panic. Use rose with the wave, which is hard
+enough. Requests rose with the wave *and* with fear, and fell back as
+the fear faded. The panic is not in the patients. It is in the
+ordering. This is why @sec-ch20 said that the first link of the
+bullwhip is fixed with communication and allocation rules, not with a
+better formula. A planner who can see true use, for example through
+point-of-use scanning on the nursing carts of @sec-ch15, forecasts a
+much steadier signal.
+
+## Three key items
+
+Site totals are useful for staff and budget. Buyers think in items. We
+run the backtest on three items that we have followed through the book:
+N95 respirators, medium exam gloves and toilet tissue. The unit is
+boxes, and the level is the whole network, because DC1 orders one
+quantity per item from the supplier.
+
+```{python}
+KEY_ITEMS = {"ITM-20005": "N95 respirators", "ITM-20001": "Exam gloves, medium",
+             "ITM-10001": "Toilet tissue"}
+units = (lines[lines.item_id.isin(KEY_ITEMS)]
+         .pivot_table(index="week", columns="item_id", values="qty", aggfunc="sum")
+         .asfreq("W-MON").rename(columns=KEY_ITEMS))
+item_methods = {k: METHODS[k] for k in ["naive", "seasonal naive", "moving average 8", "SARIMAX(2,0,0)"]}
+item_results = backtest(units, list(KEY_ITEMS.values()), item_methods)
+item_table = (item_results[item_results.h <= 4].groupby(["series", "method"])
+              .apply(lambda d: wape(d.actual, d.forecast)).unstack())
+item_table[list(item_methods)].round(1)
+```
+
+The table shows the WAPE of the next 4 weeks, over all origins.
+
+- For the two PPE items, SARIMAX cuts the error of DC1's moving average
+  to about a third: 20.0% against 55.8% for N95 respirators, and 21.2%
+  against 55.3% for gloves. It also beats naive clearly.
+- For toilet tissue, naive (14.6%) and SARIMAX (14.4%) are about equal. Toilet tissue has
+  almost no waves in true use (@sec-ch17). Its one big event is the
+  panic of March 2020, which no method saw. Outside the panic, last
+  week is as good a guess as any.
+
+The lesson for a buyer: a fancier model helps most for items whose
+demand moves in waves it can learn from. For a steady item, the simple
+forecast is enough. Keep the effort for the items that move.
+
+## Prediction intervals
+
+A forecast is one number, but a planner needs to know how uncertain it
+is. A **prediction interval** is a range that
+should hold the actual value with a stated chance. An 80% interval
+should hold the actual about 8 weeks in 10. A 95% interval should hold
+it about 19 weeks in 20.
+
+SARIMAX gives intervals directly. It knows how much its one-week-ahead
+errors varied in the history, and it adds up that uncertainty as it
+looks further ahead, so the interval widens with the horizon.
+
+```{python}
+#| label: fig-ch26-interval
+#| fig-cap: "SARIMAX forecasts of weekly N95 requests for the whole network, with 80% (dark) and 95% (light) prediction intervals, from two origins. Left: just before the winter wave of 2021-22. The actual peak reaches the top edge of the 80% interval and stays well inside the 95% interval. Right: a calm origin in June 2022. The actual stays below the forecast line, in the lower half of a wide interval."
+n95 = units["N95 respirators"]
+fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.4), sharey=True)
+for ax, origin in zip(axes, [pd.Timestamp("2021-12-06"), pd.Timestamp("2022-06-20")]):
+    history = n95.loc[:origin]
+    fc = sarimax_fit(history, H)
+    mean = np.exp(fc.predicted_mean)
+    band95, band80 = np.exp(fc.conf_int(alpha=0.05)), np.exp(fc.conf_int(alpha=0.20))
+    when = future_weeks(history, H)
+    ax.plot(n95.loc[origin - pd.Timedelta(weeks=20):when[-1]], color=GREY, label="Actual")
+    ax.fill_between(when, band95[:, 0], band95[:, 1], color=BLUE, alpha=0.15, label="95% interval")
+    ax.fill_between(when, band80[:, 0], band80[:, 1], color=BLUE, alpha=0.3, label="80% interval")
+    ax.plot(when, mean, color=NAVY, lw=1.8, label="Forecast")
+    ax.set_title(f"Origin {origin:%d %b %Y}", fontsize=10)
+    ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %y"))
+axes[0].set_ylabel("Boxes per week")
+axes[0].legend(fontsize=7)
+plt.show()
+```
+
+Two things stand out in @fig-ch26-interval. The forecast line itself
+does not see the wave in the left panel. It rises a little, then
+flattens. The peak reaches the top edge of the 80% interval, and the
+95% interval holds it easily. A planner
+who stocked for the top of the 95% interval would have had enough N95s.
+A planner who stocked for the forecast line would have run short.
+
+In the right panel, the interval is wide too, but no wave comes. The
+actual stays below the forecast line. The forecast line leans upward.
+The model's long-run level is an average over four years, waves
+included, so in a calm summer it expects a little more than the calm
+level.
+
+Are the intervals honest? We check the same way as the forecasts: for
+every origin and site, we count how often the actual fell inside.
+
+```{python}
+inside = []
+for origin in origins:
+    for region in REGIONS:
+        history = requests.loc[:origin, region]
+        actual = requests[region].iloc[len(history):len(history) + H].to_numpy()
+        fc = sarimax_fit(history, H)
+        for level in (0.80, 0.95):
+            band = np.exp(fc.conf_int(alpha=1 - level))
+            hit = (actual >= band[:, 0]) & (actual <= band[:, 1])
+            inside.append((origin, region, f"{level:.0%} interval", hit.mean()))
+inside = pd.DataFrame(inside, columns=["origin", "region", "interval", "share inside"])
+inside["period"] = np.where(inside.origin < "2020-07-01", "first half of 2020", "July 2020 on")
+(100 * inside.groupby(["interval", "period"])["share inside"].mean().unstack()).round(0)
+```
+
+The table shows the share of actual weeks inside each interval, in
+percent. This share is called the **coverage** of the interval.
+
+- In the first half of 2020, the intervals were far too narrow. The 80%
+  interval held the actual only 46% of the time, the 95% interval only
+  60%. The model had learned its uncertainty from calm 2019.
+- From July 2020 on, the intervals were too wide. The 80% interval held
+  94% of actuals and the 95% interval held all of them. Now the model's
+  uncertainty includes the spring 2020 spike, so it expects big misses
+  that mostly do not come.
+
+The model uses one level of uncertainty for every week. Real
+uncertainty is small in calm times and huge in a crisis. The practical
+rule: check coverage on recent origins, and widen or narrow the band
+before you use it.
+
+### From the upper band to safety stock
+
+Why plan with the upper band? Because a miss costs more in one
+direction. Too many N95 respirators cost cash and shelf space. Too few
+means a nurse in Intensive Care without one. For critical items, a
+hospital plans for a high outcome, not the middle one.
+
+This is the same idea as **safety stock** in @sec-ch15 and @sec-ch16.
+DC1's order-up-to level covers the expected demand over the lead time
+plus one review week, plus a cushion of $1.65\,\sigma\sqrt{T}$ for a 95%
+service level. That formula assumes demand is roughly normal and its
+spread is known. A forecasting model offers another way: simulate many
+possible futures, add up demand over the lead time in each one, and take
+the 95th percentile.
+
+`ExponentialSmoothing.simulate` draws random errors like the ones in
+the history and plays the model forward, here 2,000 times. We compare it
+with the rule of @sec-ch16 for N95 respirators on 20 June 2022.
+
+```{python}
+origin = pd.Timestamp("2022-06-20")
+history = n95.loc[:origin]
+lead_weeks = SUPPLIER_PROFILE["SUP-0105"].lead_days / 7   # Bluewater, normal lead time
+review_weeks = 1
+T = lead_weeks + review_weeks
+
+last8 = history.iloc[-8:]
+rule_target = last8.mean() * T + 1.65 * last8.std(ddof=0) * np.sqrt(T)
+
+fit = ExponentialSmoothing(np.log(history), trend="add", damped_trend=True,
+                           initialization_method="estimated").fit()
+sims = np.exp(fit.simulate(3, repetitions=2000, anchor="end", random_state=26).to_numpy())
+cover = sims[0] + sims[1] + sims[2] * (T - 2)    # demand over T weeks, path by path
+print(f"lead time {SUPPLIER_PROFILE['SUP-0105'].lead_days:.0f} days, cover T = {T:.2f} weeks")
+pd.Series({"chapter 16 rule: expected demand": last8.mean() * T,
+           "chapter 16 rule: safety stock": rule_target - last8.mean() * T,
+           "chapter 16 rule: target": rule_target,
+           "forecast median": np.median(cover),
+           "forecast 95th percentile": np.percentile(cover, 95)}).round(0).to_frame("boxes to cover")
+```
+
+Bluewater PPE Imports has a normal lead time of 12 days. With one week
+of review on top, DC1 must cover 2.71 weeks of demand: two full
+simulated weeks plus part of a third. `random_state=26` fixes the
+random draws.
+
+The rule of @sec-ch16 asks for 654 boxes: 631 boxes of expected demand
+and a safety stock of only 22. The model's median is 600 boxes, and its
+95th percentile is 789, which is 189 boxes above its median. The rule's
+cushion comes from the last eight weeks, which were calm, so it is
+small. The model's cushion comes from four years of history, waves
+included, so it is much larger. The
+model says: "in a calm week, most likely 600 boxes, but one time in
+twenty, more than 789."
+
+Neither number is always right. The rule forgets the waves. The model
+remembers them and holds more stock in calm times. A hospital might use
+the model's upper band for its few critical items and the cheaper rule
+for the rest.
+
+## Do the regions add up?
+
+The planner reports one network number to finance and four site
+numbers to the warehouse. The four should add up to the one, or nobody
+trusts either.
+
+The sites and the network form a **hierarchy**: the network is the sum
+of its sites.
+
+```{mermaid}
+%%| label: fig-ch26-hierarchy
+%%| fig-cap: "The forecast hierarchy. Bottom-up forecasts each site and adds them up. Top-down forecasts the network and splits it by each site's recent share."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    N["Network (DC1 total)"] --> F["FRE Fresno"]
+    N --> S["SAC Sacramento"]
+    N --> B["BAK Bakersfield"]
+    N --> M["MOD Modesto"]
+```
+
+There are two simple ways to make the forecasts agree.
+
+- **Bottom-up**: forecast each site, then add the four forecasts to get
+  the network forecast.
+- **Top-down**: forecast the network, then split it by each site's share
+  of the network over the last 52 weeks.
+
+We already have the SARIMAX forecasts for each site. We add one
+backtest for the network itself and build both versions.
+
+```{python}
+net_direct = backtest(requests, ["NET"], {"direct": sarimax})
+regional = results[results.method == "SARIMAX(2,0,0)"]
+bottom_up = regional.groupby(["origin", "h"])[["actual", "forecast"]].sum().reset_index()
+share = {o: requests.loc[:o, REGIONS].iloc[-52:].sum() / requests.loc[:o, "NET"].iloc[-52:].sum()
+         for o in origins}
+top_down = regional[["series", "origin", "h", "actual"]].merge(
+    net_direct[["origin", "h", "forecast"]], on=["origin", "h"])
+top_down["forecast"] *= [share[o][s] for o, s in zip(top_down.origin, top_down.series)]
+print(f"{len(net_direct)} network forecasts, {len(top_down)} top-down regional forecasts")
+```
+
+`share` holds, for each origin, the four sites' shares of the last 52
+weeks of requests. They add up to 1, so the top-down forecasts always
+add up to the network forecast. The bottom-up forecasts add up by
+construction too.
+
+```{python}
+w = lambda d: wape(d.actual, d.forecast)
+pd.DataFrame({
+    "network WAPE %": [w(net_direct), w(bottom_up), w(net_direct)],
+    "regional WAPE %": [np.nan, w(regional), w(top_down)],
+}, index=["direct network model", "bottom-up (sum of regions)", "top-down (network x share)"]).round(1)
+```
+
+All scores here are for the next 12 weeks over all origins. At the
+network level, adding up the four site forecasts (28.2%) and
+forecasting the network directly (28.4%) are almost equal. At the site
+level, splitting the network forecast (28.5%) did a little better than
+the site models themselves (29.7%). Top-down has the same network score
+as the direct model, because it *is* the direct model, split into
+parts.
+
+How far apart were the two network numbers, before we forced them to
+agree?
+
+```{python}
+print(f"chapter run time {time.time() - start_clock:.0f} seconds")
+gap = net_direct.merge(bottom_up, on=["origin", "h"], suffixes=("_net", "_sum"))
+gap["pct"] = 100 * (gap.forecast_sum - gap.forecast_net) / gap.forecast_net
+worst = gap.loc[gap.pct.abs().idxmax()]
+print(f"largest gap: {worst.pct:+.1f}% from origin {worst.origin:%Y-%m-%d}, {worst.h} weeks ahead")
+gap.groupby("h").pct.apply(lambda s: s.abs().median()).loc[[1, 4, 8, 12]].round(1).to_frame(
+    "median size of the gap, %")
+```
+
+One week ahead, the sum of the four site forecasts and the direct
+network forecast differ by a median of only 0.3%. Four weeks ahead the
+median gap is 1.7%, and twelve weeks ahead it is 5.5%. The largest gap,
++55.2%, came from the origin of 30 March 2020, twelve weeks ahead. At
+the top of the spike, the models disagreed on how fast requests would
+fall.
+
+Each of the five models is fitted on its own series, with its own
+weights, so each walks back to normal at its own speed. Far ahead, the
+small differences add up. So a planning system must choose one way to
+make the numbers agree, bottom-up or top-down, and use it for every
+report.
+
+Top-down works well here for a reason that will not hold in real life.
+In the simulation, every site follows the same waves at the same time,
+so each site's share barely moves. Real regions have their own waves.
+Sacramento may peak weeks before Bakersfield. Then the shares move, and
+top-down hands one site's surge to the others. With real data, try both,
+and grade them with the same backtest.
+
+::: {.callout-tip title="In the real world"}
+Large planning systems (SAP IBP, Oracle Demand Management, Blue Yonder
+and others) forecast along a hierarchy of products and locations, with
+bottom-up, top-down and "middle-out" options. Many hospitals also feed
+outside signals into the forecast: local
+COVID case counts, hospital admissions, scheduled surgeries and flu
+reports. A rise in local cases comes days or weeks before a rise in
+supply requests, so these **leading indicators** can warn of a wave
+that the request history alone cannot see. In this chapter we used
+only the requests, so that every number comes from the ERP itself.
+:::
+
+::: {.callout-warning title="Common mistakes"}
+- **Testing on a random split.** The model sees the future and looks
+  far better than it will be. Always cut by time, and in a regression on
+  lags, check that no training target lies after the origin.
+- **Testing on one calm period.** Spread the origins over calm and
+  stormy times, and report both.
+- **Skipping the baseline.** Without naive and seasonal naive, you
+  cannot tell if 19% WAPE is good. Here, DC1's own moving average turned
+  out worse than "same as last week".
+- **Reporting MAPE on series with zeros.** It becomes infinite or
+  explodes on tiny actuals. Use WAPE.
+- **Extending a trend through a shock.** A trend method that sees a
+  panic climbing extends the climb. Damp the trend, cap the forecast, or
+  let a planner override it.
+- **Trusting the interval without checking coverage.** An interval
+  learned in calm times is too narrow in a crisis, and one learned in a
+  crisis is too wide in calm times.
+:::
+
+## Summary
+
+- DC1's customer orders are the sites' material service requests. We
+  forecast them weekly, by site, in dollars at standard cost, 4 and 12
+  weeks ahead.
+- Requests are not true use. They match outside the panic of spring
+  2020, when departments asked for far more than they used. A forecast
+  of requests carries that extra error.
+- A rolling-origin backtest gives each method only the past, many times
+  over. MAE is in dollars, MAPE fails on zeros, WAPE is a share of the
+  total, and bias shows the direction of the error.
+- In this data, a small SARIMAX model with mean reversion beat every
+  other method, and DC1's eight-week average was worse than naive. Part
+  of SARIMAX's win comes from the simulation, where every wave returns
+  to the same normal.
+- No method foresaw March 2020. Trend methods and a regression trained
+  on a few weeks of panic made forecasts many times too high. The good
+  methods recovered after the shock.
+- Prediction intervals show how wrong a forecast may be. For critical
+  items, plan with the upper band. Check the coverage first: one fixed
+  spread is too narrow in a crisis and too wide in calm times.
+- Bottom-up and top-down both make the regional and network forecasts
+  agree. Here they were close, because every simulated site follows the
+  same waves.
+
+## Try it yourself
+
+1. Add a fourth baseline: the average of the same week in all past
+   years (seasonal average). Run it through `backtest` for the four
+   sites. Does it beat seasonal naive? Does it beat naive?
+2. Change the SARIMAX order to `(1, 1, 1)` with the same Fourier terms.
+   Run the backtest again. What happens at the origin of 2 March 2020,
+   and why? (Hint: an "integrated" model has no fixed level to return
+   to.)
+3. Forecast the three key items for each site, not for the whole
+   network, with naive and SARIMAX. Which item and site is hardest to
+   forecast? Do any weeks have zero requests, and what does that do to
+   MAPE?
+4. Use the `usage` table to build a "true use" forecast for N95
+   respirators, and compare its 95% upper band with the band for
+   requests at the origin of 2 March 2020. How much stock would DC1 have
+   planned with each?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Time series | Numbers in time order, one per period |
+| Trend | The slow, long-term direction of a series |
+| Season | A pattern that repeats every year |
+| Shock | A sudden change from outside that the past does not show |
+| STL | A method that splits a series into trend, seasonal and remainder |
+| Forecast origin | The last week of data a forecast is allowed to see |
+| Horizon | How many weeks ahead a forecast looks |
+| Rolling-origin backtest | Testing a method again and again from many past origins |
+| Leakage | Future information getting into the training data |
+| Baseline | A simple rule that a model must beat to be worth using |
+| MAE | Average size of the error, in the original unit |
+| MAPE | Average error as a percentage of each actual; fails on zeros |
+| WAPE | All errors divided by all actuals, as a percentage |
+| Bias | Whether forecasts are too high (positive) or too low (negative) overall |
+| Exponential smoothing | A forecast from a running level and trend that weigh recent weeks more |
+| SARIMAX | A family of time series models built on past values, past errors and outside inputs |
+| Mean reversion | The pull of a forecast back toward a long-run level |
+| Prediction interval | A range that should hold the actual with a stated chance |
+| Coverage | How often the actual really fell inside the interval |
+| Bottom-up / top-down | Adding up lower-level forecasts, or splitting a higher-level one |

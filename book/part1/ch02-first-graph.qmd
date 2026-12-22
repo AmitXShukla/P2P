@@ -1,0 +1,839 @@
+# How did we get here: a first graph {#sec-ch02}
+
+**In this chapter**
+
+- What a graph is: vertices (nodes), edges, and attributes on both.
+- The difference between directed and undirected edges.
+- Two ways to store a graph: the adjacency list and the adjacency matrix.
+- How to build and query a graph with `networkx` from small pandas tables.
+- How a real supply chain is also a graph, and how to find the supplier
+  that would hurt Cedar Valley Health most if it stopped shipping.
+
+## A playful start
+
+The first edition of this book started with a playful graph. It did not
+start with purchase orders or invoices. It started with the planet Earth.
+
+The story went like this. Earth gives food to many **species** (kinds of
+living things). Most species follow the same simple cycle: they eat, they
+drink and they sleep. When something breaks that cycle, some species
+survive and some do not. Dinosaurs and mammoths did not survive.
+Cockroaches did. They lived before the dinosaurs, and they are still
+here. The first edition gave them a funny secret: "eat less, drink more,
+sleep less and run all day."
+
+Then the story turned to one more species: humans. Humans also eat,
+drink and sleep. But humans need more than food. The graph showed that
+humans need toilet paper and cleaning supplies as much as they need
+morphine or oxygen. That was the point of the joke. An item that looks
+boring can be just as **essential** (needed to keep people safe and
+healthy) as a life-saving drug. In March 2020 the whole world learned
+this lesson, as @sec-ch01 tells.
+
+The story is silly on purpose. But it hides a serious tool. The first
+edition drew it as a picture of dots and arrows, and that picture is
+called a **graph**. In this chapter we rebuild the playful graph in
+Python. We use it to learn graph basics. Then we build a second graph from
+Cedar Valley Health's real-looking supply data, and ask a serious
+question with the same tools.
+
+## What is a graph?
+
+A **graph** is a set of things and the links between them.
+
+- Each thing is a **vertex**. Most people also say **node**. In this
+  book both words mean the same.
+- Each link between two nodes is an **edge**.
+
+A planet, a species and an item are nodes. "Earth gives food to
+cockroaches" is an edge. "Humans use toilet paper" is another edge.
+
+Nodes and edges can carry extra facts. We call these facts
+**attributes**.
+
+| Part | Example | Attributes |
+|------|---------|------------|
+| Node | Cockroach | type = species, eat = 1, sleep = 1, survived = yes |
+| Node | Toilet paper | type = item, category = Paper, essential = yes |
+| Edge | Cockroach lived on Earth | since = about 300 million years ago |
+| Edge | Human uses Morphine | (no extra facts) |
+
+An edge can have a direction. A **directed edge** goes from one node to
+another, like a one-way street. "Earth gives food to humans" is directed.
+Humans do not give food to Earth. We draw a directed edge as an arrow.
+
+An **undirected edge** has no direction, like a two-way street. "Humans
+and birds share a planet" is undirected. If humans share a planet with
+birds, birds share it with humans. We draw an undirected edge as a plain
+line.
+
+A graph with directed edges is a **directed graph**. A graph with
+undirected edges is an **undirected graph**. Supply chains are almost
+always directed, because goods flow one way: from a supplier, to a
+warehouse, to a hospital.
+
+The diagram below shows the shape of our playful graph. Each box is a
+type of node. Each arrow is a type of edge.
+
+```{mermaid}
+%%| label: fig-toy-schema
+%%| fig-cap: "The shape of the playful graph. Planets feed species, species lived on planets, and humans use items."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    P["Planet"] -- gives_food --> S["Species"]
+    S -- lived_on --> P
+    S -- uses --> I["Item"]
+```
+
+## The toy data as pandas tables
+
+Most business data lives in tables. So we start with tables and turn them
+into a graph. The first edition loaded CSV files with columns like `unit`,
+`eat`, `drink` and `sleep`. We create the same kind of tables in code, so
+you do not need any files.
+
+```{python}
+import pandas as pd
+import networkx as nx
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+
+planets = pd.DataFrame({
+    "planet": ["Sun", "Earth", "Mars", "Venus"],
+    "water": [False, True, False, False],
+    "breathable_air": [False, True, False, False],
+})
+
+species = pd.DataFrame({
+    "species": ["Dinosaur", "Mammoth", "Cockroach", "Birds", "Human"],
+    "eat":   [10, 9, 1, 3, 8],
+    "drink": [4, 4, 8, 4, 7],
+    "sleep": [6, 7, 1, 4, 8],
+    "run":   [6, 4, 10, 8, 3],
+    "survived": [False, False, True, True, True],
+})
+species
+```
+
+The scores go from 1 (very little) to 10 (very much). They are made up
+for fun, like in the first edition. Now the items, and the three kinds of
+edges. Each edge table has a `source` column and a `target` column.
+
+```{python}
+items = pd.DataFrame({
+    "item": ["Toilet paper", "All-purpose cleaner", "Baking soda",
+             "Morphine", "Oxygen", "Perfume"],
+    "category": ["Paper", "Cleaning", "Cleaning", "Drug", "Respiratory", "Luxury"],
+    "essential": [True, True, True, True, True, False],
+})
+
+gives_food = pd.DataFrame({"source": "Earth",
+                           "target": ["Cockroach", "Birds", "Human"]})
+
+lived_on = pd.DataFrame({
+    "source": ["Dinosaur", "Mammoth", "Cockroach", "Birds", "Human"],
+    "target": "Earth",
+    "since_mya": [230, 5, 300, 150, 0.3],   # million years ago, rough numbers
+})
+
+uses = pd.DataFrame({"source": "Human", "target": items["item"]})
+```
+
+Notice that Earth gives food only to the species that are still alive.
+Every species, alive or not, has a `lived_on` edge to Earth. The column
+`since_mya` is an edge attribute: it describes the link, not one node.
+
+## Building the graph
+
+`networkx` is a Python package for graphs. It keeps the whole graph in
+memory, which is perfect for learning and for graphs up to a few hundred
+thousand edges. `nx.DiGraph()` makes an empty directed graph. We add each
+node with its attributes, then each edge.
+
+```{python}
+G = nx.DiGraph()
+
+for row in planets.itertuples(index=False):
+    G.add_node(row.planet, type="planet", water=row.water,
+               breathable_air=row.breathable_air)
+for row in species.itertuples(index=False):
+    G.add_node(row.species, type="species", eat=row.eat, drink=row.drink,
+               sleep=row.sleep, run=row.run, survived=row.survived)
+for row in items.itertuples(index=False):
+    G.add_node(row.item, type="item", category=row.category,
+               essential=row.essential)
+
+for row in gives_food.itertuples(index=False):
+    G.add_edge(row.source, row.target, rel="gives_food")
+for row in lived_on.itertuples(index=False):
+    G.add_edge(row.source, row.target, rel="lived_on", since_mya=row.since_mya)
+for row in uses.itertuples(index=False):
+    G.add_edge(row.source, row.target, rel="uses")
+
+print(G.number_of_nodes(), "nodes and", G.number_of_edges(), "edges")
+```
+
+Each edge has a `rel` attribute that names the kind of link. This is a
+common trick. One graph can hold many kinds of edges, and the attribute
+tells them apart.
+
+We can read the attributes back. `G.nodes[name]` gives a node's
+attributes as a dict. `G.edges[a, b]` gives an edge's attributes.
+
+```{python}
+print(G.nodes["Cockroach"])
+print(G.edges["Cockroach", "Earth"])
+print(G.edges["Earth", "Human"])
+```
+
+## Two ways to store a graph
+
+A picture of a graph is nice for people. A computer needs a data
+structure. There are two classic ones.
+
+### The adjacency list
+
+An **adjacency list** keeps, for each node, the list of nodes it points
+to. Two nodes are **adjacent** when an edge joins them. The adjacency
+list is short and fast when most nodes have only a few edges. Real
+supply chains look like this: one item has one or two suppliers, not
+thousands.
+
+```{python}
+adj_list = nx.to_dict_of_lists(G)
+for node in ["Earth", "Human", "Cockroach", "Mars"]:
+    print(f"{node:10} -> {adj_list[node]}")
+```
+
+Mars has an empty list. A node with no edges at all is an **isolated
+node**. It is still part of the graph.
+
+### The adjacency matrix
+
+An **adjacency matrix** is a square table with one row and one column per
+node. A cell holds 1 if there is an edge from the row node to the column
+node, and 0 if not. For a graph with $n$ nodes the matrix $A$ has $n
+\times n$ cells:
+
+$$
+A_{ij} =
+\begin{cases}
+1 & \text{if there is an edge from node } i \text{ to node } j \\
+0 & \text{otherwise}
+\end{cases}
+$$
+
+- $A$ is the adjacency matrix.
+- $i$ is the row number, the node where an edge starts.
+- $j$ is the column number, the node where an edge ends.
+- $n$ is the number of nodes.
+
+For an undirected graph the matrix is symmetric: $A_{ij} = A_{ji}$.
+
+The matrix makes it easy to count edges. The **degree** of a node is the
+number of edges that touch it. In an undirected graph, the degree of node
+$i$ is the sum of its row:
+
+$$
+d_i = \sum_{j=1}^{n} A_{ij}
+$$
+
+In a directed graph we count the two directions apart. The
+**out-degree** counts the arrows that leave a node (the row sum). The
+**in-degree** counts the arrows that arrive at a node (the column sum):
+
+$$
+d_i^{\text{out}} = \sum_{j=1}^{n} A_{ij}
+\qquad
+d_j^{\text{in}} = \sum_{i=1}^{n} A_{ij}
+$$
+
+- $d_i$ is the degree of node $i$.
+- $d_i^{\text{out}}$ is the out-degree of node $i$.
+- $d_j^{\text{in}}$ is the in-degree of node $j$.
+- $\sum$ means "add up". We add over every row or every column.
+
+Here is the same in Python. We take a small part of the graph, so the
+matrix fits on the page. `G.subgraph()` keeps only the nodes we name and
+the edges between them.
+
+```{python}
+keep = ["Earth", "Mars", "Dinosaur", "Cockroach", "Human", "Toilet paper"]
+small = G.subgraph(keep)
+A = nx.to_pandas_adjacency(small, nodelist=keep, dtype=int)
+A
+```
+
+Read row `Earth`: it has a 1 under `Cockroach` and `Human`, because Earth
+gives food to both. Read column `Earth`: three species point to it,
+because all three lived on Earth. Now the row sums and column sums, next
+to what `networkx` counts by itself.
+
+```{python}
+degrees = pd.DataFrame({
+    "out_degree (row sum)": A.sum(axis=1),
+    "in_degree (column sum)": A.sum(axis=0),
+    "nx out_degree": pd.Series(dict(small.out_degree())),
+    "nx in_degree": pd.Series(dict(small.in_degree())),
+})
+degrees
+```
+
+The numbers match. Earth has out-degree 2 and in-degree 3 in this small
+part. Mars has 0 and 0.
+
+The matrix is simple, but it grows fast. A graph with 10,000 items has
+100 million cells, and almost all of them are 0. This is why graph tools
+store an adjacency list inside, and build a matrix only when you ask.
+
+### A quick undirected example
+
+Not every link has a direction. Let us say two species are linked if they
+both lived on the same planet. That link goes both ways, so we use
+`nx.Graph()`, which is undirected.
+
+```{python}
+shared = nx.Graph()
+earth_species = list(G.predecessors("Earth"))
+for i, a in enumerate(earth_species):
+    for b in earth_species[i + 1:]:
+        shared.add_edge(a, b, rel="shared_planet")
+
+print(shared.has_edge("Human", "Birds"), shared.has_edge("Birds", "Human"))
+print(dict(shared.degree()))
+```
+
+Both checks are `True`. In an undirected graph the edge works from either
+end. Each species is linked to the other four, so every degree is 4.
+
+## Asking the graph questions
+
+A graph is useful because you can ask it questions that are hard to ask a
+flat table. In a directed graph, `G.successors(n)` gives the nodes that
+`n` points to. `G.predecessors(n)` gives the nodes that point to `n`. The
+word **neighbors** means the nodes on the other end of a node's edges.
+
+**Question 1. Whom does Earth feed today?**
+
+```{python}
+fed = [n for n in G.successors("Earth") if G.edges["Earth", n]["rel"] == "gives_food"]
+lived = list(G.predecessors("Earth"))
+print("Earth feeds:", fed)
+print("Lived on Earth:", lived)
+```
+
+Five species lived on Earth. Earth feeds only three of them today. The
+difference is the set of species that did not survive.
+
+**Question 2. Which items do humans use?**
+
+```{python}
+human_items = [n for n in G.successors("Human") if G.nodes[n]["type"] == "item"]
+human_items
+```
+
+**Question 3. Which items are essential?** Here we filter nodes on an
+attribute, the same way you filter rows of a table.
+
+```{python}
+essential = pd.DataFrame(
+    [{"item": n, "category": d["category"]}
+     for n, d in G.nodes(data=True)
+     if d["type"] == "item" and d["essential"]]
+)
+essential
+```
+
+Toilet paper, cleaner and baking soda sit in the same list as morphine
+and oxygen. Only perfume is missing. This is the first edition's point,
+in five rows.
+
+**Question 4. How do we get from Earth to toilet paper?** A **path** is a
+chain of edges from one node to another. A **simple path** never visits
+the same node twice. `nx.shortest_path()` finds the path with the fewest
+edges.
+
+```{python}
+path = nx.shortest_path(G, "Earth", "Toilet paper")
+print(" -> ".join(path))
+print("Edges on the way:", [G.edges[a, b]["rel"] for a, b in zip(path, path[1:])])
+```
+
+Earth feeds humans, and humans use toilet paper. Two hops. Ask for a path
+from Earth to perfume and you get the same shape. Ask for a path from
+Earth to Mars and `networkx` raises an error, because no path exists.
+
+```{python}
+print(nx.has_path(G, "Earth", "Mars"))
+print(list(nx.all_simple_paths(G, "Earth", "Morphine")))
+```
+
+**Question 5. Who follows the cockroach rule?** The first edition's joke
+rule was "eat less, drink more, sleep less and run all day." We turn it
+into a score: high drink and run add points, high eat and sleep take
+points away. This is not biology. It is a toy rule to practise a query
+on node attributes.
+
+```{python}
+rule = pd.DataFrame(
+    [{"species": n, "score": d["drink"] + d["run"] - d["eat"] - d["sleep"],
+      "survived": d["survived"]}
+     for n, d in G.nodes(data=True) if d["type"] == "species"]
+).sort_values("score", ascending=False)
+rule
+```
+
+The cockroach wins by far. Dinosaurs and mammoths score low and did not
+survive. Humans also score low, yet they survived. Why? The graph gives a
+hint. Humans are the only species with `uses` edges. Humans survive
+because they make and buy supplies. When the supplies stop, humans are in
+trouble. That is what the rest of this book is about.
+
+## Drawing the graph
+
+`networkx` can draw a graph with matplotlib. We place the nodes in three
+columns, one per type. The small helper `layered_pos()` gives each node an
+(x, y) position: x is its column, y is its place in the column. Each node gets a
+colour by its type. Species that did not survive are grey.
+
+```{python}
+#| label: fig-toy-graph
+#| fig-cap: "The playful graph from the first edition, rebuilt with networkx. Planets are navy, living species teal, extinct species grey, and items blue."
+def layered_pos(G):
+    """Put nodes in columns by their 'layer', top to bottom in insertion order."""
+    pos = {}
+    for layer in {d["layer"] for _, d in G.nodes(data=True)}:
+        col = [n for n, d in G.nodes(data=True) if d["layer"] == layer]
+        for k, n in enumerate(col):
+            pos[n] = (layer, (len(col) - 1) / 2 - k)
+    return pos
+
+layer = {"planet": 0, "species": 1, "item": 2}
+for n, d in G.nodes(data=True):
+    d["layer"] = layer[d["type"]]
+pos = layered_pos(G)
+
+def toy_colour(d):
+    if d["type"] == "planet":
+        return NAVY
+    if d["type"] == "species":
+        return TEAL if d["survived"] else GREY
+    return BLUE
+
+colours = [toy_colour(d) for _, d in G.nodes(data=True)]
+fig, ax = plt.subplots(figsize=(9, 5.5))
+nx.draw_networkx_nodes(G, pos, node_color=colours, node_size=1400, ax=ax)
+nx.draw_networkx_edges(G, pos, ax=ax, edge_color="#9fb3c8", arrowsize=12,
+                       node_size=1400, connectionstyle="arc3,rad=0.08")
+nx.draw_networkx_labels(G, pos, font_size=7.5, font_color="white", ax=ax,
+                        labels={n: n.replace(" ", "\n").replace("-", "-\n") for n in G})
+ax.legend(handles=[Patch(color=c, label=l) for c, l in
+                   [(NAVY, "Planet"), (TEAL, "Species, alive"),
+                    (GREY, "Species, extinct"), (BLUE, "Item")]],
+          loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=4, fontsize=9)
+ax.set_title("Earth, species and the items humans use")
+ax.axis("off")
+plt.show()
+```
+
+Look at the picture and the queries together. The arrows from Earth go
+only to the teal nodes. The arrows into Earth come from all five species.
+Only one species has arrows into the item column. Sun and Mars stand
+alone with no edges.
+
+::: {.callout-tip title="Where the first edition kept its graph"}
+The first edition stored this graph in **TigerGraph**, a graph database,
+and queried it with **GSQL**, TigerGraph's query language. It needed a
+cloud server and a login. This book uses `networkx` for now, so
+everything runs on your laptop with no server. In chapter 21 we load the
+supplier and item network into **Neo4j**, a popular graph database, and
+query it with its own language. The ideas in this chapter (nodes, edges,
+attributes, neighbors, paths, degree) work the same in every graph tool.
+:::
+
+## The bridge: a supply chain is a graph
+
+Now the serious part. A hospital's supply chain is also a graph.
+
+- Suppliers, items, warehouses and hospitals are nodes.
+- "This supplier ships this item" is an edge.
+- "This warehouse supplies this hospital" is an edge.
+- Goods flow one way, so the edges are directed.
+
+Cedar Valley Health is the made-up hospital network of this book. It has
+two hospitals, two clinics and one warehouse. The warehouse is **DC1**,
+the Central Distribution Center in Fresno. A **distribution center** is a
+warehouse that receives goods from suppliers and sends them on to the
+hospitals and clinics. Most items go through DC1. Large equipment, like a
+ventilator, is not kept on a shelf. The supplier delivers it straight to a
+hospital.
+
+Each item also has a **preferred supplier**: the supplier Cedar Valley
+Health normally buys that item from. Each item belongs to a **category**,
+like PPE or Pharmacy. Some items are **critical**: a patient can be harmed
+within hours if they run out. Ventilators, oxygen masks, N95 respirators
+and IV sets are critical. Every critical item is also essential, but not
+every essential item is critical. Toilet paper is essential, not critical.
+
+The diagram shows the shape of the supply chain graph.
+
+```{mermaid}
+%%| label: fig-supply-schema
+%%| fig-cap: "The shape of Cedar Valley Health's supply chain graph. Stocked items flow through DC1; equipment goes straight to the hospitals."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    ST["State"]
+    SUP["Supplier"] -- located_in --> ST
+    SUP -- supplies --> IT["Item"]
+    IT -- in_category --> CAT["Category"]
+    IT -- stocked_at --> DC["DC1 Central Distribution Center"]
+    DC -- supplies --> SITE["Hospital or clinic"]
+    IT -- delivered_to --> SITE
+```
+
+### Loading the sample data
+
+The package `erp_p2p` comes with sample data for Cedar Valley Health. We
+need four pieces: the items, the suppliers, the locations and the
+categories (a column of the item table).
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We wrote this item
+list and supplier list so they look like the supply data of a real
+hospital group: paper and cleaning goods from a janitorial supplier, PPE
+from an importer, drugs from a pharmacy wholesaler, ventilators from an
+equipment company, and some suppliers in other states. Like many
+hospitals, Cedar Valley Health buys each item from one preferred
+supplier, and keeps most stock in one central warehouse. Real ERP data
+has the same shape, so everything you learn here works on real data too.
+:::
+
+```{python}
+from erp_p2p.sample_data import items_frame, suppliers_frame, LOCATIONS
+
+items_df = items_frame()
+suppliers_df = suppliers_frame()
+
+print(len(items_df), "items,", len(suppliers_df), "suppliers,", len(LOCATIONS), "locations")
+items_df[["item_id", "description", "category", "essential",
+          "critical", "stocked", "supplier_id"]].head(6)
+```
+
+```{python}
+suppliers_df[["supplier_id", "name", "city", "state"]]
+```
+
+```{python}
+LOCATIONS
+```
+
+### Building the supply chain graph
+
+We build the graph in one function. It follows the shape in
+@fig-supply-schema. Hospitals are the locations whose `kind` starts with
+"Hospital". Items that are not stocked go straight to them.
+
+```{python}
+def build_supply_graph(items_df, suppliers_df, locations):
+    G = nx.DiGraph()
+    for s in suppliers_df.itertuples(index=False):
+        G.add_node(s.supplier_id, kind="supplier", name=s.name, state=s.state)
+        G.add_node(s.state, kind="state")
+        G.add_edge(s.supplier_id, s.state, rel="located_in")
+    for loc in locations.itertuples(index=False):
+        G.add_node(loc.location, kind="site", name=loc.name, site_kind=loc.kind)
+    sites = locations.loc[locations["location"] != "DC1", "location"]
+    hospitals = locations.loc[locations["kind"].str.startswith("Hospital"), "location"]
+    for site in sites:
+        G.add_edge("DC1", site, rel="supplies")
+    for it in items_df.itertuples(index=False):
+        G.add_node(it.item_id, kind="item", description=it.description,
+                   category=it.category, essential=bool(it.essential),
+                   critical=bool(it.critical), stocked=bool(it.stocked))
+        G.add_node(it.category, kind="category")
+        G.add_edge(it.item_id, it.category, rel="in_category")
+        G.add_edge(it.supplier_id, it.item_id, rel="supplies")
+        if it.stocked:
+            G.add_edge(it.item_id, "DC1", rel="stocked_at")
+        else:
+            for h in hospitals:
+                G.add_edge(it.item_id, h, rel="delivered_to")
+    return G
+
+SC = build_supply_graph(items_df, suppliers_df, LOCATIONS)
+pd.Series(dict(SC.nodes(data="kind"))).value_counts()
+```
+
+The graph has suppliers, states, items, categories and sites, all in one
+place. Let us check one path. How does an N95 respirator reach the Kern
+Family Clinic in Bakersfield?
+
+```{python}
+n95 = items_df.loc[items_df["description"].str.startswith("N95"), "item_id"].iloc[0]
+supplier = [p for p in SC.predecessors(n95) if SC.nodes[p]["kind"] == "supplier"][0]
+route = [supplier] + nx.shortest_path(SC, n95, "BAK")
+print(" -> ".join(f"{n} ({SC.nodes[n].get('name', SC.nodes[n].get('description'))})" for n in route))
+```
+
+The supplier ships to the item, the item is stocked at DC1, and DC1
+supplies the clinic. This is the same kind of query as "Earth to toilet
+paper" earlier. Only the data changed.
+
+## Which supplier would hurt us most?
+
+Here is the serious question. **Which supplier would hurt Cedar Valley
+Health most if it stopped shipping?**
+
+There are many ways to measure "hurt". We start with a simple one. We
+count how many critical items depend on each supplier. In graph words,
+this is the out-degree of a supplier node, but counted only over critical
+items. With the adjacency matrix it is one formula:
+
+$$
+d_s^{\text{crit}} = \sum_{j=1}^{n} A_{sj} \, c_j
+$$
+
+- $s$ is a supplier node.
+- $A_{sj}$ is 1 if supplier $s$ supplies node $j$, and 0 if not.
+- $c_j$ is 1 if node $j$ is a critical item, and 0 for every other node.
+- $d_s^{\text{crit}}$ is the number of critical items that supplier $s$ ships.
+
+The product $A_{sj} c_j$ is 1 only when both are 1: the supplier ships
+the node, and the node is a critical item. In Python this is a matrix
+times a vector.
+
+```{python}
+A_sc = nx.to_pandas_adjacency(SC, dtype=int)
+c = pd.Series({n: int(SC.nodes[n].get("critical", False)) for n in A_sc.index})
+crit_degree = (A_sc @ c)[suppliers_df["supplier_id"]]
+crit_degree.sort_values(ascending=False)
+```
+
+Two suppliers tie with three critical items each. So we add two more
+measures to break the tie:
+
+- **Other essential items:** essential items that are not critical.
+- **Sites reached:** how many hospitals and clinics the supplier's goods
+  reach. `nx.descendants(SC, s)` gives every node you can reach from `s`
+  by following arrows. We keep only the four sites.
+
+```{python}
+SITES = {"FRE", "SAC", "BAK", "MOD"}
+rows = []
+for s in suppliers_df["supplier_id"]:
+    its = [n for n in SC.successors(s) if SC.nodes[n]["kind"] == "item"]
+    rows.append({
+        "supplier_id": s,
+        "name": SC.nodes[s]["name"],
+        "critical": sum(SC.nodes[i]["critical"] for i in its),
+        "other_essential": sum(SC.nodes[i]["essential"] and not SC.nodes[i]["critical"]
+                               for i in its),
+        "sites_reached": len(nx.descendants(SC, s) & SITES),
+    })
+risk = (pd.DataFrame(rows)
+        .sort_values(["critical", "other_essential", "sites_reached"], ascending=False)
+        .reset_index(drop=True))
+risk
+```
+
+**Bluewater PPE Imports** comes first. It ships three critical items
+(surgical masks, N95 respirators and isolation gowns). It also ships two
+more essential items (exam gloves), and its goods reach all four sites
+through DC1. Tri-County Biomedical Equipment also ships three critical
+items, the ventilators and infusion pumps. But those go only to the two
+hospitals. The chart shows the whole picture.
+
+```{python}
+#| label: fig-supplier-risk
+#| fig-cap: "Critical and other essential items that depend on each supplier. Bluewater PPE Imports carries the most risk for Cedar Valley Health."
+plot = risk.iloc[::-1]
+fig, ax = plt.subplots(figsize=(8, 4.5))
+ax.barh(plot["name"], plot["critical"], color=RED, label="Critical items")
+ax.barh(plot["name"], plot["other_essential"], left=plot["critical"],
+        color=TEAL, label="Other essential items")
+ax.set_xlabel("Number of items that depend on the supplier")
+ax.set_title("Which supplier would hurt Cedar Valley Health most?")
+ax.legend(loc="lower right")
+ax.grid(axis="y", visible=False)
+ax.set_axisbelow(True)
+fig.tight_layout()
+plt.show()
+```
+
+Clearbrook Cleaning Products has the longest bar, with six essential
+items: disinfectant, bleach, wipes, hand sanitizer, soap and trash bags.
+None of them is critical on its own. But in a pandemic, a hospital without
+disinfectant and hand sanitizer is in real trouble. A ranking is only as
+good as the measure behind it. Change the measure and the answer can
+change.
+
+### Another question: how far away are the critical items?
+
+A supplier in another state is often slower to deliver, and it can be hit
+by a different storm or strike. The question "where do our critical items
+come from?" is a two-hop walk: item, back to its supplier, then on to the
+supplier's state.
+
+```{python}
+crit_rows = []
+for n, d in SC.nodes(data=True):
+    if d["kind"] == "item" and d["critical"]:
+        sup = next(p for p in SC.predecessors(n) if SC.nodes[p]["kind"] == "supplier")
+        state = next(s for s in SC.successors(sup) if SC.nodes[s]["kind"] == "state")
+        crit_rows.append({"item_id": n, "description": d["description"],
+                          "supplier": SC.nodes[sup]["name"], "state": state})
+crit = pd.DataFrame(crit_rows)
+print(crit["state"].value_counts().to_dict())
+crit.head(4)
+```
+
+More than half of the critical items come from outside California. Oxygen
+masks come from New Hampshire, on the other side of the country.
+
+### What if a supplier stops?
+
+Finally, we test the worst case. We copy the graph, remove one supplier,
+and look for items that no longer have any supplier.
+
+```{python}
+what_if = SC.copy()
+what_if.remove_node("SUP-0105")
+orphans = [n for n, d in what_if.nodes(data=True)
+           if d["kind"] == "item"
+           and not any(what_if.nodes[p]["kind"] == "supplier" for p in what_if.predecessors(n))]
+items_df.set_index("item_id").loc[orphans, ["description", "critical"]]
+```
+
+Every item from Bluewater PPE Imports is now stranded. The reason is
+simple: each item has only one supplier. This is called **single
+sourcing**. It is cheap and easy in normal times, and dangerous in a
+crisis. In chapter 7 we look at how large ERP systems keep a list of
+approved suppliers per item, so a buyer can switch to a second source.
+
+The last picture shows only the critical part of the network: suppliers,
+critical items, DC1 and the sites.
+
+We keep the suppliers that ship at least one critical item, their
+critical items, DC1 and the four sites. We add the nodes in supplier
+order, so the picture has fewer crossing lines. Each node gets a column
+(`layer`) and a short label.
+
+```{python}
+crit_items = list(crit["item_id"])
+crit_sups = sorted({p for i in crit_items for p in SC.predecessors(i)
+                    if SC.nodes[p]["kind"] == "supplier"})
+order = []
+for sup in crit_sups:
+    order += [sup] + [i for i in SC.successors(sup) if i in crit_items]
+order += ["DC1", "FRE", "SAC", "BAK", "MOD"]
+
+CN = nx.DiGraph()
+CN.add_nodes_from((n, dict(SC.nodes[n])) for n in order)
+CN.add_edges_from(SC.subgraph(order).edges(data=True))
+column = {"supplier": 0, "item": 1}
+for n, d in CN.nodes(data=True):
+    d["layer"] = column.get(d["kind"], 2 if n == "DC1" else 3)
+    if d["kind"] == "supplier":
+        d["label"] = d["name"].split()[0]
+    elif d["kind"] == "item":
+        d["label"] = d["description"][:26].rstrip(", ")
+    else:
+        d["label"] = n
+```
+
+```{python}
+#| label: fig-critical-network
+#| fig-cap: "The critical part of Cedar Valley Health's supply network. Suppliers (navy) ship critical items (red) to DC1 (amber) or straight to the hospitals (teal)."
+pos = layered_pos(CN)
+colour_by_kind = {"supplier": NAVY, "item": RED, "site": TEAL}
+colours = [AMBER if n == "DC1" else colour_by_kind[d["kind"]] for n, d in CN.nodes(data=True)]
+fig, ax = plt.subplots(figsize=(10, 6.5))
+nx.draw_networkx_nodes(CN, pos, node_color=colours, node_size=180, ax=ax)
+nx.draw_networkx_edges(CN, pos, ax=ax, edge_color="#9fb3c8", arrowsize=9, node_size=180)
+box = dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.4)
+for kind, align, dx in [("supplier", "right", -0.08), ("item", "left", 0.08), ("site", "left", 0.08)]:
+    nodes = [n for n, d in CN.nodes(data=True) if d["kind"] == kind]
+    nx.draw_networkx_labels(CN, {n: (pos[n][0] + dx, pos[n][1]) for n in nodes},
+                            labels={n: CN.nodes[n]["label"] for n in nodes}, font_size=8,
+                            horizontalalignment=align, bbox=box, ax=ax)
+ax.set_title("Critical items: from supplier to hospital")
+ax.margins(x=0.25)
+ax.axis("off")
+plt.show()
+```
+
+Read it from left to right. Bluewater has three red items, and
+all three flow into DC1, which feeds every site. Tri-County
+has three red items too, but their arrows skip DC1 and go only to FRE and
+SAC. The picture and the table tell the same story.
+
+::: {.callout-warning title="Common mistakes"}
+- **Forgetting the direction.** In a directed graph,
+  `G.neighbors(n)` is the same as `G.successors(n)`. It does not return
+  the nodes that point *to* `n`. Use `G.predecessors(n)` for those.
+- **Using names that clash.** Node names must be unique in the whole
+  graph. If a state code and a location code were both "SAC", they would
+  become one node. Use prefixes like `SUP-` and `ITM-` to keep IDs apart.
+- **Counting all edges as degree.** A supplier's degree here includes its
+  `located_in` edge to a state. Always say which edges you count, as we
+  did with $d_s^{\text{crit}}$.
+- **Drawing big graphs.** A picture with thousands of nodes is a hairball.
+  Draw a small subgraph that answers one question.
+:::
+
+## Summary
+
+- A **graph** is made of **nodes** (vertices) and **edges**. Both can
+  carry **attributes**.
+- A **directed edge** has a start and an end. An **undirected edge**
+  works both ways. Supply chains are directed graphs.
+- An **adjacency list** stores the neighbors of each node. An
+  **adjacency matrix** stores a 1 or 0 for every pair of nodes.
+- **Degree** counts the edges at a node. Out-degree is a row sum of $A$,
+  in-degree is a column sum.
+- With `networkx` we built a graph from pandas tables and asked it for
+  neighbors, filtered nodes, paths and reachable nodes.
+- The playful first-edition graph showed that humans need toilet paper
+  and cleaning supplies as much as morphine or oxygen.
+- Cedar Valley Health's supply chain is also a graph. Counting critical
+  items per supplier showed that Bluewater PPE Imports would hurt most if
+  it stopped shipping.
+- Single sourcing makes every item of a supplier fail at once.
+
+## Try it yourself
+
+1. Add a new species, "Tardigrade", with your own eat, drink, sleep and
+   run scores. Add a `lived_on` edge to Earth and a `gives_food` edge from
+   Earth. Where does it rank on the cockroach rule?
+2. Add a second supplier for N95 respirators: an edge from `SUP-0102`
+   (Valley Medical Distributors) to the N95 item. Run the "what if" test
+   again for `SUP-0105`. Which items are still stranded?
+3. Change the risk measure so a critical item counts 3 points and an
+   other essential item counts 1 point. Does the top supplier change?
+4. Use `nx.to_pandas_adjacency()` on the supply graph and check that the
+   column sum for `DC1` equals `SC.in_degree("DC1")`. What does that
+   number mean in plain words?
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Graph | A set of nodes and the edges that link them |
+| Vertex (node) | One thing in a graph, such as a supplier or an item |
+| Edge | A link between two nodes |
+| Attribute | An extra fact stored on a node or an edge |
+| Directed edge | An edge with a start and an end, drawn as an arrow |
+| Undirected edge | An edge that works both ways, drawn as a line |
+| Adjacent | Two nodes joined by an edge |
+| Adjacency list | For each node, the list of nodes it links to |
+| Adjacency matrix | A square table with 1 where an edge exists and 0 where not |
+| Degree | The number of edges that touch a node |
+| In-degree, out-degree | The number of arrows that arrive at, or leave, a node |
+| Path | A chain of edges from one node to another |
+| Distribution center | A warehouse that receives goods and sends them on to sites |
+| Preferred supplier | The supplier a company normally buys an item from |
+| Critical item | An item whose shortage can harm a patient within hours |
+| Single sourcing | Buying an item from only one supplier |

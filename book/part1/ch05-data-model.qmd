@@ -1,0 +1,1024 @@
+# The procure to pay data model {#sec-ch05}
+
+**In this chapter**
+
+- The difference between master data and transaction data.
+- Why every document is stored as a header table and a line table.
+- Primary keys, foreign keys and status columns, in plain words.
+- The full procure to pay data model as one entity diagram, and the life of a purchase order and a voucher as state diagrams.
+- How to answer real questions by joining the tables: trace an order, drill down from the ledger to a document and back, and find goods received but not yet billed.
+
+## "Why has Sierra Paper not been paid?"
+
+It is Friday, 13 March 2020, at Cedar Valley Health. The week was hard.
+Many hospitals saw hand sanitizer and masks go missing from hallways.
+Departments asked for masks and gowns in numbers nobody had seen before. The supply chain team
+ordered, received and paid as fast as it could.
+
+Late on Friday, Sierra Paper and Janitorial calls the accounts payable
+desk. "We delivered 40 cases of toilet tissue on Wednesday. Our invoice
+went in on Thursday. Why is it not scheduled for payment?"
+
+The clerk has one supplier name and one item. To answer, the clerk must
+walk through the system:
+
+1. Find the purchase order for Sierra Paper.
+2. Check the receipt. Did the dock really accept 40 cases?
+3. Find the invoice. What did it say?
+4. Check the general ledger. Did the invoice post? Is it in accounts payable?
+
+Each step is a jump from one table to another. The jump works only if
+the tables share the right columns. That set of tables and the links
+between them is the **data model**. It decides which questions the ERP
+can answer, and how fast.
+
+In this chapter we draw the procure to pay data model, we fill it with
+one realistic week of activity, and we answer the Sierra Paper question
+with a few pandas joins.
+
+## Two pictures from the first edition
+
+The first edition of this book showed the data model as two images. The
+first was a **logical** diagram: the business process, drawn as boxes
+for each kind of record and arrows for the order in which they happen.
+The second was a **physical** entity relationship diagram (ERD): the
+real tables, their columns and their links. Logical means "what the
+business sees". Physical means "what the database stores".
+
+Images are hard to search, copy or change. So in this edition we rebuild
+both pictures as text, using Mermaid. Here is the logical picture first.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  subgraph MD["Master data"]
+    LOC["Locations"]
+    ORG["Departments"]
+    SUP["Suppliers"]
+    ITM["Item master"]
+  end
+  subgraph TX["Transactions"]
+    REQ["Requisition"] --> PO["Purchase order"]
+    PO --> RCV["Receipt"]
+    RCV --> VCH["Voucher (supplier invoice)"]
+    VCH --> PAY["Payment"]
+    DC["Distribution center stock"] --> MSR["Material service request"]
+  end
+  MD --> TX
+  RCV -- "journal" --> GL["General ledger"]
+  VCH -- "journal" --> GL
+  PAY -- "journal" --> GL
+```
+
+The left box holds the records that describe *who* and *what*. The right
+box holds the records of *what happened*. Three steps of the process
+move money, so three steps send a journal entry to the general ledger.
+@sec-ch03 walked through each step. Now we look at how they are stored.
+
+## Master data and transaction data
+
+Every ERP table belongs to one of two families.
+
+**Master data** describes the things the business works with. It changes
+slowly. A supplier gets a new address once in a few years. An item gets
+a new price a few times a year. The first edition called these the
+**dimensions** of supply chain data: item master, vendor master,
+ship-to and warehouse locations, and the organization.
+
+**Transaction data** records events. Each row happens once, on a date.
+A requisition, a purchase order, a receipt, an invoice and a payment are
+all transactions. Transaction tables grow every day. A mid-size hospital
+group creates thousands of purchase order lines a week.
+
+| | Master data | Transaction data |
+|---|---|---|
+| What it holds | Things: items, suppliers, locations, departments | Events: orders, receipts, invoices, payments |
+| How it changes | Slowly, by editing a row | Fast, by adding new rows |
+| Typical size | Hundreds to a few hundred thousand rows | Millions of rows over the years |
+| Has a date of its own | No (but often an "effective date") | Yes, every row |
+| Example at Cedar Valley | `ITM-10001` Toilet tissue, 2-ply, 96 rolls | `PO-100231` to Sierra Paper on 9 March 2020 |
+
+A transaction never repeats the master data. A purchase order line does
+not store the item's description, its UNSPSC code or its barcode. It
+stores only `item_id`, and we look the rest up in the item master. This
+keeps one truth in one place. If the description changes, every old
+order shows the new description without a single update.
+
+Cedar Valley's master data has five tables:
+
+- `location`: the five sites (FRE, SAC, BAK, MOD and the DC1 warehouse).
+- `department`: the nine departments, from D110 Emergency to D900 Administration.
+- `supplier`: the eight suppliers.
+- `item`: the item master.
+- `unspsc`: the public product codes that group our items. @sec-ch06 explains them.
+
+## Header and line tables
+
+A purchase order on paper has a top part and a list. The top part says
+who the supplier is, the date and the buyer. The list says which items,
+how many and at what price.
+
+ERPs store every document the same way, in two tables:
+
+- The **header** table has one row per document. It holds what is true
+  for the whole document: id, date, supplier, status.
+- The **line** table has one row per line of the document. It holds what
+  differs on each line: item, quantity, price, the department to charge.
+
+Book 1 used the same split for journal entries: `journal_header` and
+`journal_line`. Procure to pay has four documents with this shape:
+requisitions, purchase orders, receipts and vouchers. A payment in our
+model is a single table, because one payment pays one voucher.
+
+The question "one row per what?" is called the **grain** of a table. It
+is the first thing to know before you add up a column. The grain of
+`po_header` is one purchase order. The grain of `po_line` is one line of
+one purchase order. If you join the two tables and add up the header's
+`total` column, a PO with three lines counts three times. We come back
+to this mistake later in the chapter.
+
+## Keys: primary and foreign
+
+A **key** is a column, or a group of columns, that finds rows.
+
+A **primary key** names exactly one row of its own table. No two rows
+share it, and it is never empty.
+
+- `po_header`: the primary key is `po_id`, like `PO-100231`.
+- `po_line`: the primary key is two columns together, `po_id` and
+  `line_no`. Line 1 of `PO-100231` and line 1 of `PO-100232` are
+  different rows. A key made of two or more columns is a **composite key**.
+
+A **foreign key** is a column that holds the primary key of *another*
+table. It is the link between them.
+
+- `po_header.supplier_id` points to `supplier.supplier_id`.
+- `po_line.item_id` points to `item.item_id`.
+- `receipt_line.po_id` and `receipt_line.po_line` point to one row of `po_line`.
+- `voucher_header.entry_id` points to `journal_header.entry_id`.
+
+The last one is special. It connects procure to pay to the general
+ledger. Every receipt, posted voucher and payment stores the `entry_id`
+of the journal entry it created. That one column makes the **drill-down**
+from the ledger to the document possible, and the **drill-back** from
+the document to the ledger.
+
+A foreign key must always point to a row that exists. A purchase order
+line for item `ITM-99999`, which is not in the item master, is broken
+data. Databases can enforce this rule. We check it with pandas below.
+
+## Status columns
+
+A document changes over its life. A purchase order starts open, gets
+received bit by bit and, one day, is closed. We do not create a new row
+for each change. We keep one **status** column in the header and update
+it.
+
+Status columns are the most useful columns for daily work. A buyer's
+work list is "all POs with status `open` older than seven days". An AP
+clerk's work list is "all vouchers with status `exception`". Most ERP
+screens are a filter on a status column.
+
+A status column should take only a short, fixed list of values. Our
+package uses these:
+
+| Table | Status values |
+|---|---|
+| `requisition_header` | draft, submitted, approved, rejected, ordered |
+| `po_header` | open, partially_received, received, closed, cancelled |
+| `voucher_header` | entered, matched, exception, posted, paid |
+
+## The physical model
+
+Now we can read the full physical model. Each box is a table. `PK` marks
+the primary key and `FK` a foreign key. The symbols at the ends of each
+line say how many rows can be on each side: `||` means exactly one,
+`o|` zero or one, `|{` one or more and `o{` zero or more.
+
+```{mermaid}
+erDiagram
+  location {
+    string location PK
+    string name
+    string kind
+  }
+  department {
+    string department PK
+    string name
+    string group
+  }
+  supplier {
+    string supplier_id PK
+    string name
+    int terms_days
+    string tax_id
+  }
+  unspsc {
+    string code PK
+    string title
+    string level
+  }
+  item {
+    string item_id PK
+    string description
+    string unspsc FK
+    string uom
+    decimal standard_cost
+    string gtin
+  }
+  requisition_header {
+    string req_id PK
+    date req_date
+    string department FK
+    string location FK
+    string status
+  }
+  requisition_line {
+    string req_id PK, FK
+    int line_no PK
+    string item_id FK
+    decimal qty
+  }
+  po_header {
+    string po_id PK
+    date po_date
+    string supplier_id FK
+    string req_id FK
+    string status
+  }
+  po_line {
+    string po_id PK, FK
+    int line_no PK
+    string item_id FK
+    decimal qty
+    decimal unit_price
+    string department FK
+    string location FK
+  }
+  receipt_header {
+    string receipt_id PK
+    date receipt_date
+    string po_id FK
+    int entry_id FK
+  }
+  receipt_line {
+    string receipt_id PK, FK
+    int line_no PK
+    string po_id FK
+    int po_line FK
+    decimal qty
+  }
+  voucher_header {
+    string voucher_id PK
+    string invoice_no
+    string supplier_id FK
+    string po_id FK
+    string status
+    int entry_id FK
+  }
+  voucher_line {
+    string voucher_id PK, FK
+    int line_no PK
+    int po_line FK
+    decimal qty
+    decimal unit_price
+  }
+  payment {
+    string payment_id PK
+    date payment_date
+    string voucher_id FK
+    decimal amount
+    int entry_id FK
+  }
+  msr {
+    string msr_id PK
+    date msr_date
+    string from_location FK
+    string to_location FK
+    string department FK
+    string item_id FK
+    decimal qty
+  }
+  journal_header {
+    int entry_id PK
+    date entry_date
+    string source
+    string reference
+  }
+  journal_line {
+    int entry_id PK, FK
+    int line_no PK
+    string account
+    string department
+    string location
+    decimal debit
+    decimal credit
+  }
+
+  unspsc ||--o{ item : "classifies"
+  department ||--o{ requisition_header : "raises"
+  location ||--o{ requisition_header : "needs at"
+  requisition_header ||--|{ requisition_line : "has"
+  item ||--o{ requisition_line : "requested"
+  requisition_header |o--o{ po_header : "becomes"
+  supplier ||--o{ po_header : "receives"
+  po_header ||--|{ po_line : "has"
+  item ||--o{ po_line : "ordered"
+  department ||--o{ po_line : "charged to"
+  po_header ||--o{ receipt_header : "received by"
+  receipt_header ||--|{ receipt_line : "has"
+  po_line ||--o{ receipt_line : "received on"
+  supplier ||--o{ voucher_header : "bills"
+  po_header |o--o{ voucher_header : "billed on"
+  voucher_header ||--|{ voucher_line : "has"
+  po_line |o--o{ voucher_line : "billed on"
+  voucher_header ||--o{ payment : "paid by"
+  location ||--o{ msr : "ships"
+  department ||--o{ msr : "receives"
+  item ||--o{ msr : "moves"
+  journal_header ||--|{ journal_line : "has"
+  receipt_header |o--|| journal_header : "posts"
+  voucher_header |o--o| journal_header : "posts"
+  payment |o--|| journal_header : "posts"
+```
+
+Read it from the top. Master tables sit at the edges, and transactions
+point to them. The chain in the middle follows the process:
+requisition, purchase order, receipt, voucher, payment. Three of them
+link to `journal_header` through `entry_id`. A voucher's link is "zero
+or one", because a voucher in exception has not posted yet, so its
+`entry_id` is empty.
+
+Two tables need a word more.
+
+The **material service request** (`msr`) is an internal transfer. The
+Central Distribution Center (DC1) holds stock for the whole network. A
+nursing unit at Cedar Valley Medical Center asks the DC for 40 boxes of
+gloves. No supplier is involved and no invoice arrives. The goods only
+move from one of our locations to another. That is why `msr` links to
+locations, a department and an item, but not to a supplier. Chapter 8
+builds material service requests in full.
+
+`journal_header` and `journal_line` come from book 1, unchanged. The
+procure to pay tables never store debits and credits themselves. They
+send a journal entry to the ledger and keep its `entry_id`.
+
+## The life of a status
+
+A status column is easier to understand as a picture of its allowed
+moves. A **state diagram** shows each status as a box and each allowed
+change as an arrow. Here is the purchase order.
+
+```{mermaid}
+stateDiagram-v2
+  [*] --> open : PO created
+  open --> partially_received : some lines received
+  open --> received : everything received at once
+  partially_received --> partially_received : another delivery
+  partially_received --> received : last open quantity received
+  received --> closed : fully invoiced, buyer closes
+  partially_received --> closed : rest will never come
+  open --> cancelled : not needed any more
+  closed --> [*]
+  cancelled --> [*]
+```
+
+`ProcureToPay.receive()` sets the first three statuses for us. After each
+receipt it compares the ordered and received quantities. If every line
+is complete, the PO becomes `received`. Otherwise it becomes
+`partially_received`. Closing and cancelling are decisions made by a
+person, and we add them when we build purchase orders in chapter 9.
+
+Here is the voucher, the supplier invoice inside the ERP.
+
+```{mermaid}
+stateDiagram-v2
+  [*] --> entered : invoice keyed or scanned
+  entered --> matched : PO, receipt and invoice agree
+  entered --> exception : quantity or price outside tolerance
+  entered --> posted : no PO to match
+  exception --> posted : a person approves it
+  matched --> posted : journal entry created
+  posted --> paid : payment made
+  paid --> [*]
+```
+
+`ProcureToPay.enter_invoice()` runs the three-way match. If every line
+agrees, the voucher becomes `matched` and posts at once. If any line
+fails, it stays as `exception` with no journal entry. A person must look
+at it. When they approve, `post_invoice()` posts it. Chapter 12 covers
+the match in detail.
+
+## A week in March 2020
+
+Now we fill the model with data. We create one realistic week at Cedar
+Valley Health: Monday 9 March to Friday 13 March 2020. On the Friday of
+this week, the United States declared a national emergency. Departments
+asked for paper, cleaning products, masks and breathing supplies.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We type in this week
+by hand so that every row is easy to follow. It mimics a real hospital
+supply week in March 2020: five departments at four sites ask for
+paper, disinfectant, PPE and respiratory supplies. Orders go to four
+suppliers. One delivery arrives short, one supplier raises its price
+above the PO, and one bill includes freight. Items, suppliers and prices
+come from `erp_p2p.sample_data`. Real ERP data has the same tables and
+keys, so every join in this chapter works on real data too.
+:::
+
+First we build the ledger from book 1 and the procure to pay module on
+top of it, and load the master data.
+
+```{python}
+from datetime import date
+import pandas as pd
+from erp_gl import Ledger
+from erp_p2p import (ProcureToPay, Requisition, Receipt, SupplierInvoice,
+                     to_frames, match_invoice)
+from erp_p2p.sample_data import (cedar_valley_chart, COMPANY, BUSINESS_UNIT, SUPPLIERS,
+                                 item_master, LOCATIONS, DEPARTMENTS,
+                                 suppliers_frame, items_frame, unspsc_codes)
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, money_axis
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+
+gl = Ledger(chart=cedar_valley_chart(), company=COMPANY, business_unit=BUSINESS_UNIT)
+p2p = ProcureToPay(gl)
+for s in SUPPLIERS:
+    p2p.add_supplier(s)
+for it in item_master():
+    p2p.add_item(it)
+print(f"{gl.company} ({gl.business_unit}): {len(p2p.suppliers)} suppliers, "
+      f"{len(p2p.items)} items")
+```
+
+### Requisitions
+
+Five departments ask for supplies. Each requisition names a requester,
+a department and a location, and lists items and quantities. A manager
+approves each one. Our code does not allow anyone to approve their own
+request.
+
+```{python}
+reqs = [
+    Requisition("REQ-30101", date(2020, 3, 9), "ltran", "D310", "FRE")
+        .add("ITM-10001", 40).add("ITM-10002", 30),                       # toilet tissue, towels
+    Requisition("REQ-30102", date(2020, 3, 9), "mgarcia", "D110", "FRE")
+        .add("ITM-20004", 200).add("ITM-20005", 50).add("ITM-20006", 20),  # masks, N95, gowns
+    Requisition("REQ-30103", date(2020, 3, 10), "kpatel", "D130", "SAC")
+        .add("ITM-40001", 10).add("ITM-40002", 8),                         # oxygen masks, filters
+    Requisition("REQ-30104", date(2020, 3, 10), "jnguyen", "D150", "BAK")
+        .add("ITM-10008", 60).add("ITM-10007", 80),                        # sanitizer, wipes
+    Requisition("REQ-30105", date(2020, 3, 11), "sokafor", "D150", "MOD")
+        .add("ITM-10005", 24).add("ITM-10006", 36),                        # disinfectant, bleach
+]
+for r in reqs:
+    p2p.submit(r)
+    p2p.approve(r.req_id, approver="dlee")
+print([(r.req_id, r.department, r.location, r.status) for r in reqs])
+```
+
+### Purchase orders
+
+A buyer turns each approved requisition into a purchase order to the
+item's usual supplier. `create_po()` copies the lines and prices from
+the requisition and the item master, and marks the requisition as
+`ordered`. Two orders go to Clearbrook, so we have five POs to four
+suppliers.
+
+```{python}
+plan = [("PO-100231", date(2020, 3, 9),  "SUP-0101", "REQ-30101"),   # Sierra Paper
+        ("PO-100232", date(2020, 3, 9),  "SUP-0105", "REQ-30102"),   # Bluewater PPE
+        ("PO-100233", date(2020, 3, 10), "SUP-0104", "REQ-30103"),   # Granite State Respiratory
+        ("PO-100234", date(2020, 3, 10), "SUP-0107", "REQ-30104"),   # Clearbrook Cleaning
+        ("PO-100235", date(2020, 3, 11), "SUP-0107", "REQ-30105")]   # Clearbrook Cleaning
+for po_id, po_date, supplier_id, req_id in plan:
+    po = p2p.create_po(po_id, po_date, supplier_id, req=p2p.requisitions[req_id], buyer="rwong")
+    print(f"{po.po_id}  {po.supplier.name:<30} {len(po.lines)} lines  ${po.total:>9,}")
+```
+
+Remember that a purchase order is a promise. It moves no money, so no
+journal entry exists yet.
+
+### Receipts
+
+Goods arrive at the docks. Four POs are received. Bluewater PPE ships
+only part of the order: 120 of 200 boxes of masks, all 50 boxes of N95
+respirators and none of the gowns. That is a **partial receipt**. The
+Modesto order (`PO-100235`) has not arrived by Friday.
+
+```{python}
+pos = p2p.pos
+p2p.receive(Receipt("RCV-40011", date(2020, 3, 11), pos["PO-100231"]).add(1, 40).add(2, 30))
+p2p.receive(Receipt("RCV-40012", date(2020, 3, 11), pos["PO-100232"]).add(1, 120).add(2, 50))
+p2p.receive(Receipt("RCV-40013", date(2020, 3, 12), pos["PO-100234"]).add(1, 60).add(2, 80))
+p2p.receive(Receipt("RCV-40014", date(2020, 3, 13), pos["PO-100233"]).add(1, 10).add(2, 8))
+for po in pos.values():
+    print(f"{po.po_id}: {po.status}")
+```
+
+Each receipt posted a journal entry: debit inventory, credit **GR/IR**
+(goods received, invoice not yet received). GR/IR is a holding account.
+It says "we have the goods, and we will owe the supplier once the bill
+comes". Chapter 10 explains it in full.
+
+### Supplier invoices
+
+Three invoices arrive on Thursday.
+
+- Sierra Paper bills the toilet tissue at $64.00 a case. The PO says
+  $58.00. Prices jumped that week.
+- Bluewater PPE bills the masks and respirators it shipped, at the PO
+  price, plus $85.00 freight.
+- Clearbrook bills the Bakersfield order exactly as ordered.
+
+```{python}
+sup = p2p.suppliers
+invoices = [
+    SupplierInvoice("VCH-20451", "SP-88123", date(2020, 3, 12), sup["SUP-0101"], pos["PO-100231"])
+        .add(1, 40, 64.00).add(2, 30, 41.50),
+    SupplierInvoice("VCH-20452", "BW-5521", date(2020, 3, 12), sup["SUP-0105"], pos["PO-100232"],
+                    freight=85).add(1, 120, 6.50).add(2, 50, 24.00),
+    SupplierInvoice("VCH-20453", "CB-30917", date(2020, 3, 12), sup["SUP-0107"], pos["PO-100234"])
+        .add(1, 60, 12.60).add(2, 80, 9.40),
+]
+for inv in invoices:
+    p2p.enter_invoice(inv)
+    print(f"{inv.voucher_id}  {inv.supplier.name:<30} ${inv.total:>9,}  {inv.status}")
+```
+
+Two vouchers matched and posted. Sierra Paper's voucher stopped as an
+`exception`. The match result shows why:
+
+```{python}
+match_invoice(invoices[0])
+```
+
+The price on line 1 is $6.00 above the PO, on 40 cases. That is $240,
+far above our tolerance of 2% and $5 per line. So the voucher waits for
+a buyer to accept the new price or ask for a credit. This is the answer
+to the phone call from the start of the chapter. We will find the same
+answer again with joins, the way you would in a real database.
+
+### A payment and two internal transfers
+
+On Friday, AP pays the Clearbrook voucher by ACH.
+
+```{python}
+pay = p2p.pay("PAY-50001", date(2020, 3, 13), "VCH-20453", method="ACH")
+print(f"{pay.payment_id}: ${pay.amount:,} to {pay.invoice.supplier.name}, entry {pay.entry_id}")
+```
+
+The package does not have material service requests yet. We build the
+`msr` table by hand for now: the distribution center sends gloves and
+wipes to two nursing units.
+
+```{python}
+msr = pd.DataFrame([
+    {"msr_id": "MSR-70021", "msr_date": date(2020, 3, 10), "from_location": "DC1",
+     "to_location": "FRE", "department": "D140", "item_id": "ITM-20001", "qty": 40.0},
+    {"msr_id": "MSR-70022", "msr_date": date(2020, 3, 12), "from_location": "DC1",
+     "to_location": "SAC", "department": "D140", "item_id": "ITM-10007", "qty": 24.0},
+])
+msr
+```
+
+## The tables
+
+`to_frames(p2p)` turns every document inside the module into header and
+line tables, exactly like the boxes in the entity diagram. Here is the
+size of each table.
+
+```{python}
+frames = to_frames(p2p)
+pd.DataFrame({name: df.shape for name, df in frames.items()},
+             index=["rows", "columns"]).T
+```
+
+Five requisitions have 11 lines. Five purchase orders have 11 lines
+too, because each PO came from one requisition. Four receipts have 8
+lines, because one PO was not received. Three vouchers have 6 lines.
+
+Here are the first rows of each table. Look for the keys: every line
+table starts with the id of its header.
+
+```{python}
+for name in ["requisition_header", "requisition_line", "po_header", "po_line"]:
+    print(f"--- {name}")
+    print(frames[name].head(3).to_string(index=False), "\n")
+```
+
+```{python}
+for name in ["receipt_header", "receipt_line", "voucher_header", "voucher_line", "payment"]:
+    print(f"--- {name}")
+    print(frames[name].head(3).to_string(index=False), "\n")
+```
+
+Notice `entry_id` in `receipt_header`, `voucher_header` and `payment`.
+The exception voucher `VCH-20451` has no `entry_id` (`NaN`), because it
+has not posted.
+
+The master tables come straight from `erp_p2p.sample_data`:
+
+```{python}
+master = {"location": LOCATIONS, "department": DEPARTMENTS, "supplier": suppliers_frame(),
+          "item": items_frame(), "unspsc": unspsc_codes()}
+for name, df in master.items():
+    print(f"{name:<11} {df.shape[0]:>3} rows   key: {df.columns[0]}")
+```
+
+The last two tables are book 1's journal header and journal line. We
+build them from the ledger, the same way book 1 did.
+
+```{python}
+journal_line = gl.lines_frame()
+journal_header = pd.DataFrame([{
+    "entry_id": e.entry_id, "entry_date": e.entry_date, "source": e.source,
+    "reference": e.reference, "description": e.description, "status": e.status,
+} for e in gl.entries])
+journal_header
+```
+
+Seven entries: four receipts (source `PO`), two invoices and one
+payment (source `AP`). The exception voucher is not here.
+
+### Checking the keys
+
+A data model is only as good as its keys. Two checks are worth running
+on any new data. First, every primary key must be unique.
+
+```{python}
+primary_keys = {"po_header": ["po_id"], "po_line": ["po_id", "line_no"],
+                "receipt_line": ["receipt_id", "line_no"],
+                "voucher_line": ["voucher_id", "line_no"], "payment": ["payment_id"]}
+for name, key in primary_keys.items():
+    ok = not frames[name].duplicated(key).any()
+    print(f"{name:<13} unique on {key}: {ok}")
+```
+
+Second, every foreign key must find its row. We use a left join with
+`indicator=True`. Rows marked `left_only` point to nothing. This kind
+of check is called an **orphan** check.
+
+```{python}
+def orphans(child, fk, parent, pk):
+    m = child.merge(parent[[pk]].drop_duplicates(), left_on=fk, right_on=pk,
+                    how="left", indicator=True)
+    return int((m["_merge"] == "left_only").sum())
+
+checks = [("po_line.item_id", frames["po_line"], "item_id", master["item"], "item_id"),
+          ("po_header.supplier_id", frames["po_header"], "supplier_id", master["supplier"], "supplier_id"),
+          ("msr.department", msr, "department", master["department"], "department"),
+          ("item.unspsc", master["item"], "unspsc", master["unspsc"], "code")]
+for label, child, fk, parent, pk in checks:
+    print(f"{label:<22} orphans: {orphans(child, fk, parent, pk)}")
+```
+
+Zero everywhere. When you load real data from an old system, these
+numbers are often not zero. Fix orphans before you build any report on
+top of them.
+
+### Reading the status columns
+
+A count of each status is the quickest health check of a procure to pay
+system.
+
+```{python}
+print(frames["po_header"]["status"].value_counts().to_string(), "\n")
+print(frames["voucher_header"]["status"].value_counts().to_string())
+```
+
+One PO is still open, one is partly received, three are received. One
+voucher is paid, one is posted and waits for its due date, and one is
+an exception.
+
+## Question 1: trace each PO line to its receipts and invoices
+
+The first question a buyer asks is "where is my order?". To answer it
+for every line, we start from `po_line` and add up what was received
+and what was billed.
+
+Receipt lines point to PO lines with `po_id` and `po_line`. Voucher
+lines have only `po_line`, so we first join `voucher_header` to get the
+`po_id`. We also keep the voucher status. An invoice in exception exists
+on paper, but it is not in the ledger.
+
+```{python}
+received = (frames["receipt_line"].groupby(["po_id", "po_line"], as_index=False)
+            .agg(qty_received=("qty", "sum")))
+vl = frames["voucher_line"].merge(frames["voucher_header"][["voucher_id", "po_id", "status"]],
+                                  on="voucher_id")
+vl["posted"] = vl["status"].isin(["posted", "paid"])
+billed = (vl.groupby(["po_id", "po_line"], as_index=False)
+          .agg(qty_billed=("qty", "sum"),
+               qty_billed_posted=("qty", lambda q: q[vl.loc[q.index, "posted"]].sum())))
+
+trace = (frames["po_line"][["po_id", "line_no", "item_id", "qty", "unit_price"]]
+         .merge(received, left_on=["po_id", "line_no"], right_on=["po_id", "po_line"], how="left")
+         .merge(billed, on=["po_id", "po_line"], how="left")
+         .drop(columns="po_line").fillna({"qty_received": 0, "qty_billed": 0, "qty_billed_posted": 0}))
+trace
+```
+
+Every one of the 11 PO lines is here, because we used **left joins**
+from `po_line`. A left join keeps every row of the left table, even when
+the right table has no match. An inner join would have dropped the
+Modesto order, which has no receipt. That is exactly the line a buyer
+needs to chase.
+
+Read the table line by line:
+
+- `PO-100231`: received in full, billed in full, but not posted. That is
+  Sierra Paper's exception.
+- `PO-100232`: 120 of 200 masks and all N95s received and billed. Line 3,
+  the gowns, has nothing yet.
+- `PO-100233`: received on Friday, no bill yet.
+- `PO-100234`: received, billed and posted.
+- `PO-100235`: nothing received.
+
+The same story in dollars, per purchase order, reads well as a chart.
+
+```{python}
+#| label: fig-po-trace
+#| fig-cap: "Value of each purchase order at each step, week of 9 March 2020 (sample data). Ordered, received and posted invoice value at PO prices, and cash paid."
+import matplotlib.pyplot as plt
+import numpy as np
+
+t = trace.assign(ordered=trace.qty * trace.unit_price,
+                 received=trace.qty_received * trace.unit_price,
+                 billed=trace.qty_billed_posted * trace.unit_price)
+by_po = t.groupby("po_id")[["ordered", "received", "billed"]].sum()
+paid = (frames["payment"].merge(frames["voucher_header"][["voucher_id", "po_id", "freight"]], on="voucher_id")
+        .assign(goods=lambda d: d.amount - d.freight).groupby("po_id")["goods"].sum())
+by_po["paid"] = paid.reindex(by_po.index).fillna(0)
+
+fig, ax = plt.subplots(figsize=(8, 4))
+x, w = np.arange(len(by_po)), 0.2
+for i, (col, color) in enumerate(zip(by_po.columns, [NAVY, BLUE, TEAL, AMBER])):
+    ax.bar(x + (i - 1.5) * w, by_po[col], w, label=col, color=color)
+ax.set_xticks(x, by_po.index)
+ax.set_ylabel("Value (USD)")
+ax.set_title("Where is each purchase order?")
+money_axis(ax)
+ax.legend(ncol=4, loc="upper right")
+plt.show()
+```
+
+The gap between the navy and blue bars is goods not yet received. The
+gap between blue and teal is goods received but not yet billed. The
+teal and amber bars are equal only for the Clearbrook order we paid.
+
+## Question 2: drill down from the ledger and back
+
+The controller looks at the general ledger and sees $85.00 on account
+6730 Freight In. "What is this?" To answer, we **drill down**: from the
+journal line, to its entry, to the document that created it.
+
+The journal line has three columns that help: `entry_id`, `source` and
+`reference`. `source` says which module posted it. `reference` holds the
+document number.
+
+```{python}
+freight = journal_line[journal_line["account"] == "6730"]
+freight[["entry_id", "date", "source", "reference", "account_name", "debit"]]
+```
+
+The source is `AP` and the reference is `VCH-20452`. So we open the
+voucher, then its lines, then the PO lines they bill.
+
+```{python}
+ref = freight["reference"].iloc[0]
+print(frames["voucher_header"].query("voucher_id == @ref")
+      [["voucher_id", "invoice_no", "supplier_id", "po_id", "freight", "total", "status"]]
+      .to_string(index=False), "\n")
+po_id = frames["voucher_header"].set_index("voucher_id").loc[ref, "po_id"]
+doc_lines = (frames["voucher_line"].query("voucher_id == @ref").assign(po_id=po_id)
+             .merge(frames["po_line"][["po_id", "line_no", "item_id", "department", "location"]],
+                    left_on=["po_id", "po_line"], right_on=["po_id", "line_no"],
+                    suffixes=("", "_po")))
+doc_lines[["voucher_id", "po_id", "po_line", "item_id", "qty", "amount", "department", "location"]]
+```
+
+In four steps we went from one number in the ledger to Bluewater PPE's
+invoice `BW-5521`, for masks and N95s for the Emergency department in
+Fresno, plus delivery.
+
+There is a trap here. Look at the payment journal:
+
+```{python}
+journal_header[journal_header["reference"] == "VCH-20453"]
+```
+
+Two entries share the reference `VCH-20453`: the invoice and the payment
+for it. Both have source `AP`. If you join on `reference` alone, the
+payment looks like a second invoice. The `reference` column is a helpful
+hint for people. The `entry_id` is the real key. So a safe drill-down
+looks for the `entry_id` in every document table that stores one.
+
+```{python}
+DOC_TABLES = {"receipt_header": "receipt_id", "voucher_header": "voucher_id",
+              "payment": "payment_id"}
+
+def source_document(entry_id: int) -> tuple[str, str]:
+    """Drill down: which procure to pay document created this journal entry?"""
+    for table, doc_key in DOC_TABLES.items():
+        hit = frames[table][frames[table]["entry_id"] == entry_id]
+        if len(hit):
+            return table, hit[doc_key].iloc[0]
+    return "none", ""
+
+for eid in journal_header["entry_id"]:
+    print(eid, *source_document(eid))
+```
+
+Every journal entry finds exactly one document. Now the other direction.
+**Drill-back** starts from a document and finds its accounting. An
+auditor holds Bluewater's invoice and asks "show me what this did to
+the books".
+
+```{python}
+def drill_back(table: str, doc_id: str) -> pd.DataFrame:
+    """From a document to the journal lines it posted."""
+    doc = frames[table][frames[table][DOC_TABLES[table]] == doc_id].iloc[0]
+    if pd.isna(doc["entry_id"]):
+        return journal_line.iloc[0:0]          # not posted yet: no journal lines
+    return journal_line[journal_line["entry_id"] == int(doc["entry_id"])]
+
+drill_back("voucher_header", "VCH-20452")[["entry_id", "account", "account_name", "debit", "credit"]]
+```
+
+GR/IR is cleared for the two received lines, freight goes to expense,
+and accounts payable is credited with the total of $2,065. And for
+Sierra Paper's exception voucher, drill-back finds nothing, which is the
+honest answer:
+
+```{python}
+print(len(drill_back("voucher_header", "VCH-20451")), "journal lines for VCH-20451")
+```
+
+## Question 3: received but not invoiced
+
+At month end, finance must know the value of goods we have but have not
+been billed for. This is the open balance of GR/IR. From our trace
+table, it is every line where the received quantity is larger than the
+posted billed quantity.
+
+```{python}
+not_billed = trace[trace["qty_received"] > trace["qty_billed_posted"]].copy()
+not_billed["open_value"] = ((not_billed.qty_received - not_billed.qty_billed_posted)
+                            * not_billed.unit_price).round(2)
+not_billed[["po_id", "line_no", "item_id", "qty_received", "qty_billed_posted", "open_value"]]
+```
+
+The package has a ready report for the same question, `gr_ir_open()`.
+It reads the documents directly. Our joins and the package should agree.
+
+```{python}
+grir = p2p.gr_ir_open()
+print(grir[["po_id", "line_no", "item_id", "qty_received", "qty_invoiced", "open_value"]]
+      .to_string(index=False))
+same = (not_billed[["po_id", "line_no", "open_value"]].reset_index(drop=True)
+        .equals(grir[["po_id", "line_no", "open_value"]].reset_index(drop=True)))
+print("\nJoins agree with gr_ir_open():", same)
+```
+
+Four lines, $5,029 in all. Two belong to Sierra Paper, whose bill is
+stuck in exception. Two belong to Granite State Respiratory, whose bill
+has not arrived. Note that we had to count only *posted* vouchers. If we
+had counted every voucher line, Sierra Paper would vanish from this
+list, and the report would no longer match the ledger.
+
+## Reconciling with the ledger
+
+The last check ties the two worlds together. The procure to pay
+documents are a **sub-ledger**: the detailed records behind a ledger
+account. The sum of the open documents must equal the balance of the
+**control account** in the general ledger. `reconcile()` does this for
+accounts payable and GR/IR.
+
+```{python}
+p2p.reconcile(date(2020, 3, 13))
+```
+
+Both differences are zero. Accounts payable holds only Bluewater's
+$2,065, because Clearbrook is paid and Sierra Paper has not posted.
+GR/IR holds the $5,029 we found in question 3. The documents and the
+ledger tell the same story.
+
+::: {.callout-warning title="Common mistakes"}
+- **Mixing grains.** Joining `po_header` to `po_line` and then adding up
+  the header's `total` counts each PO once per line. Add up line amounts,
+  or sum the header before the join.
+- **Inner joins in a trace.** An inner join hides documents with no
+  next step: orders never received, receipts never billed. Those are
+  usually the rows you are looking for. Start from the earliest document
+  and use left joins.
+- **Joining on `reference` instead of `entry_id`.** An invoice and its
+  payment can share a reference. Use the key.
+- **Counting unposted documents as money.** A voucher in `exception` has
+  no journal entry. Filter by status before you compare with the ledger.
+:::
+
+::: {.callout-tip title="In the real world"}
+Large ERPs use the same pattern with more tables. The names differ, the
+idea does not.
+
+| Our table | PeopleSoft | Oracle E-Business Suite | SAP |
+|---|---|---|---|
+| `po_header` / `po_line` | PO_HDR / PO_LINE | PO_HEADERS_ALL / PO_LINES_ALL | EKKO / EKPO |
+| `receipt_header` / `receipt_line` | RECV_HDR / RECV_LN_SHIP | RCV_SHIPMENT_HEADERS / RCV_TRANSACTIONS | MKPF / MSEG |
+| `voucher_header` / `voucher_line` | VOUCHER / VOUCHER_LINE | AP_INVOICES_ALL / AP_INVOICE_LINES_ALL | RBKP / RSEG |
+| `journal_header` / `journal_line` | JRNL_HEADER / JRNL_LN | GL_JE_HEADERS / GL_JE_LINES | BKPF / BSEG |
+
+Real systems often add a third level under the line. A PO line has
+**schedules** (one line delivered on three dates) and **distributions**
+(one line charged to two departments). A voucher line has accounting
+lines. We keep two levels in this book. Adding a third level is the same
+idea one step deeper.
+:::
+
+## The first edition's dictionary
+
+The first edition ended its README with a short dictionary of the codes
+used in hospital supply chain systems. These words appear on ERP screens,
+in table names and in meetings, so they are worth learning. Here they
+are again, with plain meanings.
+
+| Word | Meaning |
+|---|---|
+| SCM | Supply chain management. Everything a company does to buy, store and move the goods it needs. |
+| AUTO_REPL | Auto replenishment. The system orders an item by itself when stock falls below a set level. Chapter 16 builds it. |
+| Rx | Pharmacy. Medicines, and the department that buys and gives them out. |
+| IN / INV | Inventory. Goods kept in a storeroom until someone uses them. |
+| OLTP | Online transaction processing. A system that records many small business events as they happen. An ERP is an OLTP system. |
+| ITEM | A product we buy. Each one has one row in the item master. |
+| ITEM_CAT | Item catalog or item category. A list of items staff may order, or a group of similar items. |
+| UNSPSC | United Nations Standard Products and Services Code. A public 8-digit code that says what kind of product an item is. |
+| PO | Purchase order. Our order to a supplier, with items, quantities and prices. |
+| MSR | Material service request. A request to move items between our own sites, such as from the distribution center to a department. No supplier is involved. |
+| REQ | Requisition. A staff member's request to buy something. After approval it becomes a PO. |
+| RECV | Receiving. Counting and accepting goods at the dock. It creates a receipt. |
+| MXP | Match exception. An invoice that does not agree with its PO or receipt, and waits for a person to check it. |
+| ON_Contract | An item with a price agreed in a contract with a supplier. |
+| PREF_ITEM | Preferred item. The item the hospital wants staff to choose when several similar items exist. |
+| Vendor | Anyone we buy from: a supplier, manufacturer, distributor or service provider. This book says supplier. |
+| ENTITY | A part of the organization that keeps its own records, such as a business unit, region or group. Cedar Valley Health is business unit CVH01. |
+| AT_PAR | An item kept at a **par level** in a unit: a fixed quantity on the shelf, refilled back to that number on a schedule. Chapter 15 covers par levels. |
+| DocRxCART | The items a doctor needs on the cart before walking into an operating room. If one is missing, the procedure waits. |
+| CART_ITEMS | The items that make up a supply cart in a unit, such as a nursing or emergency cart. Staff count and refill them as one set. |
+
+## Summary
+
+- **Master data** describes things (items, suppliers, locations,
+  departments) and changes slowly. **Transaction data** records events
+  and grows every day. Transactions store only the key of master data.
+- Every document is stored as a **header** table (one row per document)
+  and a **line** table (one row per line). The **grain** answers "one
+  row per what?".
+- A **primary key** names one row of its own table. A **foreign key**
+  points to the primary key of another table. Line tables use a
+  **composite key**: the header id plus a line number.
+- **Status columns** track the life of a document. State diagrams show
+  the allowed moves.
+- Receipts, posted vouchers and payments store the `entry_id` of their
+  journal entry. That link gives us **drill-down** from the ledger to the
+  document and **drill-back** from the document to the ledger.
+- Left joins from the earliest document trace every order, including
+  the ones that are stuck. The joins agree with `gr_ir_open()`, and
+  `reconcile()` proves the documents agree with the ledger.
+
+## Try it yourself
+
+1. Buyer `rwong` accepts Sierra Paper's new price. Call
+   `p2p.post_invoice(invoices[0], approved_by="rwong")`. Run the trace
+   table, `gr_ir_open()` and `reconcile()` again. Which account picks up
+   the extra $240? (Hint: drill back into the new journal entry.)
+2. Bluewater delivers the rest of the order on 16 March: 80 boxes of
+   masks and 20 cases of gowns. Post the receipt. What is the status of
+   `PO-100232` now?
+3. Write an orphan check for `receipt_line`: every (`po_id`, `po_line`)
+   pair must exist in `po_line` as (`po_id`, `line_no`).
+4. Add an `msr_line` table and turn `msr` into a header with lines, like
+   the other documents. What is the primary key of each table?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Data model | The set of tables and the links between them |
+| Master data | Records of things, such as items and suppliers, that change slowly |
+| Transaction data | Records of events, such as orders and invoices, one row per event |
+| Header table | One row per document, with what is true for the whole document |
+| Line table | One row per line of a document |
+| Grain | What one row of a table stands for |
+| Primary key | The column or columns that name exactly one row |
+| Foreign key | A column that holds the primary key of another table |
+| Composite key | A key made of two or more columns |
+| Status column | A column that says where a document is in its life |
+| Orphan | A row whose foreign key points to a row that does not exist |
+| Drill-down | Going from a ledger number to the document behind it |
+| Drill-back | Going from a document to the journal lines it posted |
+| Control account | A ledger account, like accounts payable, whose balance must equal its sub-ledger |

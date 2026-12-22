@@ -1,0 +1,27 @@
+[project]
+name = "erp-p2p"
+version = "0.1.0"
+description = "The procure to pay module built in the book Procure to Pay from Scratch (ERP from Scratch series), with the erp_gl general ledger from book 1"
+authors = [{ name = "Amit Shukla" }]
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0", "numpy>=1.24", "faker>=20", "matplotlib>=3.7",
+                "sqlalchemy>=2.0", "openpyxl>=3.1",
+                "scipy>=1.11", "scikit-learn>=1.3",
+                "statsmodels>=0.14", "networkx>=3.0"]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.110", "httpx>=0.27", "uvicorn>=0.29"]
+postgres = ["psycopg[binary]>=3.1"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+erp_p2p = ["data/*.csv"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

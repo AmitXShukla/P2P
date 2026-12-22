@@ -1,0 +1,1519 @@
+# Duplicate invoices and invoice OCR {#sec-ch29}
+
+**In this chapter**
+
+- Why the same bill reaches accounts payable twice, what it costs, and why the exact check from @sec-ch11 misses many copies.
+- Fuzzy matching of invoices: normalising invoice numbers, measuring how alike two strings are, and building candidate pairs without comparing every voucher with every other.
+- Scoring pairs with a simple rule and with a logistic regression trained on labels, split by time, measured with precision and recall.
+- How a paper or PDF invoice becomes a voucher: the OCR pipeline from image to text to fields to matching.
+- Reading fields from noisy OCR text with regular expressions, repairs and validation, giving each field a confidence, and sending doubtful invoices to a person.
+
+## Two jobs on the same desk
+
+It is a Monday morning in March 2021 at the Accounts Payable office of
+Cedar Valley Health. Two jobs wait on the same desk.
+
+The first job is a list of suspects. Before Friday's payment run,
+someone should ask: is any bill in this run a bill we already paid? In
+@sec-ch11 the ERP stopped the paper copy of Bluewater's invoice
+`BW-1001`, because its number matched after removing spaces and case.
+But `BW1001`, without the dash, walked straight past the check. Chapter
+11 promised that this chapter would do better.
+
+The second job is a tray of paper and a mailbox full of PDF files. Each
+invoice must become a voucher. Keying thousands of invoices a month
+takes several full-time jobs, and every keyed number is a chance for a
+typo. Many AP teams use **OCR**, short for **optical character
+recognition**: software that reads the letters in a picture of a page
+and turns them into text. OCR is fast, but it makes its own mistakes,
+and those mistakes can create new duplicates.
+
+Both jobs are about reading an invoice number, a date and an amount
+correctly, and both need a rule for when to trust the machine and when
+to ask a person. Part A of this chapter finds the duplicates. Part B
+reads the invoices.
+
+## Connecting to the database
+
+We use the database from @sec-ch18, with the four years of simulated
+data from @sec-ch17. As in the other chapters of this part, the same
+code runs on SQLite or on Postgres.
+
+```{python}
+import re, difflib, os, tempfile
+from datetime import datetime
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.metrics import precision_recall_curve
+from sklearn.ensemble import IsolationForest
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+pd.set_option("display.width", 120)
+engine = get_engine()
+ensure_loaded(engine)
+print(engine.dialect.name)
+```
+
+Pillow (`PIL`) draws images. It is already installed with matplotlib.
+`difflib` is part of the Python standard library. We need no new
+package in this chapter.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The vouchers come
+from the simulation of @sec-ch17. Each receipt is billed a few days
+after the goods arrive, some bills carry freight, and about one bill in
+a hundred is sent twice with the invoice number typed a little
+differently. The invoice images in Part B are drawn by Python from
+those vouchers, with made-up remit-to addresses, and the OCR mistakes
+are added by a random generator with a fixed seed. Real AP data has the
+same fields and the same kinds of mistakes, so the methods work on real
+invoices too. But a simulator follows a few fixed rules, and a model
+can learn those rules. We point out below where this makes our results
+look better than real life.
+:::
+
+## Part A: why the same bill comes twice
+
+A **duplicate invoice** is a second voucher for a bill that is already
+in the system. Most duplicates are not fraud. They come from ordinary
+habits of suppliers and AP teams:
+
+| Cause | What happens |
+|---|---|
+| Resent invoice | The supplier has not been paid yet, so it sends the invoice again, often with "copy" or "second notice" printed on it. |
+| Two channels | The invoice comes by email as a PDF, and a paper copy follows by mail a week later (the `BW-1001` story in @sec-ch11). |
+| Typo in the number | A clerk drops a dash, adds a letter, types a letter O for a zero, or swaps two digits. |
+| OCR misread | The scanner reads `05-1101` as `O5-11O1` or `05-1l01`. |
+| New remit-to | The supplier changes its bank or address, and somebody creates a second supplier record for it. Now the same bill can be keyed under two supplier IDs. |
+| Statement keyed as invoice | A monthly statement lists open invoices. A clerk keys a line from it as a new bill. |
+
+What does a duplicate cost? First, the cash. Getting a paid duplicate
+back takes letters, calls and credit memos, and some of it never comes
+back. Many companies hire **recovery audit** firms that search old
+payments for duplicates and keep a share of what they recover. Second,
+a duplicate makes spend look higher than it was (@sec-ch19 found the
+duplicates in the invoiced total).
+
+The simulator marks each copy with `is_duplicate`. A real ERP has no
+such column. That is the whole problem.
+
+```{python}
+vh = query(engine, """
+    SELECT voucher_id, invoice_no, invoice_date, supplier_id, po_id, receipt_id,
+           total, paid_date, CAST(is_duplicate AS INTEGER) AS is_duplicate
+    FROM voucher_header
+    ORDER BY voucher_id""")
+for col in ("invoice_date", "paid_date"):
+    vh[col] = pd.to_datetime(vh[col])
+
+dups = vh[vh.is_duplicate == 1]
+paid = dups.paid_date.notna()
+print(f"Vouchers: {len(vh):,}   duplicates: {len(dups)}   paid duplicates: {paid.sum()}")
+print(f"Duplicate dollars: {dups.total.sum():>12,.2f}")
+print(f"  of which paid:   {dups.loc[paid, 'total'].sum():>12,.2f}")
+```
+
+Over four years there are 90 duplicate vouchers worth $710,839.50. The
+simulated payment run does not look for duplicates, so 84 of them were
+paid, for $617,565.41. In the ledger of @sec-ch17 we left the
+duplicates out, as if AP caught them in time. This chapter tries to
+earn that assumption.
+
+## How far the exact check gets
+
+The check in @sec-ch11 compares the pair (supplier, invoice number)
+after it removes spaces and turns letters into capitals. We run the
+same check on the whole voucher table. The simulator gives each copy a
+higher voucher ID than its original, so we keep the first voucher of
+each key and flag the later ones.
+
+```{python}
+# Each receipt is billed once, so the original of a copy is the voucher of the same receipt.
+original_of_receipt = vh[vh.is_duplicate == 0].set_index("receipt_id").voucher_id
+vh["twin_of"] = vh.receipt_id.map(original_of_receipt).where(vh.is_duplicate == 1)
+
+# The check from chapter 11: same supplier, same number after removing spaces and case.
+vh["exact_key"] = vh.supplier_id + "|" + vh.invoice_no.str.replace(" ", "").str.upper()
+vh["exact_hit"] = vh.duplicated("exact_key", keep="first")
+print(pd.crosstab(vh.exact_hit, vh.is_duplicate,
+                  rownames=["exact check flags it"], colnames=["is_duplicate"]))
+```
+
+The exact check flags 49 vouchers, and every one of them is a real
+duplicate. It never raises a false alarm. But it misses 41 of the 90
+copies. The column `twin_of` links each copy to its original. We use
+it below to build labels. Which copies get through?
+
+```{python}
+copies = vh[vh.is_duplicate == 1].merge(
+    vh[["voucher_id", "invoice_no"]], left_on="twin_of", right_on="voucher_id",
+    suffixes=("", "_orig"))
+
+def variant(copy, orig):
+    if copy == orig:
+        return "lower case (looks the same)"
+    if copy == " " + orig:
+        return "leading space"
+    if copy == orig.replace("-", ""):
+        return "dash dropped"
+    if copy == orig + "A":
+        return "extra letter A"
+    return "other"
+
+copies["variant"] = [variant(c, o) for c, o in zip(copies.invoice_no, copies.invoice_no_orig)]
+by_variant = pd.crosstab(copies.variant, copies.exact_hit.map({True: "caught", False: "missed"}))
+print(by_variant)
+```
+
+```{python}
+#| label: fig-dup-variants
+#| fig-cap: "The simulated duplicate invoices, by how the copy's invoice number differs from the original. The exact check from chapter 11 catches the two kinds on top and misses the two kinds below."
+order = ["lower case (looks the same)", "leading space", "dash dropped", "extra letter A"]
+bv = by_variant.reindex(order).fillna(0)
+fig, ax = plt.subplots(figsize=(7, 3))
+ax.barh(bv.index, bv["caught"], color=TEAL, label="caught by the exact check")
+ax.barh(bv.index, bv["missed"], left=bv["caught"], color=RED, label="missed")
+ax.invert_yaxis()
+ax.set_xlabel("Duplicate vouchers")
+ax.set_title("How the copy's invoice number differs")
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.25), ncol=2, frameon=False)
+plt.show()
+```
+
+@fig-dup-variants tells the story. The simulator makes four kinds of
+copy. Our invoice numbers have only digits and a dash, so a lower-case
+copy looks exactly like the original. The check catches it, and it also
+catches a leading space. A dropped dash (22 copies) and an extra letter
+(19 copies) get through every time.
+
+## Fuzzy matching
+
+**Fuzzy matching** means finding records that are almost the same
+instead of exactly the same. For invoices it has three parts. We clean
+the invoice numbers so that harmless differences disappear. We measure
+how alike two numbers still are. And we compare only pairs that could
+be duplicates at all.
+
+### Normalising invoice numbers
+
+To **normalise** a value is to rewrite it in one standard form, so
+that two ways of writing the same thing become equal. Chapter 11 did a
+small part of this: case and spaces. We add three more steps that many
+AP teams use:
+
+1. Read a letter O as the digit zero. Suppliers almost never mix them
+   on purpose, and people and scanners confuse them all the time.
+2. Drop **leading zeros** of each number, so `05-01101` and `05-1101`
+   agree.
+3. Drop separators: spaces, dashes, dots, slashes, underscores and `#`.
+
+The order matters. We drop leading zeros while the dash is still
+there, so each part of the number keeps its own zeros.
+
+```{python}
+def normalise(invoice_no):
+    s = invoice_no.upper().strip()
+    s = s.replace("O", "0")                        # letter O read or typed as zero
+    s = re.sub(r"(?<![0-9])0+(?=[0-9])", "", s)    # leading zeros of each number
+    s = re.sub(r"[\s\-_./#]", "", s)               # spaces and separators
+    return s
+
+for raw in ["05-1101", " 05-1101", "05 1101", "051101", "O5-1101", "05-01101",
+            "inv#05/1101", "05-1101A"]:
+    print(f"{raw!r:15} -> {normalise(raw)!r:12} same as 05-1101: {normalise(raw) == normalise('05-1101')}")
+```
+
+The regular expression `(?<![0-9])0+(?=[0-9])` means "one or more
+zeros that do not follow a digit and do come before a digit", which is
+exactly a leading zero. Six of the eight spellings now agree. Two do
+not: a number with a prefix `INV`, and a number with an extra letter.
+Normalising cannot fix everything. For the rest we need a measure of
+how close two numbers are.
+
+::: {.callout-warning title="Normalise both sides, and only for matching"}
+Use the normalised number to compare. Never store it in place of the
+number the supplier printed, which is what appears on their statement.
+And some suppliers do send `1101` and `1101A` as two different bills:
+the `A` can mean a re-bill or a credit. A match is a reason to look,
+not a reason to delete.
+:::
+
+### How alike are two strings?
+
+Python's standard library has `difflib.SequenceMatcher`. It finds the
+longest blocks of characters that two strings share, in order, and
+turns them into a score between 0 and 1:
+
+$$
+r(a, b) = \frac{2M}{|a| + |b|}
+$$
+
+- $r(a, b)$ is the similarity ratio of strings $a$ and $b$. One means
+  identical, zero means nothing in common.
+- $M$ is the number of characters in the matching blocks.
+- $|a|$ and $|b|$ are the lengths of the two strings.
+
+For `51101` and `51101A`, the matching block is `51101`, so $M = 5$ and
+the ratio is $2 \times 5 / (5 + 6) = 0.909$. In Python:
+
+```{python}
+def similarity(a, b):
+    return difflib.SequenceMatcher(None, normalise(a), normalise(b)).ratio()
+
+for other in ["05-1101A", "INV05-1101", "05-1011", "05-1102", "05-1110", "06-1101", "05-2287"]:
+    print(f"05-1101 vs {other:11} similarity {similarity('05-1101', other):.3f}")
+```
+
+Look closely at these numbers. The extra letter scores 0.909, and the
+`INV` prefix scores 0.769. But a swapped pair of digits (`05-1011`)
+scores 0.800, the same as the next invoice in the supplier's own
+sequence (`05-1102`). Suppliers number their invoices one after
+another. So two different bills from the same supplier often have
+numbers that are very alike. Number similarity alone cannot tell a typo
+from the next bill. We also need the amount and the date.
+
+### Building candidate pairs
+
+To find duplicates we compare vouchers in pairs. How many pairs are
+there? With $n$ vouchers there are $n(n-1)/2$ pairs. A large hospital
+group may enter half a million vouchers a year, which gives over a
+hundred billion pairs. Even our small data set would be slow.
+
+The standard answer is **blocking**: compare only pairs that share
+something a duplicate must share. A duplicate comes from the same
+supplier, has almost the same total and arrives within a few weeks. So
+we compare two vouchers only when:
+
+- they have the same `supplier_id`;
+- their totals differ by at most 2% (the **amount band**);
+- their invoice dates are at most 45 days apart.
+
+Inside each supplier we sort the vouchers by total. Then the vouchers
+inside a voucher's amount band sit right after it in the sorted list,
+and `np.searchsorted` finds where the band ends.
+
+```{python}
+def candidate_pairs(v, amount_tol=0.02, max_days=45):
+    """Pairs of vouchers from the same supplier, with totals within amount_tol
+    and invoice dates at most max_days apart."""
+    pairs = []
+    for _, g in v.groupby("supplier_id"):
+        g = g.sort_values("total")
+        tot, idx = g.total.to_numpy(), g.index.to_numpy()
+        day = g.invoice_date.to_numpy().astype("datetime64[D]").astype(int)
+        upper = np.searchsorted(tot, tot * (1 + amount_tol) + 0.005, side="right")
+        for i in range(len(g)):
+            for j in range(i + 1, upper[i]):          # only the amount band
+                if abs(day[j] - day[i]) <= max_days:
+                    pairs.append((idx[i], idx[j]))
+    return np.array(pairs)
+
+n_all = sum(n * (n - 1) // 2 for n in vh.groupby("supplier_id").size())
+cand = candidate_pairs(vh)
+print(f"All pairs within a supplier: {n_all:,}")
+print(f"Candidate pairs after blocking: {len(cand):,}")
+```
+
+Even inside each supplier there are 3,584,193 pairs. Blocking leaves
+4,108, a tiny fraction of the work, and it runs in a fraction of a
+second.
+
+Blocking has a price. A duplicate outside the band is never compared,
+so no later step can find it: a copy that arrives 60 days later, or one
+keyed under a second supplier record. Real systems often run two or
+three blockings side by side and score the union of their pairs.
+
+### Pair features and labels
+
+For each candidate pair we compute a few **features**: numbers that
+describe the pair. A model, or a rule, looks only at these.
+
+| Feature | Meaning |
+|---|---|
+| `num_sim` | Similarity ratio of the two normalised invoice numbers |
+| `same_norm` | 1 if the normalised numbers are equal |
+| `amount_diff_pct` | Difference of the totals, as a percent of the larger total |
+| `days_apart` | Days between the two invoice dates |
+| `same_po` | 1 if both vouchers point to the same purchase order |
+| `same_receipt` | 1 if both vouchers point to the same receipt |
+
+We also store the **label**: 1 if one voucher of the pair is a copy of
+the other, using the `twin_of` column from above. The label is the
+answer we want to predict.
+
+```{python}
+def pair_features(v, pairs):
+    v = v.assign(norm=v.invoice_no.map(normalise))
+    later_first = v.invoice_date.loc[pairs[:, 0]].to_numpy() > v.invoice_date.loc[pairs[:, 1]].to_numpy()
+    pairs = pairs.copy()
+    pairs[later_first] = pairs[later_first][:, ::-1]     # a = earlier, b = later
+    a = v.loc[pairs[:, 0]].reset_index(drop=True)
+    b = v.loc[pairs[:, 1]].reset_index(drop=True)
+    f = pd.DataFrame({"voucher_a": a.voucher_id, "voucher_b": b.voucher_id,
+                      "no_a": a.invoice_no, "no_b": b.invoice_no})
+    f["num_sim"] = [difflib.SequenceMatcher(None, x, y).ratio() for x, y in zip(a.norm, b.norm)]
+    f["same_norm"] = (a.norm == b.norm).astype(int)
+    f["amount_diff_pct"] = ((a.total - b.total).abs() / np.maximum(a.total, b.total) * 100).astype(float)
+    f["days_apart"] = (b.invoice_date - a.invoice_date).dt.days
+    f["same_po"] = (a.po_id.notna() & (a.po_id == b.po_id)).astype(int)
+    f["same_receipt"] = (a.receipt_id.notna() & (a.receipt_id == b.receipt_id)).astype(int)
+    f["exact_match"] = (a.exact_key == b.exact_key).astype(int)
+    f["later_date"], f["copy_total"] = b.invoice_date, b.total
+    f["label"] = ((b.twin_of == a.voucher_id) | (a.twin_of == b.voucher_id)).astype(int)
+    return f
+
+pf = pair_features(vh, cand)
+print(f"pairs: {len(pf):,}   true duplicate pairs: {pf.label.sum()}")
+print(pf.groupby("label")[["num_sim", "amount_diff_pct", "days_apart", "same_po", "same_receipt"]].mean().round(3))
+print(pf.groupby("label").num_sim.agg(["min", "max"]).round(3))
+```
+
+All 90 duplicates are among the candidate pairs, so blocking lost none
+of them. The averages already show the pattern. True duplicates have
+an average number similarity of 0.981 and exactly the same total. The
+other pairs average 0.643 and differ by 0.904% in total. And every
+true duplicate points to the same purchase order and the same receipt,
+while no other pair does. The last table shows the range of number
+similarity: every copy scores at least 0.909, and no other pair scores
+above 0.800. These are rules of the simulator, and they will matter.
+
+```{python}
+#| label: fig-pair-scatter
+#| fig-cap: "Candidate pairs: how alike the two invoice numbers are, and how far apart the two totals are. Each dot is a pair of vouchers from the same supplier. True duplicates sit at the bottom right."
+rng_plot = np.random.default_rng(0)
+fig, ax = plt.subplots(figsize=(7, 4))
+for lab, color, name in [(0, GREY, "different bills"), (1, RED, "true duplicates")]:
+    s = pf[pf.label == lab]
+    jitter = rng_plot.uniform(-0.008, 0.008, len(s))
+    ax.scatter(s.num_sim + jitter, s.amount_diff_pct, s=12 if lab else 6,
+               color=color, alpha=0.8 if lab else 0.35, label=name)
+ax.set_xlabel("Invoice number similarity (after normalising)")
+ax.set_ylabel("Difference in total (%)")
+ax.set_title("Candidate pairs of vouchers")
+ax.legend(loc="upper left")
+plt.show()
+```
+
+In @fig-pair-scatter the grey dots form columns, because short invoice
+numbers can only take a few similarity values. Many grey dots sit at a
+similarity of 0.8 with a difference of zero: different bills from the
+same supplier, for the same amount, with neighbouring numbers. Hospitals
+reorder the same quantity of the same item again and again, so equal
+totals are common. The red dots sit at a similarity above 0.9 with no
+difference in the total.
+
+## Scoring the pairs
+
+Now we turn the features into one score per pair and decide which pairs
+to show to an AP clerk. We try a hand-made rule first, then a model
+that learns from labels.
+
+### A rule score
+
+A **rule score** adds up the evidence with weights that a person
+chooses:
+
+$$
+s = 0.6\, r + 0.25 \max\!\left(0,\ 1 - \frac{\Delta}{2}\right) + 0.15 \max\!\left(0,\ 1 - \frac{d}{45}\right)
+$$
+
+- $s$ is the score, between 0 and 1.
+- $r$ is the similarity of the normalised invoice numbers.
+- $\Delta$ is the difference of the totals in percent. The middle part
+  is 1 for equal totals and falls to 0 at the 2% edge of the band.
+- $d$ is the number of days between the invoice dates. The last part is
+  1 on the same day and falls to 0 at 45 days.
+- 0.6, 0.25 and 0.15 are the weights. They add up to 1, and the invoice
+  number gets the most.
+
+```{python}
+def rule_score(f):
+    amount_part = (1 - f.amount_diff_pct / 2).clip(0, 1)
+    days_part = (1 - f.days_apart / 45).clip(0, 1)
+    return 0.6 * f.num_sim + 0.25 * amount_part + 0.15 * days_part
+
+pf["rule"] = rule_score(pf)
+split = pd.Timestamp("2021-01-01")
+train, test = pf[pf.later_date < split].copy(), pf[pf.later_date >= split].copy()
+print(f"train pairs {len(train):,} with {train.label.sum()} duplicates")
+print(f"test pairs  {len(test):,} with {test.label.sum()} duplicates")
+```
+
+The second half of this cell splits the pairs by time. We explain why
+in a moment. First, how do we know whether a score is good?
+
+### Precision and recall
+
+A flag can be right or wrong in two ways. It can flag a pair that is
+not a duplicate (a **false positive**, which wastes a clerk's time).
+Or it can miss a pair that is a duplicate (a **false negative**, which
+costs money). Two numbers measure these:
+
+$$
+\text{precision} = \frac{TP}{TP + FP} \qquad \text{recall} = \frac{TP}{TP + FN}
+$$
+
+- $TP$ (true positives) is the number of flagged pairs that are real
+  duplicates.
+- $FP$ (false positives) is the number of flagged pairs that are not.
+- $FN$ (false negatives) is the number of real duplicates we did not
+  flag.
+
+In plain words, **precision** is the share of flags that are right, and
+**recall** is the share of duplicates that we find. For AP, recall is
+money and precision is workload. The function below counts both, and
+the dollars of the copies found and missed.
+
+```{python}
+def evaluate(flag, f):
+    flag = np.asarray(flag, dtype=bool)
+    tp = int((flag & (f.label == 1)).sum())
+    return {"flags": int(flag.sum()), "found": tp, "missed": int(f.label.sum()) - tp,
+            "precision": tp / max(flag.sum(), 1), "recall": tp / max(f.label.sum(), 1),
+            "dollars found": f.copy_total[flag & (f.label == 1)].sum(),
+            "dollars missed": f.copy_total[~flag & (f.label == 1)].sum()}
+
+for th in [0.80, 0.85, 0.90]:
+    r = evaluate(test.rule >= th, test)
+    print(f"rule >= {th:.2f}: flags {r['flags']:3}  found {r['found']}  "
+          f"precision {r['precision']:.2f}  recall {r['recall']:.2f}")
+```
+
+The **threshold** is the score above which we flag a pair. At 0.80 the
+rule finds all 53 test duplicates but raises 155 flags, so only about
+one flag in three is right (precision 0.34). At 0.90 every flag is
+right, but three duplicates slip through (recall 0.94). We pick 0.85 as
+the middle way: all 53 found, with 77 flags and a precision of 0.69.
+Choosing a threshold is a business decision. It trades clerk hours
+against lost dollars.
+
+### Why we split by time
+
+A model learns from **training data** and is judged on **test data**
+that it has never seen. We put every pair whose later invoice is dated
+before 1 January 2021 into training, and every later pair into test.
+That gives 2,018 training pairs with 37 duplicates and 2,090 test pairs
+with 53 duplicates.
+
+Why not split at random? Because a model is always used on next
+month's invoices. A random split puts 2022 pairs into training, so the
+model learns from the future, for example a supplier that changed its
+invoice format in 2022. Its test score then looks better than anything
+it can do in real use. A time split asks the honest question: trained at
+the end of 2020, how well would it have done afterwards?
+
+### A logistic regression
+
+**Logistic regression** is the standard first model for a yes or no
+question. Book 1 explains it in its machine learning part, so here is
+the short version. The model adds up the features with weights it
+learns from the training labels, and squeezes the sum into a
+probability between 0 and 1:
+
+$$
+p = \frac{1}{1 + e^{-(b_0 + b_1 x_1 + \dots + b_k x_k)}}
+$$
+
+- $p$ is the predicted probability that the pair is a duplicate.
+- $x_1, \dots, x_k$ are the features of the pair, such as `num_sim`.
+- $b_1, \dots, b_k$ are the weights the model learns, and $b_0$ is a
+  constant.
+- $e$ is the base of the natural logarithm, about 2.718.
+
+Like the rule score, this is a weighted sum. But here the model chooses
+the weights to fit the labels. We first scale each feature to a mean of
+0 and a standard deviation of 1 (`StandardScaler`), so the weights are
+comparable. Duplicates are rare among the pairs, 90 of 4,108, so we use
+`class_weight="balanced"`. This setting tells the model to care as much about
+the few duplicates as about the many other pairs.
+
+We train two versions. The first sees only what is printed on the two
+invoices. The second also sees whether the two vouchers share a
+purchase order and a receipt.
+
+```{python}
+DOC_FEATURES = ["num_sim", "same_norm", "amount_diff_pct", "days_apart"]
+ALL_FEATURES = DOC_FEATURES + ["same_po", "same_receipt"]
+
+def fit_model(cols):
+    model = make_pipeline(StandardScaler(),
+                          LogisticRegression(class_weight="balanced", max_iter=1000, random_state=0))
+    return model.fit(train[cols], train.label)
+
+models = {"documents only": fit_model(DOC_FEATURES), "with PO and receipt": fit_model(ALL_FEATURES)}
+weights = pd.DataFrame({name: pd.Series(m[-1].coef_[0], index=m.feature_names_in_)
+                        for name, m in models.items()})
+print(weights.round(2))
+```
+
+The weights tell us what each model learned. Without the document
+links, the model leans hard on number similarity (5.67) and punishes a
+difference in amount (-1.94) and days apart (-1.11). With the links, it
+leans most on `same_receipt` (1.20) and `same_po` (0.83), and the
+number similarity drops to 0.30. It found the shortcut: in this data,
+a shared receipt alone gives the answer.
+
+### Comparing the methods
+
+Now we put every method side by side on the test pairs. The baselines
+are the exact check of @sec-ch11 and a plain "normalised numbers are
+equal" check.
+
+```{python}
+test["p_docs"] = models["documents only"].predict_proba(test[DOC_FEATURES])[:, 1]
+test["p_all"] = models["with PO and receipt"].predict_proba(test[ALL_FEATURES])[:, 1]
+methods = {
+    "exact check (chapter 11)": test.exact_match == 1,
+    "normalised number equal": test.same_norm == 1,
+    "rule score >= 0.85": test.rule >= 0.85,
+    "model, documents only": test.p_docs >= 0.5,
+    "model, with PO and receipt": test.p_all >= 0.5,
+}
+FMT = {"precision": "{:.2f}".format, "recall": "{:.2f}".format,
+       "dollars found": "{:,.0f}".format, "dollars missed": "{:,.0f}".format}
+compare = pd.DataFrame({k: evaluate(v, test) for k, v in methods.items()}).T
+print(compare.astype({"flags": int, "found": int, "missed": int}).to_string(formatters=FMT))
+```
+
+On the test pairs, from 2021 on:
+
+- The exact check finds 30 of 53 duplicates and misses $118,904.
+- Normalising alone finds 39 and cuts the missed dollars to $69,048,
+  still with no false alarm.
+- The rule finds all 53, worth $511,200, but 24 of its 77 flags are
+  false alarms.
+- Both models find all 53 with no false alarm at all.
+
+This looks too good, and it is. The simulator makes only four kinds of
+copy, none of them changes the amount, and every copy shares the
+original's receipt. On number similarity, every copy scores at least
+0.909 and no other pair above 0.800. A model learns such clean patterns
+perfectly. Real duplicates are messier.
+
+### Where the labels come from
+
+Our labels come from the simulator. A real ERP has no `is_duplicate`
+column. In real life the labels come from AP clerks. The system flags a
+pair, a clerk looks at both invoices and records a verdict: "duplicate,
+cancel it" or "not a duplicate, release it". Over months these verdicts
+become a training set.
+
+So a model can only learn the kinds of duplicates that were flagged and
+confirmed in the past. A duplicate that no rule ever flagged never gets
+a label. Good teams also review a sample of "not a duplicate" verdicts,
+and add duplicates found later, by a supplier statement or a recovery
+audit, to the training set.
+
+### A harder test
+
+We now make 60 harder duplicates ourselves, all in the test period.
+Each copies a real voucher from 2021 on, arrives 3 to 40 days later,
+and has one of four realistic faults:
+
+| Kind | What changed |
+|---|---|
+| Transposed digits | Two neighbouring digits swapped: `05-1101` becomes `05-1011` |
+| Misread digit | One digit wrong, as from a smudged scan |
+| Freight added | The resent bill adds 1% freight, and the clerk drops the dash |
+| Letter O, no PO | Keyed as a non-PO invoice, with a letter O for the zero |
+
+The last kind has no purchase order and no receipt. @sec-ch11 showed
+that the three-way match stops a second bill against a fully billed PO,
+so the copies that reach payment are often the ones keyed without a PO.
+
+```{python}
+rng = np.random.default_rng(29)
+base = vh[(vh.is_duplicate == 0) & (vh.invoice_date >= split)].sample(60, random_state=29)
+kinds = ["transposed digits", "misread digit", "freight added", "letter O, no PO"]
+fakes = []
+for k, (_, row) in enumerate(base.iterrows()):
+    c, kind = row.copy(), kinds[k % 4]
+    prefix, num = row.invoice_no.split("-")
+    if kind == "transposed digits":
+        j = next(j for j in rng.permutation(3) if num[j] != num[j + 1])
+        c.invoice_no = f"{prefix}-{num[:j]}{num[j + 1]}{num[j]}{num[j + 2:]}"
+    elif kind == "misread digit":
+        j = int(rng.integers(1, 4))
+        c.invoice_no = f"{prefix}-{num[:j]}{(int(num[j]) + int(rng.integers(1, 9))) % 10}{num[j + 1:]}"
+    elif kind == "freight added":
+        c.total = round(row.total * 1.01, 2)
+        c.invoice_no = row.invoice_no.replace("-", "")
+    else:
+        c.invoice_no, c.po_id, c.receipt_id = "O" + row.invoice_no[1:], None, None
+    c.invoice_date = row.invoice_date + pd.Timedelta(days=int(rng.integers(3, 41)))
+    c.voucher_id, c.twin_of, c["kind"] = f"VCH-9{k:05d}", row.voucher_id, kind
+    fakes.append(c)
+fakes = pd.DataFrame(fakes)
+print(fakes[["voucher_id", "twin_of", "invoice_no", "total", "kind"]].head(4).to_string(index=False))
+```
+
+We add the 60 copies, build the candidate pairs again and score them
+with the rule and both models, unchanged. The models have never seen
+these new kinds. The test set keeps every non-duplicate pair of the
+test period plus the pairs with an injected copy.
+
+```{python}
+v_hard = pd.concat([vh, fakes.drop(columns="kind")], ignore_index=True)
+v_hard["exact_key"] = v_hard.supplier_id + "|" + v_hard.invoice_no.str.replace(" ", "").str.upper()
+hard = pair_features(v_hard, candidate_pairs(v_hard))
+hard = hard[(hard.later_date >= split) & ((hard.label == 0) | hard.voucher_b.isin(fakes.voucher_id))].copy()
+hard["rule"] = rule_score(hard)
+hard["p_docs"] = models["documents only"].predict_proba(hard[DOC_FEATURES])[:, 1]
+hard["p_all"] = models["with PO and receipt"].predict_proba(hard[ALL_FEATURES])[:, 1]
+print(f"hard test pairs {len(hard):,} with {hard.label.sum()} injected duplicates")
+hard_methods = {
+    "exact check (chapter 11)": hard.exact_match == 1,
+    "normalised number equal": hard.same_norm == 1,
+    "rule score >= 0.85": hard.rule >= 0.85,
+    "model, documents only": hard.p_docs >= 0.5,
+    "model, with PO and receipt": hard.p_all >= 0.5,
+}
+hard_compare = pd.DataFrame({k: evaluate(v, hard) for k, v in hard_methods.items()}).T
+print(hard_compare[["flags", "found", "missed", "precision", "recall"]].astype(
+    {"flags": int, "found": int, "missed": int}).to_string(formatters=FMT))
+```
+
+Now the picture changes. The exact check finds none of the 60. The
+normalised check finds 30. The rule finds 24, with 24 false alarms
+beside them. The documents-only model finds 30 with no false alarm, and
+the model with PO and receipt finds 45 with one false alarm. Which
+copies does each method find? We count by kind.
+
+```{python}
+kind_of = fakes.set_index("voucher_id").kind
+pos = hard[hard.label == 1].assign(kind=lambda d: d.voucher_b.map(kind_of))
+found_by_kind = pd.DataFrame({
+    "copies": pos.groupby("kind").size(),
+    "rule": pos.groupby("kind").rule.apply(lambda s: (s >= 0.85).sum()),
+    "documents only": pos.groupby("kind").p_docs.apply(lambda s: (s >= 0.5).sum()),
+    "with PO and receipt": pos.groupby("kind").p_all.apply(lambda s: (s >= 0.5).sum()),
+})
+print(found_by_kind)
+```
+
+This is the most useful table in the chapter. Each method learned
+something different:
+
+- **Freight added.** Both models catch all 15. The rule catches only 3,
+  because a 1% difference in total costs half of its amount points. A
+  hand-made weight can be wrong in a way nobody notices until a new
+  kind of duplicate arrives.
+- **Letter O, no PO.** Normalising makes the numbers equal, so the rule
+  and the documents-only model catch all 15. The PO model catches none.
+  It learned that a duplicate always shares a receipt.
+- **Misread and transposed digits.** Like `05-1011` in the similarity
+  examples, these numbers look just like the next bill in the sequence.
+  Only the PO model catches them, because the copy still points to the
+  original receipt. In a real ERP the three-way match would usually
+  stop these second bills anyway.
+
+No single method wins. The model with document links is strong when
+the links exist and blind when they do not. A sensible set-up runs
+both and sends a pair to the clerk when either one flags it.
+
+```{python}
+#| label: fig-pr-hard
+#| fig-cap: "Precision and recall on the harder test, for every possible threshold. A curve further to the top right is better. The dots mark the thresholds used in the tables."
+fig, ax = plt.subplots(figsize=(7, 4))
+for col, th, color, name in [("rule", 0.85, AMBER, "rule score"),
+                             ("p_docs", 0.5, BLUE, "model, documents only"),
+                             ("p_all", 0.5, NAVY, "model, with PO and receipt")]:
+    prec, rec, _ = precision_recall_curve(hard.label, hard[col])
+    ax.plot(rec, prec, color=color, label=name)
+    r = evaluate(hard[col] >= th, hard)
+    ax.plot(r["recall"], r["precision"], "o", color=color)
+ax.set_xlabel("Recall (share of duplicates found)")
+ax.set_ylabel("Precision (share of flags that are right)")
+ax.set_title("Harder test: injected duplicates")
+ax.set_xlim(0, 1.02)
+ax.set_ylim(0, 1.05)
+ax.legend(loc="lower left")
+plt.show()
+```
+
+@fig-pr-hard shows each method at every threshold. To find more
+duplicates you lower the threshold, and precision falls. Where a curve
+drops steeply, the remaining duplicates look just like ordinary pairs.
+Then the fix is a better feature, not a better threshold. For
+transposed digits, "same digits in a different order" is a good one
+(exercise 1).
+
+### Without labels: anomaly scores
+
+What if a company has no confirmed labels at all? An **unsupervised**
+method needs no labels. It looks for pairs that are unusual compared
+with all the others. scikit-learn's **IsolationForest** builds many
+random trees that split the data at random points. An unusual point
+can be cut off from the rest in only a few splits, so a short path
+means an unusual point.
+
+```{python}
+iso = IsolationForest(n_estimators=200, random_state=0)
+iso.fit(hard[DOC_FEATURES])                      # no labels used
+hard["anomaly"] = -iso.score_samples(hard[DOC_FEATURES])   # higher = more unusual
+top = hard.nlargest(100, "anomaly")
+print(f"Duplicates among the 100 most unusual pairs: {top.label.sum()} of {hard.label.sum()}")
+print(top[["no_a", "no_b", "num_sim", "amount_diff_pct", "days_apart", "label"]].head(5).to_string(index=False))
+```
+
+Half of the injected duplicates (30 of 60) are among the 100 most
+unusual pairs. Without a single label, that is a useful first list. But
+"unusual" is not "duplicate": a pair can be unusual only because the
+bills are far apart in time. Anomaly scores help to start collecting
+labels. They do not replace them.
+
+::: {.callout-tip title="In the real world"}
+- **Check before you pay.** Run the duplicate check when a voucher is
+  entered, and again on the payment proposal (@sec-ch13).
+- **Look across supplier records.** Run one blocking on normalised
+  invoice number and amount across all suppliers, to catch the same
+  bill keyed under a second supplier record after a remit-to change.
+- **Keep the verdicts.** Store every flag and the clerk's decision. It
+  is next year's training set and evidence for the auditors.
+- **Large ERPs** have a built-in duplicate check with a few settings
+  (which fields must match). Many companies add their own fuzzy check,
+  or a recovery audit, on top of it.
+:::
+
+## Part B: how invoices arrive
+
+Invoices reach accounts payable in three main forms.
+
+- **EDI.** **Electronic data interchange** is a standard format that
+  one company's system sends straight to another's. In the United
+  States the invoice is the X12 transaction set 810. The fields arrive
+  already labelled, so nothing needs to be read. Large suppliers of
+  medical goods often bill hospitals this way.
+- **PDF by email.** Many smaller suppliers email a PDF. If the PDF was
+  made by software, its text can be copied out directly. If it is a
+  scan, it is only a picture.
+- **Paper.** Envelopes by mail, opened and scanned in the mail room.
+  The scan is a picture too.
+
+A picture of an invoice must go through a chain of steps before it
+becomes a voucher. We call it the OCR pipeline.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  P["Paper invoice"] --> S["Scan to image"]
+  F["PDF by email"] --> S
+  S --> O["OCR: image to text"]
+  O --> X["Extract fields with patterns"]
+  X --> V["Validate: amounts add up, PO exists"]
+  V -->|"all fields confident"| M["Match to PO and receipt"]
+  V -->|"a field in doubt"| Q["AP clerk checks and corrects"]
+  Q --> M
+  E["EDI 810 invoice"] --> M
+  M --> D["Duplicate check"]
+  D --> W["Voucher"]
+```
+
+Each step can fail, so validation follows extraction, and there is
+always a path to a person. The duplicate check from Part A sits near
+the end, because an OCR misread can create a duplicate: `05-1101` read
+as `05-1l01` is a new invoice number to an exact check.
+
+## A synthetic invoice
+
+To test the pipeline we need invoice images. We do not have scans of
+real invoices, and we should not use real companies' invoices anyway.
+So we draw our own from the simulated vouchers. First we gather, for
+each voucher, everything that a supplier prints on the bill.
+
+```{python}
+inv = query(engine, """
+    SELECT v.voucher_id, v.invoice_no, v.invoice_date, v.supplier_id, v.po_id,
+           v.merchandise, v.freight, v.tax, v.total,
+           l.qty, l.unit_price, l.amount, p.item_id, i.description,
+           s.name, s.city, s.state, s.terms_days
+    FROM voucher_header v
+    JOIN voucher_line l ON l.voucher_id = v.voucher_id
+    JOIN po_line p ON p.po_id = v.po_id AND p.line_no = l.po_line
+    JOIN items i ON i.item_id = p.item_id
+    JOIN suppliers s ON s.supplier_id = v.supplier_id
+    WHERE CAST(v.is_duplicate AS INTEGER) = 0
+    ORDER BY v.voucher_id""")
+inv["invoice_date"] = pd.to_datetime(inv.invoice_date)
+po_list = query(engine, "SELECT po_id, supplier_id FROM po_header ORDER BY po_id")
+pos_of_supplier = po_list.groupby("supplier_id").po_id.apply(list).to_dict()
+suppliers = query(engine, "SELECT supplier_id, name FROM suppliers ORDER BY supplier_id")
+print(f"{len(inv):,} invoices, one line each: {inv.voucher_id.is_unique}")
+```
+
+Every simulated purchase order has one line, so every invoice has one
+line too. We also keep each supplier's list of purchase orders, to check
+PO numbers later.
+
+Real suppliers print different layouts. Ours differ in two small ways:
+how they write the date, and what they call the invoice number. That is
+enough to show why one fixed pattern is not enough.
+
+```{python}
+DATE_FORMAT = {"SUP-0101": "%m/%d/%Y", "SUP-0102": "%Y-%m-%d", "SUP-0103": "%d %b %Y",
+               "SUP-0104": "%B %d, %Y", "SUP-0105": "%m/%d/%Y", "SUP-0106": "%d %b %Y",
+               "SUP-0107": "%Y-%m-%d", "SUP-0108": "%B %d, %Y"}
+NUMBER_LABEL = {"SUP-0101": "Invoice No", "SUP-0102": "Invoice #", "SUP-0103": "Invoice Number",
+                "SUP-0104": "Invoice No", "SUP-0105": "Invoice #", "SUP-0106": "Invoice Number",
+                "SUP-0107": "Invoice No", "SUP-0108": "Invoice #"}
+
+def invoice_text(r):
+    """The lines printed on a supplier's invoice for one voucher."""
+    box = 4000 + 7 * int(r.supplier_id[-3:])           # a made-up remit-to box
+    return [r["name"],
+            f"Remit to: {r['name']}, PO Box {box}, {r.city}, {r.state}",
+            "INVOICE",
+            f"{NUMBER_LABEL[r.supplier_id]}: {r.invoice_no}",
+            f"Invoice Date: {r.invoice_date.strftime(DATE_FORMAT[r.supplier_id])}",
+            f"PO Number: {r.po_id}",
+            "Bill To: Cedar Valley Health, Accounts Payable, Fresno, CA",
+            f"Terms: Net {r.terms_days}", "",
+            f"{'ITEM':<11}{'DESCRIPTION':<34}{'QTY':>6}{'PRICE':>10}{'AMOUNT':>12}",
+            f"{r.item_id:<11}{r.description[:33]:<34}{r.qty:>6.0f}{r.unit_price:>10,.2f}{r.amount:>12,.2f}",
+            "",
+            f"Merchandise: {r.merchandise:,.2f}", f"Freight: {r.freight:,.2f}",
+            f"Tax: {r.tax:,.2f}", f"Total Due: {r.total:,.2f}"]
+
+example = inv[(inv.supplier_id == "SUP-0105") & (inv.freight > 0)
+              & (inv.invoice_date >= "2021-01-01")].iloc[0]
+print("\n".join(invoice_text(example)))
+```
+
+This is the first Bluewater PPE Imports bill of 2021 that carries
+freight: invoice `05-1433` for 362 boxes of nitrile exam gloves. This
+text is the ground truth, so we can later check what the extraction
+reads.
+
+Now we draw the text on a white page with Pillow, using the DejaVu
+fonts that ship with matplotlib. We also make a "scanned" copy: tilted
+by less than one degree, blurred, with random specks. The clean image
+goes to a file in the system's temporary folder, the kind of file an
+OCR engine reads.
+
+```{python}
+FONT_DIR = os.path.join(plt.matplotlib.get_data_path(), "fonts", "ttf")
+def font(name, size):
+    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+
+def render_invoice(lines):
+    img = Image.new("L", (900, 500), 255)               # grey scale, white page
+    d = ImageDraw.Draw(img)
+    d.text((40, 30), lines[0], font=font("DejaVuSans-Bold.ttf", 30), fill=0)
+    d.text((40, 75), lines[1], font=font("DejaVuSans.ttf", 15), fill=60)
+    d.text((700, 30), lines[2], font=font("DejaVuSans-Bold.ttf", 28), fill=0)
+    y = 120
+    for line in lines[3:]:
+        d.text((40, y), line, font=font("DejaVuSansMono.ttf", 17), fill=0)
+        y += 28
+    d.rectangle([30, 282, 870, 346], outline=0)          # box around the item table
+    return img
+
+def scan(img, seed=1):
+    """Make the clean image look like a fax or a poor scan."""
+    tilted = img.rotate(0.8, fillcolor=255, resample=Image.BICUBIC).filter(ImageFilter.GaussianBlur(0.9))
+    a = np.asarray(tilted, dtype=float)
+    specks = np.random.default_rng(seed).normal(0, 18, a.shape)
+    return np.clip(a + specks, 0, 255).astype(np.uint8)
+
+invoice_img = render_invoice(invoice_text(example))
+image_path = os.path.join(tempfile.mkdtemp(), "invoice.png")   # the file an OCR engine would read
+invoice_img.save(image_path)
+```
+
+```{python}
+#| label: fig-invoice-image
+#| fig-cap: "A synthetic invoice drawn with Pillow from one simulated voucher (left), and the same page after we blur it, tilt it and add specks, like a fax or a poor scan (right)."
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.2))
+axes[0].imshow(np.asarray(invoice_img), cmap="gray", vmin=0, vmax=255)
+axes[1].imshow(scan(invoice_img), cmap="gray", vmin=0, vmax=255)
+for ax, title in zip(axes, ["As printed", "As scanned"]):
+    ax.set_title(title)
+    ax.axis("off")
+plt.show()
+```
+
+## Reading the image with Tesseract
+
+**Tesseract** is a free, open-source OCR engine. It started at
+Hewlett-Packard and was later developed by Google. In Python you call
+it through the small package `pytesseract`, which runs the Tesseract
+program and returns its text. Tesseract is a separate program, not a
+Python package, so you install it in two steps.
+
+| System | Install the Tesseract program | Then |
+|---|---|---|
+| Windows | Download an installer. The Tesseract documentation points to the builds from UB Mannheim. Note the install folder. | `pip install pytesseract` |
+| macOS | `brew install tesseract` (with Homebrew) | `pip install pytesseract` |
+| Linux (Debian, Ubuntu) | `sudo apt install tesseract-ocr` | `pip install pytesseract` |
+
+Run `tesseract --version` in a terminal to check that the program is
+on your path. With both pieces installed, reading our invoice takes a
+few lines.
+
+```python
+import pytesseract
+from PIL import Image
+
+# Windows only, if tesseract.exe is not on the PATH:
+# pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
+page = Image.open(image_path).convert("L")          # grey scale helps
+text = pytesseract.image_to_string(page, config="--psm 6")   # psm 6: one block of text
+lines = text.splitlines()
+
+# Word by word, with a confidence from 0 to 100 for each word:
+words = pytesseract.image_to_data(page, output_type=pytesseract.Output.DATAFRAME)
+print(words[["text", "conf"]].dropna().head())
+```
+
+The `--psm 6` option treats the page as one block of text, which suits
+a simple invoice. `image_to_data` returns every word with its position
+and a confidence, which a production pipeline uses to decide what to
+trust.
+
+This code does not run when the book is built, because Tesseract is not
+installed on the build machine. So we stand in for it with a small
+simulation.
+
+### Standing in for Tesseract: OCR noise
+
+OCR engines make a few typical mistakes. They confuse characters that
+look alike: zero and the letter O, one and a small l, five and S, eight
+and B. They drop the space between two words. They lose a character
+here and there, or read a comma as a dot. We copy those mistakes. We
+take the true text of the invoice and, with a seeded random generator,
+change each character with a small probability, the **noise rate**.
+
+```{python}
+CONFUSION = {"0": "O", "O": "0", "1": "l", "l": "1", "I": "1", "5": "S", "S": "5",
+             "8": "B", "B": "8", "2": "Z", "6": "G", ",": ".", ".": ","}
+
+def ocr_noise(lines, rate, rng):
+    """Stand-in for Tesseract: the true text with typical OCR mistakes."""
+    out = []
+    for line in lines:
+        chars = []
+        for ch in line:
+            u = rng.random()
+            if ch == " " and u < rate:
+                continue                          # a dropped space
+            if ch in CONFUSION and u < rate:
+                chars.append(CONFUSION[ch])       # a confused character
+                continue
+            if u > 1 - rate / 10:
+                continue                          # a lost character
+            chars.append(ch)
+        out.append("".join(chars))
+    return out
+
+ocr_lines = ocr_noise(invoice_text(example), rate=0.10, rng=np.random.default_rng(7))
+print("\n".join(ocr_lines))
+```
+
+This is our "OCR output" at a noise rate of 10%, a bad fax. The
+invoice number is now `O5-1433` with a letter O. The date has a small l
+in it. Merchandise reads `4,7Z7.72`, and the total reads `4,775,00`
+with a comma before the cents. A word lost a letter (`Imorts`), and two
+words ran together. Real Tesseract output on a clean scan has fewer
+mistakes. On a poor fax it can have more, and different ones. Our
+simulation lets us build and measure the extraction. It is not a claim
+about how accurate Tesseract is.
+
+## Reading the fields
+
+**Field extraction** turns OCR text into the values a voucher needs:
+supplier, invoice number, invoice date, PO number and the amounts. The
+classic tool is the **regular expression**, a pattern that describes
+what a piece of text looks like. `PO-\d{6}` means "PO, a dash and six
+digits". On clean text one pattern per field is enough. On OCR text a
+plain pattern breaks as soon as a digit turns into a letter. So we add
+two helpers before we use patterns.
+
+### Repairing digits
+
+The first helper undoes the typical confusions, but only inside tokens
+that are mostly digits. `2O19` has three digits and one letter, so the
+O must be a zero. `Disinfecting` has no digits, so we leave it alone.
+
+```{python}
+TO_DIGIT = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "s": "5",
+                          "B": "8", "Z": "2", "G": "6"})
+
+def repair_numbers(s):
+    """In tokens that are mostly digits, turn look-alike letters back into digits."""
+    def fix(m):
+        t = m.group(0)
+        digits = sum(c.isdigit() for c in t)
+        return t.translate(TO_DIGIT) if digits >= len(t) - digits else t
+    return re.sub(r"[A-Za-z0-9]+", fix, s)
+
+print(repair_numbers("O7-1O64  2O19-04-10  B,065.20  Disinfecting 160 count"))
+```
+
+### Finding the labels
+
+The second helper finds which line holds which field. The labels
+themselves can be misread: `Tota1 Due`, `lnvoice Date`, or `Invoice#`
+without its space. So we compare each label to the list of known labels
+with `difflib.get_close_matches`, which uses the similarity ratio from
+Part A and returns the best match above a cutoff. Before we compare, we
+squash the label: lower case, digits that look like letters back to
+letters, and only letters and `#` kept.
+
+```{python}
+LABELS = {"invoice_no": ["invoice no", "invoice #", "invoice number"],
+          "invoice_date": ["invoice date"], "po_id": ["po number"],
+          "merchandise": ["merchandise"], "freight": ["freight"], "tax": ["tax"],
+          "total": ["total due"]}
+
+def squash(label):
+    """Lower case, digits that look like letters back to letters, only letters and #."""
+    return re.sub(r"[^a-z#]", "", label.lower().translate(str.maketrans("0158", "olsb")))
+
+FIELD_OF = {squash(text): field for field, texts in LABELS.items() for text in texts}
+
+def find_fields(lines):
+    found = {}
+    for line in lines:
+        if ":" not in line:
+            continue
+        label, value = line.split(":", 1)
+        best = difflib.get_close_matches(squash(label), list(FIELD_OF), n=1, cutoff=0.75)
+        if best and FIELD_OF[best[0]] not in found:
+            found[FIELD_OF[best[0]]] = value.strip()
+    return found
+
+find_fields(ocr_lines)
+```
+
+Every field is found, with its value still raw. The `Remit to`,
+`Bill To` and `Terms` lines also have a colon, but their labels match
+nothing, so they are skipped.
+
+### Parsing amounts and dates
+
+An amount is digits with separators. OCR can turn the comma into a dot
+or the dot into a comma. Our rule: after repairing the digits, the last
+separator followed by exactly two digits is the decimal point, and any
+other separator is a thousands separator. A date can come in any of
+the four layouts of our suppliers, and OCR may have dropped its spaces.
+So we remove all spaces and try each layout without spaces.
+
+```{python}
+def parse_amount(s):
+    if s is None:
+        return None
+    t = re.sub(r"[^0-9.,]", "", repair_numbers(s))
+    m = re.fullmatch(r"([0-9.,]*?)[.,]([0-9]{2})", t)       # last separator = cents
+    if not m:
+        return None
+    whole = re.sub(r"[.,]", "", m.group(1)) or "0"
+    return float(f"{whole}.{m.group(2)}")
+
+MONTHS = [datetime(2000, m, 1).strftime("%B") for m in range(1, 13)]
+
+def parse_date(s):
+    """Return (date, confidence)."""
+    if s is None:
+        return None, 0.0
+    t = re.sub(r"\s", "", repair_numbers(s))
+    for fmt in ["%Y-%m-%d", "%m/%d/%Y", "%d%b%Y", "%B%d,%Y"]:
+        try:
+            d = datetime.strptime(t, fmt)
+            if 2018 <= d.year <= 2023:                     # a plausible year
+                return pd.Timestamp(d), 1.0
+        except ValueError:
+            pass
+    return parse_month_name(repair_numbers(s))
+```
+
+When no layout fits, a month name may be misread, like `Apri1`. The
+fallback finds the closest month name and the day and year beside it.
+A date read this way is less certain, so it gets a confidence of 0.6
+instead of 1.0.
+
+```{python}
+def parse_month_name(s):
+    """Fallback for a misread month name, like 'Apri1 08, 2021'."""
+    tokens = re.findall(r"[A-Za-z0-9]+", s)
+    word = next((t for t in tokens if re.search(r"[A-Za-z]", t)), "")
+    nums = [t for t in tokens if t.isdigit()]
+    tail = re.search(r"\d+$", word)
+    if len(nums) == 1 and tail:                     # day stuck to the month: 'Apri108'
+        nums = [tail.group(0)[-2:]] + nums
+    names = MONTHS + [m[:3] for m in MONTHS]
+    best = difflib.get_close_matches(re.sub(r"[^A-Za-z]", "", word).title(), names, n=1, cutoff=0.6)
+    if best and len(nums) == 2:
+        day, year = sorted(nums, key=len)           # the year has four digits
+        month = [m[:3] for m in MONTHS].index(best[0][:3]) + 1
+        try:
+            return pd.Timestamp(int(year), month, int(day)), 0.6
+        except ValueError:
+            pass
+    return None, 0.0
+
+for s in ["04/08/2021", "O4/O8/2O21", "08 Apr 2021", "O8Apr2021", "Apri1 08, 2021", "April 8 2021"]:
+    print(f"{s!r:18} -> {parse_date(s)}")
+```
+
+Clean dates and dates with letter O for zero parse with full
+confidence. The misread month and the missing comma go through the
+fallback and get 0.6.
+
+## Validating the fields
+
+A value that a pattern found is not yet a value we can trust. The best
+protection against OCR mistakes is to check each field against
+something else we know. We give each field a **confidence** between 0
+and 1. It is not a probability from a model, just a label for which
+checks the field passed.
+
+| Field | Check | Confidence |
+|---|---|---|
+| Supplier | Fuzzy match of the first line against the supplier master | The similarity ratio |
+| Invoice number | Pattern `NN-NNNN`, and the first two digits match the supplier | 1.0 if both, 0.5 if only the pattern |
+| Invoice date | One of the known layouts, in a plausible year | 1.0, or 0.6 from the month-name fallback |
+| PO number | Found among this supplier's purchase orders in the database | 1.0 exact, 0.6 by fuzzy fallback |
+| Amounts | Merchandise plus freight plus tax equals the total | 1.0 if they add up, 0.4 if not, 0.7 for one inferred amount |
+
+The invoice number check fits our simulated suppliers, whose numbers
+start with the last two digits of the supplier ID. A real system stores
+a pattern per supplier. The PO lookup has a **fuzzy fallback**: if the
+digits are not one of this supplier's purchase orders, we take the
+closest one, with lower confidence.
+
+```{python}
+def find_po(raw, sid):
+    digits = re.sub(r"\D", "", repair_numbers(raw))
+    if sid is None or len(digits) < 4:
+        return None, 0.0
+    if f"PO-{digits}" in pos_of_supplier[sid]:
+        return f"PO-{digits}", 1.0                       # found in the database
+    close = difflib.get_close_matches(f"PO-{digits}", pos_of_supplier[sid], n=1, cutoff=0.8)
+    return (close[0], 0.6) if close else (None, 0.0)     # fuzzy fallback
+
+def read_header(lines, fields):
+    res, conf = {}, {}
+    best = difflib.get_close_matches(lines[0], list(suppliers.name), n=1, cutoff=0.5)
+    sid = suppliers.set_index("name").supplier_id[best[0]] if best else None
+    res["supplier_id"] = sid
+    conf["supplier_id"] = difflib.SequenceMatcher(None, lines[0], best[0]).ratio() if best else 0.0
+    raw = repair_numbers(fields.get("invoice_no", "")).replace(" ", "")
+    m = re.search(r"(\d{2})-?(\d{4})", raw)
+    res["invoice_no"] = f"{m.group(1)}-{m.group(2)}" if m else None
+    conf["invoice_no"] = 0.0 if not m else (1.0 if sid and m.group(1) == sid[-2:] else 0.5)
+    res["invoice_date"], conf["invoice_date"] = parse_date(fields.get("invoice_date"))
+    res["po_id"], conf["po_id"] = find_po(fields.get("po_id", ""), sid)
+    return res, conf
+```
+
+The amounts check uses the voucher total formula from @sec-ch11. With
+one invoice line, it reads:
+
+$$
+M + F + X = T
+$$
+
+- $M$ is the merchandise amount, the sum of the line amounts.
+- $F$ is freight.
+- $X$ is tax (always zero in our simulated data).
+- $T$ is the total due.
+
+If all four amounts were read and they add up within a cent, each is
+almost surely right: an OCR mistake in one of them would break the sum.
+If they do not add up, we cannot tell which one is wrong, so all four
+get a low confidence. If exactly one amount could not be read, we
+compute it from the other three and give it 0.7.
+
+```{python}
+AMOUNTS = ["merchandise", "freight", "tax", "total"]
+
+def read_amounts(fields):
+    res = {k: parse_amount(fields.get(k)) for k in AMOUNTS}
+    conf = {k: 1.0 if res[k] is not None else 0.0 for k in AMOUNTS}
+    missing = [k for k in AMOUNTS if res[k] is None]
+    if not missing:
+        if abs(res["merchandise"] + res["freight"] + res["tax"] - res["total"]) > 0.005:
+            conf = {k: 0.4 for k in AMOUNTS}             # they do not add up
+    elif len(missing) == 1:                              # infer the one we could not read
+        k = missing[0]
+        parts = ["merchandise", "freight", "tax"]
+        if k == "total":
+            res[k] = round(sum(res[p] for p in parts), 2)
+        else:
+            res[k] = round(res["total"] - sum(res[p] for p in parts if p != k), 2)
+        conf[k] = 0.7
+    return res, conf
+
+def extract(lines, threshold=0.9):
+    fields = find_fields(lines)
+    res, conf = read_header(lines, fields)
+    amounts, amount_conf = read_amounts(fields)
+    res.update(amounts)
+    conf.update(amount_conf)
+    res["route_to_person"] = min(conf.values()) < threshold
+    return res, conf
+```
+
+The last function puts it together. The rule for **routing** is
+simple: if any field has a confidence below 0.9, the invoice goes to a
+person. Otherwise it continues to the match. Here is the result for
+our noisy Bluewater invoice.
+
+```{python}
+res, conf = extract(ocr_lines)
+truth = {k: example[k] for k in ["supplier_id", "invoice_no", "invoice_date", "po_id"] + AMOUNTS}
+shown = pd.DataFrame({"read": pd.Series(res).drop("route_to_person"),
+                      "confidence": pd.Series(conf).round(2), "true value": pd.Series(truth)})
+print(shown.to_string())
+print("route to a person:", res["route_to_person"])
+```
+
+Every field matches the truth, despite the letter O, the small l, the
+Z and the comma before the cents. The amounts add up, so they keep a
+confidence of 1. The supplier name lost a letter, so its confidence is
+0.98, still above the threshold. This invoice goes straight to the
+match. To see one that is routed to a person, we try other seeds.
+
+```{python}
+for seed in range(8, 200):
+    noisy = ocr_noise(invoice_text(example), rate=0.10, rng=np.random.default_rng(seed))
+    res2, conf2 = extract(noisy)
+    if res2["route_to_person"]:
+        break
+doubt = [k for k, c in conf2.items() if c < 0.9]
+print("seed", seed, "| fields in doubt:", {k: (res2[k], round(conf2[k], 2)) for k in doubt})
+print("\n".join(line for line in noisy if ":" in line and line.split(":")[0][:3] in ("Mer", "Fre", "Tax", "Tot")))
+```
+
+With seed 8 the freight line lost its decimal point and reads `4728`.
+The amount pattern needs cents, so it cannot read the value. Merchandise
+and total were read, so `read_amounts` computes freight as the total
+minus merchandise and tax: 47.28. That is the right value, but an
+inferred amount gets a confidence of 0.7, below the threshold, so the
+invoice goes to a person. `TotalDue` without its space and `4,775.O0`
+with a letter O were still read correctly. In a real system the clerk
+sees the image with the doubtful fields highlighted and types the right
+values. Those corrections are labels too: they measure, and later
+improve, the extraction.
+
+## Measuring extraction accuracy
+
+One invoice proves little. We now measure the extraction on 200
+invoices picked at random, at two noise levels: 3% (a clean scan) and
+10% (a bad fax). For comparison we also run a plain extractor: one
+fixed regular expression per field, with no repair and no fuzzy
+labels. That is the baseline, what you would write in ten minutes.
+
+```{python}
+NAIVE = {"invoice_no": r"Invoice (?:No|#|Number): (\d{2}-\d{4})",
+         "invoice_date": r"Invoice Date: (.+)", "po_id": r"PO Number: (PO-\d{6})",
+         "merchandise": r"Merchandise: ([\d,]+\.\d{2})", "freight": r"Freight: ([\d,]+\.\d{2})",
+         "total": r"Total Due: ([\d,]+\.\d{2})"}
+
+def parses(s, fmt):
+    try:
+        datetime.strptime(s, fmt)
+        return True
+    except ValueError:
+        return False
+
+def extract_naive(lines):
+    text, res = "\n".join(lines), {}
+    for field, pattern in NAIVE.items():
+        m = re.search(pattern, text)
+        res[field] = m.group(1) if m else None
+    for k in ["merchandise", "freight", "total"]:
+        res[k] = float(res[k].replace(",", "")) if res[k] else None
+    d = res["invoice_date"]
+    fmt = next((f for f in DATE_FORMAT.values() if d and parses(d, f)), None)
+    res["invoice_date"] = pd.Timestamp(datetime.strptime(d, fmt)) if fmt else None
+    res["supplier_id"] = suppliers.set_index("name").supplier_id.get(lines[0])
+    return res
+```
+
+A field counts as right when it equals the true value exactly, or for
+amounts, within half a cent. The **field-level accuracy** is the share
+of invoices on which a field is right.
+
+```{python}
+FIELDS = ["supplier_id", "invoice_no", "invoice_date", "po_id", "merchandise", "freight", "total"]
+
+def is_right(res, r, k):
+    if k in ("merchandise", "freight", "total"):
+        return res.get(k) is not None and abs(res[k] - r[k]) < 0.005
+    return res.get(k) == r[k]
+
+sample = inv.sample(200, random_state=29)
+results = []
+for level, rate in [("light noise (3%)", 0.03), ("heavy noise (10%)", 0.10)]:
+    rng_ocr = np.random.default_rng(int(rate * 1000))
+    for _, r in sample.iterrows():
+        lines = ocr_noise(invoice_text(r), rate, rng_ocr)
+        smart, _ = extract(lines)
+        naive = extract_naive(lines)
+        for k in FIELDS:
+            results.append({"level": level, "field": k, "naive": is_right(naive, r, k),
+                            "validated": is_right(smart, r, k),
+                            "voucher_id": r.voucher_id, "routed": smart["route_to_person"]})
+results = pd.DataFrame(results)
+acc = results.pivot_table(index="field", columns="level", values=["naive", "validated"], aggfunc="mean")
+print(acc.reindex(FIELDS).round(3).to_string())
+```
+
+```{python}
+#| label: fig-ocr-accuracy
+#| fig-cap: "Field-level accuracy on 200 synthetic invoices at two noise levels. Plain regular expressions (grey) break as soon as OCR noise touches a label or a digit. Repair, fuzzy labels and validation (blue) keep most fields right."
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
+for ax, level in zip(axes, ["light noise (3%)", "heavy noise (10%)"]):
+    a = acc.xs(level, axis=1, level=1).reindex(FIELDS)
+    x = np.arange(len(FIELDS))
+    ax.bar(x - 0.2, a["naive"], 0.4, color=GREY, label="plain regex")
+    ax.bar(x + 0.2, a["validated"], 0.4, color=BLUE, label="repair and validate")
+    ax.set_xticks(x, FIELDS, rotation=40, ha="right")
+    ax.set_title(level)
+    ax.set_ylim(0, 1.05)
+axes[0].set_ylabel("Share of invoices read right")
+fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center",
+           bbox_to_anchor=(0.5, -0.12), ncol=2, frameon=False)
+plt.show()
+```
+
+The gap is large. With light noise, the plain patterns read between
+68.5% and 83.5% of each field right. With heavy noise they fall to
+between 25.5% (the date) and 61% (freight). The repaired and validated
+extraction reads 98% or more of every field right with light noise.
+With heavy noise its weakest fields are the invoice number (91.5%) and
+the date (92%). The supplier is right on all 200 invoices, because a
+fuzzy match against eight names forgives a lot.
+
+Field accuracy is only half the story. A wrong field that goes to a
+person costs a minute of work. A wrong field that passes straight
+through can pay the wrong amount.
+
+```{python}
+per_invoice = results.groupby(["level", "voucher_id"]).agg(
+    all_right=("validated", "all"), routed=("routed", "first"))
+summary = per_invoice.groupby("level").apply(lambda d: pd.Series({
+    "auto, all fields right": (~d.routed & d.all_right).sum(),
+    "auto, a field wrong": (~d.routed & ~d.all_right).sum(),
+    "routed to a person": d.routed.sum(),
+    "routed but all right": (d.routed & d.all_right).sum()}), include_groups=False)
+print(summary.T)
+```
+
+```{python}
+#| label: fig-ocr-routing
+#| fig-cap: "What happens to the 200 invoices. Most pass straight through with every field right. Invoices with a low-confidence field go to a person. Very few pass with a wrong field."
+cats = ["auto, all fields right", "auto, a field wrong", "routed to a person"]
+fig, ax = plt.subplots(figsize=(7, 2.8))
+left = np.zeros(len(summary))
+for cat, color in zip(cats, [TEAL, RED, AMBER]):
+    ax.barh(summary.index, summary[cat], left=left, color=color, label=cat)
+    left += summary[cat].to_numpy()
+ax.set_xlabel("Invoices")
+ax.set_title("Straight-through or routed to a person")
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.3), ncol=3, frameon=False)
+plt.show()
+```
+
+With light noise, 162 of 200 invoices pass straight through with every
+field right, 37 go to a person, and 1 passes with a wrong field. With
+heavy noise, 109 pass with every field right, 90 go to a person, and
+again 1 passes with a wrong field. The share of invoices that pass
+without a person is called the **straight-through rate**. It is the
+number AP managers watch.
+
+The routing is careful, perhaps too careful. Of the 90 invoices routed
+with heavy noise, 40 had every field right. A lower threshold would
+route fewer and let more wrong fields through: the same trade-off as in
+Part A, clerk time against errors.
+
+Our numbers are better than real life in some ways and worse in others.
+Better, because our invoices have one layout per supplier, one line,
+and labels we chose, so our patterns fit them perfectly. Real AP teams
+receive hundreds of layouts, multi-page invoices, stamps and
+handwriting. Worse, because our noise is heavy and hits every character
+equally, while a good scan of a printed page gives far fewer errors.
+
+### Modern alternatives
+
+Rules and regular expressions are where invoice reading starts, and
+many systems still use them for the validation step. For extraction,
+two other approaches are common today. **Layout-aware models** are
+machine learning models that read the words of a page together with
+their positions, so they learn that the number to the right of "Total"
+near the bottom is the total, whatever the layout. The LayoutLM family
+of research models is a well-known example. Several cloud services and
+AP software vendors offer invoice extraction built on such models.
+**E-invoicing networks** avoid the problem altogether. The supplier
+sends a structured electronic invoice, much like EDI, through a network
+that both sides connect to. Many countries now require or encourage
+e-invoicing, for example the Peppol network used across much of Europe.
+With a structured invoice there is nothing to read, and the effort
+moves to validation and matching, the steps this book already covers.
+
+## Summary
+
+- Duplicates come from resent bills, two channels, typos, OCR misreads
+  and second supplier records. The simulated data has 90 duplicates
+  worth $710,839.50, and 84 were paid.
+- The exact check of @sec-ch11 finds 49 of the 90. It misses every copy
+  with a dropped dash or an extra letter.
+- Normalising invoice numbers and measuring similarity with
+  `difflib.SequenceMatcher` catch more. Blocking cuts 3,584,193 possible
+  pairs to 4,108 candidates.
+- A rule and a logistic regression, split by time, find all 53 test
+  duplicates in the simulated data. On 60 harder, injected duplicates
+  each method finds different kinds, and the best finds 45. A model
+  learns only what its labels contain.
+- A paper or PDF invoice passes through OCR, field extraction and
+  validation before it is matched and becomes a voucher.
+- Plain regular expressions break on OCR noise. Repairing digits, fuzzy
+  labels, checking that the amounts add up and looking up the PO keep
+  most fields right, and a confidence per field sends doubtful invoices
+  to a person.
+
+## Try it yourself
+
+1. Add a feature `same_digits` that is 1 when the two normalised
+   invoice numbers contain the same digits in a different order (hint:
+   compare `sorted(a)` and `sorted(b)`). Retrain the documents-only
+   model. How many of the 15 transposed copies does it find now, and
+   how many false alarms does the feature add?
+2. Change the blocking to an amount band of 5% and a date window of 90
+   days. How many candidate pairs do you get, and does the rule's
+   precision on the test pairs change?
+3. In `extract`, change the routing threshold from 0.9 to 0.7. With
+   heavy noise, how many invoices go to a person now, and how many pass
+   with a wrong field?
+4. Run the OCR measurement at a noise rate of 20%. Which field breaks
+   first? Suggest one more validation that would protect it (for
+   example, check the invoice date against the PO date).
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Duplicate invoice | A second voucher for a bill that is already in the system |
+| Normalise | Rewrite a value in one standard form so that harmless differences disappear |
+| Fuzzy matching | Finding records that are almost, not exactly, the same |
+| Similarity ratio | A score from 0 to 1 for how alike two strings are |
+| Blocking | Comparing only pairs that share a key, such as supplier and amount band |
+| Feature | A number that describes a record or a pair, used by a rule or a model |
+| Label | The known answer for a training example, here duplicate or not |
+| Precision | The share of flags that are right |
+| Recall | The share of real cases that are flagged |
+| Threshold | The score above which we flag a pair or route an invoice |
+| OCR | Optical character recognition: reading the text in a picture of a page |
+| EDI | Electronic data interchange: invoices sent as structured data between systems |
+| Field extraction | Turning OCR text into the values a voucher needs |
+| Confidence | How much we trust an extracted field, from the checks it passed |
+| Straight-through rate | The share of invoices that become vouchers with no person touching them |

@@ -1,0 +1,833 @@
+# Inventory, par levels and doctor carts {#sec-ch15}
+
+**In this chapter**
+
+- The layers of hospital inventory: the distribution center, the
+  department supply rooms and the carts.
+- What a par level is, how to size one from usage, and how a daily count
+  refills a shelf back to par.
+- How a surgeon's preference card becomes a case cart, and how to check
+  tomorrow's cases against the stock we hold.
+- Two inventory measures, turns and days on hand, and the ABC
+  classification of items.
+- Cycle counts, shrinkage, and the extra care that medicines need.
+
+## Six in the morning at Cedar Valley Medical Center
+
+It is 6 am at Cedar Valley Medical Center (FRE) in Fresno. The night
+shift in the intensive care unit (ICU) is almost over. A nurse walks into
+the unit's small supply room with a printed list. The list names every
+item the room should hold and how many of each: 80 boxes of medium exam
+gloves, 7 cases of IV administration sets, 18 boxes of N95 respirators,
+and so on.
+
+The nurse counts each shelf and writes the number next to the item.
+Medium exam gloves: 43 boxes. IV sets: 3 cases. N95s: 9 boxes. Before
+the day shift starts, the list goes to the Central Distribution Center
+(DC1). A few hours later, a cart arrives with exactly what is missing.
+The shelves are full again.
+
+Down the hall, in the operating room (OR), another kind of list is at
+work. A knee replacement is booked for 7:30 am. The evening before, a
+supply technician printed the surgeon's **preference card**: a list of
+everything this surgeon wants for this procedure. Two pairs of sterile
+gloves in size 7, four sterile gowns, saline, syringes, alcohol pads. The
+technician picked each item onto a **case cart**, a closed cart that
+holds the supplies for one surgery. The cart now waits outside the OR
+door.
+
+The first edition of this book asked a simple question:
+
+> What will a doctor need in her cart before walking into the operating
+> room?
+
+In the first edition's data dictionary, three tables answer it. AT_PAR
+lists items kept at a par level because they are critical to daily
+operations. DocRxCART lists the items a doctor needs on the cart.
+CART_ITEMS lists what goes on each cart. This chapter builds all three
+ideas in Python. We start with the question behind them: where does a
+hospital keep its supplies?
+
+## Where a hospital keeps its supplies
+
+A hospital has inventory in layers. Each layer is closer to the patient
+than the one before it.
+
+| Layer | Example at Cedar Valley | Who owns the stock in the ERP | How it is tracked |
+|---|---|---|---|
+| Central distribution center | DC1, the Fresno warehouse | Supply Chain (D410), in accounts 1220 and 1230 | Every receipt and every issue, unit by unit |
+| Department supply room | The ICU supply room at FRE | Already expensed to the department | A count against a list, often daily |
+| Cart | A case cart in the OR, a crash cart in the ED | Already expensed to the department | Picked for one case, or checked each shift |
+
+The first layer is **owned stock**. DC1 bought the items, and they sit on
+the balance sheet as an asset until they leave the building. Supplies
+sit in 1220 Inventory - Supplies. Medicines sit in 1230 Inventory -
+Pharmacy. The ERP knows the quantity and value of every item at DC1,
+because each receipt adds to it and each issue takes from it. This is
+called a **perpetual inventory**: the record is always up to date.
+
+The second and third layers are **par locations**. A par location is a
+shelf, a room or a cart that holds a fixed set of items, each at a target
+quantity. When DC1 sends items to a par location, many hospitals treat
+them as **expensed when issued**. The material service request (MSR)
+from @sec-ch08 posts Dr expense, Cr inventory at that moment. From then
+on, the boxes belong to the department's costs, not to the balance
+sheet. The ERP stops counting them. Only the nurse's count tells us how
+many are left.
+
+This is a choice, and both choices are common. Some hospitals keep the
+supply rooms as inventory too, and expense items only when they are
+used on a patient. That gives better data but costs more work, because
+every box taken from the shelf must be scanned. Our Cedar Valley model
+expenses at issue, which is the simpler and more common choice.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  S["Supplier"] -->|"purchase order and receipt"| DC["DC1 Central Distribution Center (owned stock in 1220 and 1230)"]
+  DC -->|"MSR and issue: Dr expense, Cr inventory"| P["Par location (ICU supply room, OR case cart)"]
+  P -->|"used in care"| PT["Patient"]
+  P -.->|"daily count: par minus on hand"| DC
+  DC -.->|"stock low: auto-replenishment"| S
+```
+
+Read the solid arrows from left to right. Goods come from the supplier
+to DC1 on a purchase order. DC1 sends them to a par location on an MSR.
+Nurses and doctors use them on patients. The dotted arrows are the
+signals that keep the goods moving. A count at the par location asks DC1
+for a refill. Low stock at DC1 asks the supplier for more. @sec-ch16
+builds the second signal. This chapter builds the first one.
+
+## Par levels
+
+A **par level** is the quantity of an item that a par location should
+hold right after a refill. The word comes from "par" in the sense of the
+normal level. Many hospitals write it in capitals, PAR, but it is not an
+acronym. The ICU's par for medium exam gloves might be 40 boxes. That
+number answers a simple question: how many boxes must sit on the shelf
+so the unit never runs out before the next refill?
+
+### Refill back to par
+
+The most common way to keep a par location full is a **periodic count**.
+At a fixed time, someone counts each item on the shelf. The refill
+quantity is the gap between the par and the count.
+
+$$
+r = P - h
+$$
+
+where:
+
+- $r$ is the refill quantity, the number of units DC1 sends,
+- $P$ is the par level of the item at this location,
+- $h$ is the quantity on hand, the number the count found.
+
+If the count finds more than the par (this happens when a delivery was
+early or a case was cancelled), the refill is zero, never negative.
+
+```python
+refill = max(0, par - on_hand)
+```
+
+This rule is simple, and that is why it works. Nobody has to forecast
+anything at 6 am. The par level holds all the thinking, and the count
+does the rest. The refill also tells us exactly how much the unit used
+since the last refill. That makes refill MSRs good demand data, as
+@sec-ch08 explained.
+
+### Two bins: Kanban
+
+Some hospitals skip the count. They use a **two-bin system**, also
+called **Kanban** after a Japanese word for "signal card". Each item
+has two bins on the shelf, one in front of the other. Staff take items
+from the front bin only. When the front bin is empty, they pull it out
+and put it in a collection spot, or scan its barcode label. The empty
+bin is the refill signal. While DC1 refills it, staff use the back bin.
+
+| | Periodic count to par | Two-bin (Kanban) |
+|---|---|---|
+| Signal | A count at a fixed time | An empty bin |
+| Refill quantity | Par minus on hand (varies) | One full bin (fixed) |
+| Work on the unit | Count every item, every time | Move or scan only empty bins |
+| Good for | Many items, low use | High-use items, busy units |
+
+A two-bin system has a par level too. It is two full bins. Each bin must
+hold enough to last while the other one is being refilled.
+
+### How big should the par be?
+
+The par must cover the use until the next refill, plus a little extra
+for a busy day. That extra is **safety stock**.
+
+$$
+P = d \times T + s
+$$
+
+where:
+
+- $P$ is the par level, in issue units (boxes, cases),
+- $d$ is the average daily use of the item at this location,
+- $T$ is the number of days between refills,
+- $s$ is the safety stock, in the same units as $P$.
+
+Cedar Valley refills its ICU supply room every morning, but it sizes the
+pars for a refill every two days ($T = 2$). If a delivery is missed, for
+example on a holiday, the shelf still lasts. On top of that, it keeps one
+day of use as safety stock, so $s = d$. In Python, with a round-up so
+that we never keep half a box:
+
+```python
+import math
+par = math.ceil(d_daily * days_between_refills + safety)
+```
+
+A good par is a balance. Too low, and nurses run to another unit to
+borrow gloves in the middle of a shift. Too high, and boxes expire on the
+shelf, crowd a small room and hide cash in the hallway. Many hospitals
+review their pars every three to six months from usage data. That is
+exactly what we do next.
+
+## Par levels for the Fresno ICU
+
+We need usage data. Part 3 of this book has a four-year simulation of
+the whole Cedar Valley network. It takes a few seconds, so we run it once
+here and reuse it for the rest of the chapter. @sec-ch17 explains how the
+simulation works.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We generate these
+numbers with Python so they look like the supply data of a real hospital
+group: each department uses a steady amount of each item every week,
+a little more in winter, with random day to day noise. The COVID-19 waves
+of 2020 to 2022 raise the use of masks, gowns and disinfectant, and DC1
+refills itself from suppliers who ship late in a crisis. The preference
+cards and the surgery schedule below are made up too. Real ERP data has
+the same shape, so everything you learn here works on real data too.
+:::
+
+```{python}
+import math
+from datetime import date, timedelta
+from decimal import Decimal
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_p2p import MaterialServiceRequest, Receipt
+from erp_p2p.sample_data import new_cedar_valley, preferred_supplier
+from erp_p2p.simulate import simulate_cedar_valley
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+sim = simulate_cedar_valley()
+items = sim["items"].set_index("item_id")
+print(len(sim["usage"]), "usage rows from", sim["usage"].week.min().date(),
+      "to", sim["usage"].week.max().date())
+```
+
+The `usage` table holds the true consumption: one row per week,
+location, department and item. We take 2019, a normal year, for the ICU
+(department D130) at Fresno.
+
+```{python}
+use = sim["usage"]
+icu_2019 = use[(use.location == "FRE") & (use.department == "D130")
+               & (use.week.dt.year == 2019)]
+n_days = icu_2019.week.nunique() * 7            # 52 weeks of 7 days
+
+par = (icu_2019.groupby("item_id").used.sum().div(n_days)
+       .rename("d_daily").to_frame())
+par["description"] = items.description.reindex(par.index)
+par["uom"] = items.uom.reindex(par.index)
+DAYS_BETWEEN_REFILLS, SAFETY_DAYS = 2, 1
+par["par"] = np.ceil(par.d_daily * DAYS_BETWEEN_REFILLS
+                     + par.d_daily * SAFETY_DAYS).astype(int)
+par = par[["description", "uom", "d_daily", "par"]].round({"d_daily": 2})
+par
+```
+
+The ICU uses 19 stocked items. Gloves lead: the unit goes through about
+26 boxes of medium exam gloves a day, so its par is 80 boxes. Pulse
+oximeter sensors are at the other end: less than half a box a day, so a
+par of 2 boxes covers three days. Every par here is three days of
+average use, two for the refill cycle and one for safety.
+
+Look at what is *not* on the list. Toilet tissue and paper towels belong
+to Environmental Services (D310), so they have their own par locations.
+Sterile surgical gloves and gowns belong to Surgery (D120). Each
+department has its own list, and the same item can have a different par
+in each one.
+
+## A week in the ICU supply room
+
+Now we run the 6 am routine for one week in January 2020. First, DC1
+needs stock. We start a fresh Cedar Valley Health with
+`new_cedar_valley()` and buy three weeks of ICU use of each item, from
+its preferred supplier. We also buy sterile surgical gloves and gowns,
+because the OR will need them later in this chapter.
+
+```{python}
+gl, p2p = new_cedar_valley()
+supplier_of = preferred_supplier()
+buy = (par.d_daily * 21).apply(lambda q: int(math.ceil(q / 10) * 10)).to_dict()
+buy.update({"ITM-20003": 10, "ITM-20007": 1})     # for the OR, used later
+
+by_supplier = {}
+for item_id, qty in buy.items():
+    by_supplier.setdefault(supplier_of[item_id], []).append((item_id, qty))
+
+for n, (supplier_id, lines) in enumerate(sorted(by_supplier.items()), start=1):
+    po = p2p.create_po(f"PO-1014{n:02d}", date(2020, 1, 6), supplier_id, buyer="DC buyer")
+    for item_id, qty in lines:
+        item = p2p.items[item_id]
+        po.add(item_id, qty, item.standard_cost, p2p.account_for(item),
+               department="D410", location="DC1")
+    rcv = Receipt(f"RCV-6014{n:02d}", date(2020, 1, 9), po)
+    for line in po.lines:
+        rcv.add(line.line_no, line.qty)
+    p2p.receive(rcv)
+
+dc1_start = p2p.inventory_frame().set_index("item_id")
+print(len(p2p.pos), "purchase orders,", len(dc1_start), "items at DC1,",
+      f"value ${dc1_start.value.sum():,.2f}")
+```
+
+Five purchase orders went out on January 6 and arrived on January 9.
+Each receipt posted Dr 1220 Inventory - Supplies, Cr GR/IR, as in
+@sec-ch10. DC1 now owns 21 items.
+
+Next, the week. The supply room starts empty, as if it were a new unit.
+Each morning from Monday, January 13, the nurse counts the shelf. We
+create one refill MSR for every item below par, and `p2p.issue` sends it.
+During the day, the unit uses a random amount of each item, drawn around
+its 2019 daily average. A fixed random seed keeps the numbers the same
+every time you run the code.
+
+```{python}
+rng = np.random.default_rng(15)
+shelf = {item_id: 0 for item_id in par.index}       # the supply room starts empty
+days = pd.date_range("2020-01-13", periods=7)
+counts, msr_ids = [], []
+
+for n, day in enumerate(days, start=1):
+    msr = MaterialServiceRequest(f"MSR-713{n:02d}", day.date(), "D130", "FRE",
+                                 requester="FRE ICU night nurse")
+    for item_id, row in par.iterrows():
+        refill = max(0, row.par - shelf[item_id])
+        counts.append({"day": day.date(), "item_id": item_id, "count": shelf[item_id],
+                       "par": row.par, "refill": refill})
+        if refill > 0:
+            msr.add(item_id, refill)
+    p2p.issue(msr)                                  # Dr expense, Cr inventory at DC1
+    msr_ids.append(msr.msr_id)
+    for item_id, row in par.iterrows():
+        shelf[item_id] += max(0, row.par - shelf[item_id])
+        used_today = min(shelf[item_id], int(rng.poisson(row.d_daily)))
+        shelf[item_id] -= used_today
+
+counts = pd.DataFrame(counts)
+counts[counts.item_id == "ITM-20001"]
+```
+
+This is one item, medium exam gloves, over the week. On Monday the shelf
+is empty, so the first refill is the full par of 80 boxes. Every morning
+after that, the count finds what the day before left behind, and the
+refill puts back exactly what was used. The par never moves. Only the
+refill changes.
+
+@fig-icu-shelf shows the same week for four items. Each bar is the
+morning count, and the dashed line is the par. The gap between them is
+the refill.
+
+```{python}
+#| label: fig-icu-shelf
+#| fig-cap: "Morning counts in the Fresno ICU supply room, January 13 to 19, 2020. The dashed line is the par level; the gap is what DC1 sends each morning."
+show = ["ITM-20001", "ITM-20004", "ITM-30003", "ITM-40001"]
+fig, axes = plt.subplots(1, 4, figsize=(10, 3.2), sharex=True)
+for ax, item_id in zip(axes, show):
+    c = counts[counts.item_id == item_id]
+    labels = [d.strftime("%a") for d in pd.to_datetime(c.day)]
+    ax.bar(labels, c["count"], color=TEAL)
+    ax.axhline(c.par.iloc[0], color=NAVY, linestyle="--", linewidth=1.5)
+    ax.set_title(items.loc[item_id, "description"][:22], fontsize=10)
+    ax.tick_params(axis="x", labelsize=8)
+axes[0].set_ylabel("Units on the shelf at 6 am")
+plt.tight_layout()
+plt.show()
+```
+
+### The journal lines
+
+Every refill MSR posted one journal entry with source `IN`. Here are the
+first lines of Monday's entry.
+
+```{python}
+cols = ["entry_id", "date", "reference", "account", "account_name",
+        "department", "location", "debit", "credit"]
+lines = gl.lines_frame()
+issues = lines[lines.source == "IN"]
+issues.loc[issues.reference == "MSR-71301", cols].head(6)
+```
+
+Each item gives a pair of lines. The debit goes to an expense account
+for the ICU (D130) at Fresno: 6750 for medical supplies, 6770 for
+cleaning supplies such as disinfectant and hand sanitizer. The credit
+takes the same value out of 1220 Inventory - Supplies at DC1. The amount
+is the quantity times DC1's average cost. Book 1, chapter 4 explains
+debits and credits, and @sec-ch08 explains why the expense happens at
+issue.
+
+Here is the whole week, one row per morning.
+
+```{python}
+week = (issues.groupby(["date", "reference"])
+        .agg(lines=("debit", lambda s: int((s > 0).sum())), value=("debit", "sum"))
+        .reset_index())
+week["value"] = week.value.astype(float).round(2)
+week
+```
+
+Monday is the big day, because it filled an empty room. After that, the
+ICU costs about two thousand dollars of supplies a day. Over a month, these
+entries add up to the ICU's supplies expense on its department report.
+That is how a 6 am count turns into a number on the hospital's income
+statement.
+
+### DC1 goes down
+
+Each issue also lowered DC1's stock. The perpetual record at DC1 shows
+the drop. We rebuild it for four items from the refill quantities.
+
+```{python}
+refills = counts.pivot(index="day", columns="item_id", values="refill")[show]
+dc1_daily = dc1_start.qty.reindex(show) - refills.cumsum()
+dc1_daily.columns = [items.loc[i, "description"][:18] for i in show]
+check = p2p.inventory_frame().set_index("item_id").qty.reindex(show)
+print("DC1 on hand now:", dict(zip(show, check.astype(int))))
+dc1_daily.astype(int)
+```
+
+Each row is DC1's stock after that morning's refill left the building.
+The last row matches the module's own record, printed above the table. DC1 started with three weeks of ICU use and gave away about ten
+days of it this week: three days to fill the empty shelf, then one day
+each morning. A real DC1 serves every unit in the network, so its stock
+falls much faster. When it gets low, DC1 must buy more. @sec-ch16 turns
+that into an automatic rule.
+
+## Doctor carts and preference cards
+
+The supply room serves a unit all day. A case cart serves one patient,
+one procedure, one time. It is built from a preference card.
+
+A **preference card** (also called a pick list or a doctor preference
+card) lists the supplies and instruments for one procedure. In most
+hospitals, each surgeon has a card for each procedure they do, because
+two surgeons doing the same knee replacement may want different gloves,
+sutures or drapes. The OR's supply team picks a cart from the card the
+day before the case. This answers the first edition's question: the
+doctor's cart is the preference card, picked.
+
+Our item master has only a handful of surgical items, so we build two
+small, made-up cards. We count each item in single units (**each**): one
+pair of gloves, one gown, one syringe. DC1 stores and issues the same
+items in boxes or cases. So we also need the **pack size**, the number of
+eaches in one issue unit. It comes from the item description, for
+example "Surgical gloves, sterile, size 7, 50 pairs".
+
+```{python}
+PACK = {"ITM-20003": 50, "ITM-20007": 20, "ITM-20004": 50, "ITM-30001": 100,
+        "ITM-30002": 100, "ITM-30003": 20, "ITM-30004": 12, "ITM-30005": 200,
+        "ITM-30006": 24}
+
+cards = pd.DataFrame([
+    ("Knee replacement", "ITM-20003", 6), ("Knee replacement", "ITM-20007", 4),
+    ("Knee replacement", "ITM-20004", 6), ("Knee replacement", "ITM-30002", 4),
+    ("Knee replacement", "ITM-30003", 1), ("Knee replacement", "ITM-30004", 3),
+    ("Knee replacement", "ITM-30005", 10),
+    ("Cardiac catheterization", "ITM-20003", 4), ("Cardiac catheterization", "ITM-20007", 3),
+    ("Cardiac catheterization", "ITM-20004", 4), ("Cardiac catheterization", "ITM-30001", 4),
+    ("Cardiac catheterization", "ITM-30002", 8), ("Cardiac catheterization", "ITM-30003", 1),
+    ("Cardiac catheterization", "ITM-30004", 2), ("Cardiac catheterization", "ITM-30005", 8),
+    ("Cardiac catheterization", "ITM-30006", 1),
+], columns=["procedure", "item_id", "qty_each"])
+cards.assign(description=cards.item_id.map(items.description)).head(7)
+```
+
+These are the first seven lines, the knee replacement card. The full
+table has 16 lines for the two procedures. In a real ERP, this table also
+has a surgeon column and an "open" or "hold" flag for each line. An open
+item is opened at the start of the case. A hold item stays sealed on
+the cart and is opened only if the surgeon asks for it.
+
+Next, tomorrow's schedule. On Tuesday, January 21, 2020, the Fresno OR
+and cath lab have seven cases booked.
+
+```{python}
+schedule = pd.DataFrame([
+    ("CASE-5101", "OR 1", "07:30", "Knee replacement"),
+    ("CASE-5102", "OR 1", "10:30", "Knee replacement"),
+    ("CASE-5103", "OR 2", "07:30", "Knee replacement"),
+    ("CASE-5104", "OR 2", "11:00", "Knee replacement"),
+    ("CASE-5105", "CATH 1", "08:00", "Cardiac catheterization"),
+    ("CASE-5106", "CATH 1", "10:00", "Cardiac catheterization"),
+    ("CASE-5107", "CATH 1", "13:00", "Cardiac catheterization"),
+], columns=["case_id", "room", "start", "procedure"])
+schedule.groupby("procedure").size().rename("cases")
+```
+
+The pick list is a join and a sum. Each case gets every line of its card
+(a merge on `procedure`). Then we add up the eaches by item, and turn
+them into issue units with the pack size, rounding up.
+
+```{python}
+picks = schedule.merge(cards, on="procedure")
+pick_list = picks.groupby("item_id").qty_each.sum().to_frame()
+pick_list["pack"] = pick_list.index.map(PACK)
+pick_list["units_needed"] = np.ceil(pick_list.qty_each / pick_list.pack).astype(int)
+pick_list["dc1_on_hand"] = [int(p2p.on_hand(i)) for i in pick_list.index]
+pick_list["dc1_eaches"] = pick_list.dc1_on_hand * pick_list.pack
+pick_list["short_each"] = (pick_list.qty_each - pick_list.dc1_eaches).clip(lower=0)
+pick_list["status"] = np.where(pick_list.short_each > 0, "SHORT", "ok")
+pick_list.assign(description=pick_list.index.map(items.description).str[:28])[
+    ["description", "qty_each", "pack", "units_needed", "dc1_on_hand", "short_each", "status"]]
+```
+
+Most lines are easy. Seven cases need 36 pairs of sterile gloves, less
+than one box, and DC1 has ten boxes. But the gowns are a problem. Four
+knee replacements need four gowns each and three catheterizations need
+three each: 25 gowns. DC1 has one case of 20. We compare in eaches,
+because the cart is picked in eaches: DC1 can open a case and send part
+of it to the OR. Even so, five gowns are missing.
+
+```{python}
+short = pick_list[pick_list.status == "SHORT"]
+for item_id, row in short.iterrows():
+    print(f"{item_id} {items.loc[item_id, 'description']}: need {row.qty_each} each, "
+          f"DC1 has {row.dc1_eaches}, short {row.short_each}")
+if short.empty:
+    print("No shortages: every cart can be picked.")
+```
+
+If the check finds a shortage the evening before, the team still has
+choices. A buyer can place a rush order. Another hospital in the network
+can lend stock. The surgeon can approve a substitute item. The worst time
+to find a shortage is at 7:25 am, with the patient asleep on the table.
+That is why the check runs the day before. It is the same billion dollar
+toilet paper question from @sec-ch01 on a small scale: the data to see the
+shortage exists before the shortage happens.
+
+## Measuring inventory: turns and days on hand
+
+How much stock is the right amount? Two measures help. Both compare how
+much we use with how much we hold.
+
+**Inventory turns** count how many times the stock is used up and
+replaced in a year.
+
+$$
+\text{turns} = \frac{I}{\bar{V}}
+$$
+
+where:
+
+- $I$ is the value of all issues in the year, at cost,
+- $\bar{V}$ is the average value of the inventory over the year.
+
+**Days on hand** turn the same idea into days: how long the stock would
+last at the normal rate of use.
+
+$$
+\text{days on hand} = \frac{365}{\text{turns}}
+$$
+
+where 365 is the number of days in a year. High turns and few days on
+hand mean lean stock: little cash tied up, but less cushion in a crisis.
+Low turns mean plenty of stock: more cushion, but more cash on the shelf
+and more items that may expire.
+
+```python
+turns = annual_issue_value / average_inventory_value
+days_on_hand = 365 / turns
+```
+
+The simulation records both inputs. `msr_line.issued_value` is the value
+of each issue at DC1, and `stock_weekly.value` is DC1's stock value at
+the end of each week. We compare 2019 with 2020.
+
+```{python}
+ml = sim["msr_line"].merge(sim["msr_header"][["msr_id", "msr_date"]], on="msr_id")
+ml["year"] = ml.msr_date.dt.year
+sw = sim["stock_weekly"].assign(year=lambda d: d.week.dt.year)
+
+issued = ml[ml.year.isin([2019, 2020])].groupby(["item_id", "year"]).issued_value.sum()
+avg_inv = sw[sw.year.isin([2019, 2020])].groupby(["item_id", "year"]).value.mean()
+measures = pd.DataFrame({"issued": issued, "avg_inventory": avg_inv})
+measures["turns"] = measures.issued / measures.avg_inventory
+measures["days_on_hand"] = 365 / measures.turns
+turns = measures.turns.unstack().round(1)
+turns["category"] = items.category.reindex(turns.index)
+turns.groupby("category")[[2019, 2020]].median()
+```
+
+The table shows the median turns of each category. In 2019, DC1 turned
+most items 40 to 85 times a year, so each item sat on the shelf about
+four to nine days. In 2020, turns fell sharply, most of all for
+protective equipment, which dropped below 5 turns. That is about 80
+days on hand. Two things happened at once. Panic orders and long
+supplier lead times made DC1 build large stocks of masks and gowns. And
+PPE prices rose to almost twice their normal level, so each box on the
+shelf was worth more.
+
+```{python}
+#| label: fig-turns
+#| fig-cap: "Inventory turns at DC1 by item, 2019 and 2020. Stock of protective equipment and cleaning supplies built up in 2020, so turns fell."
+t = turns.sort_values(2019)
+y = np.arange(len(t))
+fig, ax = plt.subplots(figsize=(7, 7))
+ax.barh(y - 0.2, t[2019], height=0.4, color=BLUE, label="2019")
+ax.barh(y + 0.2, t[2020], height=0.4, color=TEAL, label="2020")
+ax.set_yticks(y, [f"{i} {items.loc[i, 'description'][:24]}" for i in t.index], fontsize=8)
+ax.set_xlabel("Inventory turns per year (issues / average stock value)")
+ax.set_title("DC1 inventory turns, 2019 vs 2020")
+ax.legend(loc="lower right")
+plt.tight_layout()
+plt.show()
+```
+
+Our 2019 turns are higher than most real hospitals report. Many US
+hospitals turn their supplies about 10 to 20 times a year. Two reasons
+explain the gap. Our simulated DC1 is very lean: suppliers deliver within
+a few days, and DC1 orders every week. And the `stock_weekly` snapshot is
+taken right after the week's issues, when the shelves are at their
+lowest. A real report would average daily balances. The comparison
+between years is still fair, because both years are measured the same
+way.
+
+## ABC classification
+
+A hospital may stock 20,000 items. Nobody can watch all of them with the
+same care. **ABC classification** sorts items by their annual value, so
+the team knows where to look first.
+
+- **A items**: the few items that make up about 80% of the value.
+- **B items**: the next 15%.
+- **C items**: the many small items that make up the last 5%.
+
+A items get the most attention: tighter pars, more frequent cycle counts,
+and a close watch on price. C items get simple rules. Note that ABC is
+about money, not about how critical an item is. A cheap item can still
+stop a surgery. The item master's `critical` flag from @sec-ch06 covers
+that, and a good team uses both.
+
+We classify DC1's items by their 2019 issued value. The class depends on
+where an item starts on the cumulative share. An item whose running total
+*before* it is under 80% is an A item, so the item that crosses the line
+still counts as A.
+
+```{python}
+value_2019 = (ml[ml.year == 2019].groupby("item_id").issued_value.sum()
+              .sort_values(ascending=False).rename("issued_value").to_frame())
+value_2019["share"] = value_2019.issued_value / value_2019.issued_value.sum()
+value_2019["cum_share"] = value_2019.share.cumsum()
+before = value_2019.cum_share - value_2019.share
+value_2019["abc"] = np.select([before < 0.80, before < 0.95], ["A", "B"], "C")
+value_2019.groupby("abc").agg(items=("share", "size"), share=("share", "sum")).round(3)
+```
+
+```{python}
+#| label: fig-pareto
+#| fig-cap: "Pareto chart of DC1 items by 2019 issued value. Bars show each item's value, coloured by ABC class; the line shows the cumulative share."
+colour = {"A": NAVY, "B": TEAL, "C": GREY}
+fig, ax = plt.subplots(figsize=(8, 4))
+x = np.arange(len(value_2019))
+ax.bar(x, value_2019.issued_value, color=value_2019.abc.map(colour))
+ax.set_xticks(x, value_2019.index.str[-5:], rotation=90, fontsize=8)
+money_axis(ax)
+ax.set_ylabel("Issued value in 2019")
+ax.set_title("ABC classification of DC1 items (2019)")
+ax2 = ax.twinx()
+ax2.plot(x, value_2019.cum_share * 100, color=AMBER, marker="o", markersize=3)
+for level in (80, 95):
+    ax2.axhline(level, color=GREY, linestyle=":", linewidth=1)
+ax2.set_ylim(0, 105)
+ax2.set_ylabel("Cumulative share (%)")
+ax2.grid(False)
+handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colour.values()]
+ax.legend(handles, [f"Class {k}" for k in colour], loc="center right")
+plt.tight_layout()
+plt.show()
+```
+
+Toilet tissue tops the list. It is cheap per roll, but the network uses
+hundreds of cases a week. Paper towels, hand sanitizer and exam gloves
+follow. Our split is flatter than the classic one: about half of the 28
+items are A items. That is because our item master holds only common,
+high-use items. In a real hospital with thousands of items, often 10% to
+20% of the items make up 80% of the value.
+
+## Cycle counts and shrinkage
+
+The perpetual record at DC1 is only as good as the transactions behind
+it. A box falls behind a shelf. A picker sends 12 boxes but scans 10. A
+carton is damaged and thrown away without a record. Over time, the
+**book quantity** (what the ERP says) drifts away from the **physical
+quantity** (what is really on the shelf). The loss is called
+**shrinkage**.
+
+To find it, warehouses count. A full **physical inventory** counts
+everything at once, often at year end, and may close the warehouse for a
+day. A **cycle count** counts a few items every day, so that each item is
+counted several times a year without stopping work. ABC sets the rhythm:
+many hospitals count A items monthly, B items quarterly and C items once
+or twice a year.
+
+When the count differs from the book, someone checks first: a late
+receipt, an issue typed on the wrong item. If nothing explains the
+difference, the book is adjusted to match the shelf. The adjustment
+takes the missing units out of inventory and charges them to expense.
+
+At Cedar Valley, a cycle count at DC1 on January 24, 2020 finds fewer
+boxes of medium exam gloves than the book says. We post the adjustment
+as an MSR to department D410 Supply Chain, at DC1. Our `MaterialServiceRequest`
+has no memo field, so we put the reason in the requester text and use a
+clear document number.
+
+```{python}
+item_id = "ITM-20001"
+book_qty = p2p.on_hand(item_id)
+counted = book_qty - 6                                # six boxes cannot be found
+print(f"{item_id}: book {book_qty:,.0f}, counted {counted:,.0f}, "
+      f"difference {counted - book_qty:,.0f}")
+
+adj = MaterialServiceRequest("CC-200124-01", date(2020, 1, 24), "D410", "DC1",
+                             from_location="DC1",
+                             requester="Cycle count shrinkage: 6 boxes not found")
+adj.add(item_id, book_qty - counted)
+p2p.issue(adj)
+lines = gl.lines_frame()
+lines.loc[lines.reference == "CC-200124-01", cols + ["description"]]
+```
+
+The entry debits 6750 Medical and Surgical Supplies Expense for D410 and
+credits 1220 Inventory - Supplies. The book quantity now equals the
+count.
+
+```{python}
+print(f"{item_id} on hand after adjustment: {p2p.on_hand(item_id):,.0f}")
+print(f"GL 1220 ${gl.balance('1220'):,.2f} = stock records "
+      f"${p2p.inventory_frame().value.sum():,.2f}")
+```
+
+The ledger and the stock records still agree, because the adjustment
+went through the same `issue` path as every other movement. Many
+hospitals use a separate expense account for shrinkage, such as
+"Inventory adjustments", so the loss is easy to see on a report. Charging
+it to Supply Chain, not to a clinical unit, keeps it out of the ICU's
+budget, because the ICU did not lose the boxes.
+
+## Medicines: lots, expiry and first expiry, first out
+
+Medicines need more care than gloves. Three ideas matter.
+
+A **lot number** (or batch number) identifies one production run of a
+drug. Every vial of heparin made in the same run shares a lot number. If
+the maker finds a problem, it recalls that lot. The hospital must then
+find every vial of that lot: on DC1's shelves, in the pharmacy and on the
+units. That is only possible if each receipt and issue records the lot.
+
+An **expiry date** is the last day a medicine may be used. After it, the
+medicine must be thrown away, and its value becomes a loss. Some
+supplies expire too: sterile items, IV fluids, and test kits.
+
+**First expiry, first out** (**FEFO**) is the picking rule that keeps
+waste low. When DC1 or the pharmacy picks a drug, it takes the lot that
+expires first, not the lot that arrived first. Usually those are the
+same lot, but not always: a new delivery can carry an earlier expiry
+date than the stock already on the shelf. The older rule, **first in,
+first out** (**FIFO**), works for paper towels. For medicines, FEFO is
+the rule.
+
+Our package keeps one quantity and one average cost per item, with no
+lots. That is enough for supplies. A full pharmacy inventory keeps the
+stock at the level of item, lot and expiry date, and a pick chooses lots
+in order of expiry. In the US, laws on drug tracing also ask hospitals to
+keep these records for each package. Pharmacy items at Cedar Valley still
+post to their own account, 1230 Inventory - Pharmacy, and expense to
+6760 when issued.
+
+::: {.callout-tip title="In the real world"}
+Many hospitals no longer count supply rooms by hand. **Automated
+dispensing cabinets** are locked cabinets on the unit. A nurse signs in,
+picks a patient, and the cabinet opens only the drawer with the right
+item. It counts every item taken, so the on-hand quantity is always
+known, and the refill list for the pharmacy or DC1 prints itself.
+Cabinets are common for medicines and are spreading to supplies.
+
+Some hospitals also put **RFID** (radio frequency identification) tags
+on expensive items, such as implants and special catheters. A reader in
+the cabinet or the room sees each tag, so the system knows which item,
+which lot and which expiry date is on the shelf, and which patient it was
+used on. Both tools turn a par location into a perpetual location. The
+ideas in this chapter stay the same: a par, a count and a refill.
+:::
+
+## Summary
+
+- A hospital keeps inventory in layers. DC1 holds owned stock in 1220
+  and 1230 and tracks every unit. Supply rooms and carts are par
+  locations, usually expensed when the items are issued to them.
+- A par level is the quantity a par location should hold after a refill.
+  We size it as $P = d \times T + s$: daily use times days between refills,
+  plus safety stock.
+- A periodic count refills each item back to par: refill = par minus on
+  hand. A two-bin (Kanban) system uses an empty bin as the signal instead.
+- Each refill is an MSR, and each issue posts Dr expense for the unit, Cr
+  inventory at DC1. The ICU's supplies expense is the sum of its refills.
+- A preference card lists what a surgeon needs for a procedure. Joining
+  tomorrow's schedule with the cards and summing by item gives the pick
+  list, which we check against DC1 stock the day before.
+- Inventory turns (issues divided by average stock) and days on hand (365
+  divided by turns) show how lean the stock is. At Cedar Valley, turns
+  fell sharply in 2020 as PPE stock built up.
+- ABC classification sorts items by annual value: A items get the most
+  attention. Cycle counts find shrinkage, and an adjustment MSR brings
+  the book back to the shelf.
+- Medicines need lot numbers, expiry dates and first expiry, first out
+  picking.
+
+## Try it yourself
+
+1. Change the ICU pars to a daily refill ($T = 1$) with half a day of
+   safety stock. Which items get a smaller par? Run the week again. Does
+   any item run out before the next morning?
+2. Compute pars for the Emergency department (D110) at Fresno from 2019
+   usage. Which items does the ED stock that the ICU does not?
+3. Add a third preference card, for example a hip replacement, and add
+   three hip cases to tomorrow's schedule. Which items become short?
+4. Classify DC1's items by 2020 issued value instead of 2019. Which items
+   move from B to A, and why?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Owned stock | Items the hospital holds as an asset (1220, 1230) until they are issued |
+| Perpetual inventory | A stock record updated with every receipt and issue |
+| Par location | A shelf, room or cart that holds each item at a target quantity |
+| Par level | The quantity an item should have at a par location right after a refill |
+| Periodic count | Counting a par location at a fixed time to work out the refill |
+| Two-bin system (Kanban) | Two bins per item; an empty bin is the refill signal |
+| Safety stock | Extra stock that covers a busy day or a late delivery |
+| Preference card | A surgeon's list of supplies for one procedure |
+| Case cart | A cart picked with the supplies for one surgery |
+| Each | A single unit, such as one glove pair or one syringe |
+| Pack size | The number of eaches in one issue unit (box or case) |
+| Inventory turns | Annual issue value divided by average inventory value |
+| Days on hand | 365 divided by turns: how long the stock lasts |
+| ABC classification | Sorting items by annual value into A (80%), B (15%) and C (5%) |
+| Cycle count | Counting a few items every day instead of everything at once |
+| Shrinkage | Stock that is lost, damaged or stolen without a record |
+| Lot number | The number of one production run of a drug or product |
+| FEFO | First expiry, first out: pick the lot that expires first |

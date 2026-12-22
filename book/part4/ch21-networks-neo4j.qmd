@@ -1,0 +1,1375 @@
+# Supplier and item networks in Neo4j {#sec-ch21}
+
+**In this chapter**
+
+- Why some procurement questions are about links between rows, not about the rows themselves.
+- How to model suppliers, items, categories, locations and departments as a **property graph**.
+- How to build that graph from SQL queries, keep it in networkx and export it as CSV files for Neo4j.
+- How graph algorithms find single-source items, concentrated suppliers, bridge items and care areas.
+- How to remove a supplier from the graph and see which items and sites lose all supply.
+
+## One supplier, five items, four sites
+
+It is the last week of March 2020. The supply chain director at Cedar
+Valley Health gets a short message from Bluewater PPE Imports. The next
+container from overseas is late again. Nobody knows by how much.
+
+The director has three questions, and needs the answers in an hour.
+
+1. Which of our items come only from Bluewater?
+2. Which hospitals and clinics use those items, and how much do they use each week?
+3. Which departments run out first?
+
+The ERP has all the data. Purchase orders say who supplies what.
+Material service requests say which department asks for what, at which
+site. Yet no single report answers the three questions. Each answer is a
+**chain of links**: supplier to item, item to site, site to department.
+In SQL each link is one more join. In a graph each link is one step.
+
+In @sec-ch02 we built a first supply graph from the item master. It told
+us what *should* happen: each item has one preferred supplier. In this
+chapter we build the graph from what *did* happen, four years of
+purchase orders and material requests in the database from @sec-ch18.
+Then we answer the director's questions with graph algorithms, first in
+Python with networkx, then in **Neo4j**, a database made for graphs.
+
+## Why graphs for procurement
+
+Most of this book stores data in tables. A table is good at "list all
+POs from March" or "sum the spend by supplier". It is less good when the
+question is about how things are connected. Here are some questions a
+buyer asks every week.
+
+| Question | The links it follows |
+|---|---|
+| Which items depend on one supplier? | Supplier to item, counted from the item's side |
+| Which suppliers serve which sites? | Supplier to item to site |
+| Which items travel together? | Item to request to item |
+| If this supplier stops, who is hurt? | Supplier to item to site to department |
+| Which supplier holds the network together? | Every path between every pair of nodes |
+
+The last two questions have no fixed number of joins. That is the point
+where a graph starts to pay off.
+
+### The property graph model
+
+A **property graph** has three parts. You met the first two in @sec-ch02.
+
+- A **node** is a thing. Each node has a **label** that says what kind of
+  thing it is, such as `Supplier` or `Item`.
+- A **relationship** is a link between two nodes. It has a **type**, such
+  as `SUPPLIES`, and a direction.
+- A **property** is a fact stored on a node or a relationship, such as a
+  supplier's name or the spend on a `SUPPLIES` link.
+
+Neo4j writes labels in CamelCase and relationship types in capitals.
+We follow that habit, so the Python graph and the Neo4j graph look the
+same. Our model has five node labels and six relationship types.
+
+| Relationship | From | To | Properties | Built from |
+|---|---|---|---|---|
+| `SUPPLIES` | Supplier | Item | spend, po_count | PO lines |
+| `SHIPS_TO` | Supplier | Location | receipts | Receipts |
+| `ORDERED_FOR` | Item | Location | qty, lines | MSR lines, equipment PO lines |
+| `REQUESTS` | Department | Item | qty | MSR lines, equipment PO lines |
+| `BELONGS_TO` | Item | Category | none | Item master |
+| `CO_ORDERED` | Item | Item | weight | Pairs of items on the same MSR |
+
+A **Category** here is the UNSPSC **family**, the second level of the
+UNSPSC code from @sec-ch06. For example, exam gloves (42132203) belong to
+the family 42130000, "Medical apparel and textiles".
+
+```{mermaid}
+%%| label: fig-graph-model
+%%| fig-cap: "The property graph for Cedar Valley Health. Suppliers supply items and ship to locations. Items are ordered for locations, requested by departments and belong to a UNSPSC family. Items that appear on the same material request are linked by CO_ORDERED, with a weight."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    S["Supplier: supplier_id, name, state"] -- "SUPPLIES: spend, po_count" --> I["Item: item_id, description, critical"]
+    S -- "SHIPS_TO: receipts" --> L["Location: location, name, kind"]
+    I -- "ORDERED_FOR: qty, lines" --> L
+    D["Department: department, name"] -- "REQUESTS: qty" --> I
+    I -- BELONGS_TO --> C["Category: UNSPSC family code, title"]
+    I -- "CO_ORDERED: weight" --- I2["Item"]
+```
+
+Two choices in this model need a word.
+
+First, a relationship carries a **summary**, not every document. One
+`SUPPLIES` link from Bluewater to N95 respirators stands for every N95
+PO in four years. Its properties hold the total spend and the PO count. A
+graph with one node per PO line would also work, but it would have
+thousands of nodes and hide the shape we care about. Graph people call
+our choice an **aggregated graph**.
+
+Second, `CO_ORDERED` links two items, not an item and a document. The
+weight is the number of MSRs that hold both items. This is a
+**projection**: we take a two-kind graph (items and MSRs) and keep only
+one kind (items), with a link wherever two items shared a document.
+
+## Building the graph from SQL
+
+We start as in every part 4 chapter: connect to the database and make
+sure the simulated data is loaded. `ensure_loaded` skips the load when
+the tables are already there.
+
+```{python}
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import networkx as nx
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+from erp_p2p import unspsc_levels
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.sample_data import LOCATIONS, DEPARTMENTS, unspsc_codes
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 10)
+
+engine = get_engine()
+ensure_loaded(engine)
+print("Database:", engine.dialect.name)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The tables come from
+the simulation in @sec-ch17: four years of weekly material requests,
+purchase orders and receipts. The network has the shape of a real
+hospital group's supply chain. Most goods flow through one distribution
+center. Each department asks for the same basket of items every week.
+Each item has one preferred supplier, and one supplier ships from
+overseas. Real ERP data has the same shape, so everything in this
+chapter works on a real extract too. Real networks are just larger, with
+more suppliers per item.
+:::
+
+Before we write the `CO_ORDERED` query, we check which document can tell
+us that items travel together. A PO can only show it if a PO has more
+than one line.
+
+```{python}
+po_lines = query(engine, """
+    SELECT MAX(n) AS max_lines, AVG(n) AS avg_lines
+    FROM (SELECT po_id, COUNT(*) AS n FROM po_line GROUP BY po_id) t""")
+msr_lines = query(engine, """
+    SELECT MIN(n) AS min_lines, MAX(n) AS max_lines, AVG(n) AS avg_lines
+    FROM (SELECT msr_id, COUNT(*) AS n FROM msr_line GROUP BY msr_id) t""")
+print("Lines per PO: ", po_lines.round(1).to_dict("records")[0])
+print("Lines per MSR:", msr_lines.round(1).to_dict("records")[0])
+```
+
+Every PO in the simulation has exactly one line, as @sec-ch18 also
+found. DC1's planners put
+each item on its own PO. Real buyers often group several items from one
+supplier on one PO, and then POs do show items bought together. Here
+they cannot. MSRs can: a department asks
+for its whole weekly basket on one MSR.
+
+### Nodes
+
+The nodes come from the master tables. Suppliers and items are in the
+database. Locations and departments are small lists in the package. The
+UNSPSC family of each item comes from its commodity code.
+
+```{python}
+suppliers = query(engine, """
+    SELECT supplier_id, name, city, state FROM suppliers ORDER BY supplier_id""")
+items = query(engine, """
+    SELECT item_id, description, category, unspsc, critical, stocked
+    FROM items ORDER BY item_id""")
+items["critical"] = items.critical.astype(bool)
+items["family"] = items.unspsc.astype(str).map(lambda c: unspsc_levels(c)["family"])
+
+titles = unspsc_codes().set_index("code").title
+families = (items[["family"]].drop_duplicates().sort_values("family")
+            .assign(title=lambda d: d.family.map(titles)))
+print(len(suppliers), "suppliers,", len(items), "items,", len(families), "UNSPSC families")
+families.head(4)
+```
+
+The `critical` column is a true boolean in Postgres and a 0 or 1 in
+SQLite. `astype(bool)` makes both the same in pandas.
+
+### Relationships
+
+Each relationship is one `GROUP BY` query. The SQL is plain and runs on
+both SQLite and Postgres. We add `ORDER BY` to every query. The graph
+algorithms are deterministic for a given input order, so the same order
+gives the same answers on both databases.
+
+```{python}
+supplies = query(engine, """
+    SELECT h.supplier_id, l.item_id,
+           SUM(l.amount) AS spend, COUNT(DISTINCT h.po_id) AS po_count
+    FROM po_line l JOIN po_header h ON h.po_id = l.po_id
+    GROUP BY h.supplier_id, l.item_id
+    ORDER BY h.supplier_id, l.item_id""")
+ships_to = query(engine, """
+    SELECT h.supplier_id, r.location, COUNT(*) AS receipts
+    FROM receipt_header r JOIN po_header h ON h.po_id = r.po_id
+    GROUP BY h.supplier_id, r.location
+    ORDER BY h.supplier_id, r.location""")
+print(len(supplies), "SUPPLIES rows,", len(ships_to), "SHIPS_TO rows")
+ships_to
+```
+
+Seven suppliers ship to DC1. Tri-County Biomedical Equipment ships only
+to the two hospitals, because large equipment goes straight to the
+floor. Valley Medical Distributors does both: stocked items to DC1, and
+wheelchairs straight to the hospitals.
+
+The next two relationships say where items go and who asks for them.
+Stocked items reach a site on an MSR from DC1. Equipment reaches a site
+on a PO line with that site as its location. A `UNION ALL` puts both in
+one result.
+
+```{python}
+ordered_for = query(engine, """
+    SELECT l.item_id, h.to_location AS location, SUM(l.qty) AS qty, COUNT(*) AS lines
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    GROUP BY l.item_id, h.to_location
+    UNION ALL
+    SELECT item_id, location, SUM(qty) AS qty, COUNT(*) AS lines
+    FROM po_line WHERE location <> 'DC1'
+    GROUP BY item_id, location
+    ORDER BY item_id, location""")
+requests = query(engine, """
+    SELECT h.department, l.item_id, SUM(l.qty) AS qty
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    GROUP BY h.department, l.item_id
+    UNION ALL
+    SELECT department, item_id, SUM(qty) AS qty
+    FROM po_line WHERE location <> 'DC1'
+    GROUP BY department, item_id
+    ORDER BY department, item_id""")
+print(len(ordered_for), "ORDERED_FOR rows,", len(requests), "REQUESTS rows")
+```
+
+The last query builds `CO_ORDERED`. It is a **self-join**: the table
+`msr_line` joins to itself on the same `msr_id`. The condition
+`a.item_id < b.item_id` keeps each pair once and drops an item paired
+with itself.
+
+```{python}
+co_ordered = query(engine, """
+    SELECT a.item_id AS item_a, b.item_id AS item_b, COUNT(*) AS weight
+    FROM msr_line a JOIN msr_line b
+      ON a.msr_id = b.msr_id AND a.item_id < b.item_id
+    GROUP BY a.item_id, b.item_id
+    ORDER BY a.item_id, b.item_id""")
+print(len(co_ordered), "item pairs share at least one MSR")
+co_ordered.sort_values("weight", ascending=False).head(3)
+```
+
+A self-join can grow fast. An MSR with $n$ lines gives
+$n(n-1)/2$ pairs. Our largest MSR has 19 lines, so 171 pairs. A real
+hospital MSR can have a hundred lines, and a real year has many
+thousands of MSRs. On real data, run this query for one year at a time,
+or in the database overnight.
+
+### The graph in networkx
+
+Now we put it all in one networkx `DiGraph`. Every node gets a `label`
+and a `name`. Every edge gets a `rel` (the relationship type) and its
+properties. This mirrors the Neo4j model, so the same questions read the
+same way in both.
+
+```{python}
+G = nx.DiGraph()
+for r in suppliers.itertuples():
+    G.add_node(r.supplier_id, label="Supplier", name=r.name, state=r.state)
+for r in items.itertuples():
+    G.add_node(r.item_id, label="Item", name=r.description,
+               category=r.category, critical=r.critical)
+for r in families.itertuples():
+    G.add_node(r.family, label="Category", name=r.title)
+for r in LOCATIONS.itertuples():
+    G.add_node(r.location, label="Location", name=r.name, kind=r.kind)
+dept_name = DEPARTMENTS.set_index("department").name
+for d in sorted(requests.department.unique()):
+    G.add_node(d, label="Department", name=dept_name[d])
+
+for r in supplies.itertuples():
+    G.add_edge(r.supplier_id, r.item_id, rel="SUPPLIES", spend=r.spend, po_count=r.po_count)
+for r in ships_to.itertuples():
+    G.add_edge(r.supplier_id, r.location, rel="SHIPS_TO", receipts=r.receipts)
+for r in ordered_for.itertuples():
+    G.add_edge(r.item_id, r.location, rel="ORDERED_FOR", qty=r.qty, lines=r.lines)
+for r in requests.itertuples():
+    G.add_edge(r.department, r.item_id, rel="REQUESTS", qty=r.qty)
+for r in items.itertuples():
+    G.add_edge(r.item_id, r.family, rel="BELONGS_TO")
+print(G.number_of_nodes(), "nodes,", G.number_of_edges(), "edges")
+print(pd.Series(dict(G.nodes(data="label"))).value_counts().to_dict())
+print(pd.Series([d["rel"] for _, _, d in G.edges(data=True)]).value_counts().to_dict())
+```
+
+Only seven departments appear. Supply Chain (D410) buys for DC1, so its
+POs show up as `SUPPLIES`, not as requests. Administration (D900) asks
+for nothing in our data.
+
+`CO_ORDERED` goes in a second graph, `C`. It is undirected, because
+"bought together" works both ways. We add every item as a node first, so
+items that never share an MSR stay in the graph as lonely nodes.
+
+```{python}
+C = nx.Graph()
+C.add_nodes_from((r.item_id, {"name": r.description}) for r in items.itertuples())
+C.add_weighted_edges_from(co_ordered[["item_a", "item_b", "weight"]].itertuples(index=False))
+print(C.number_of_nodes(), "items,", C.number_of_edges(), "CO_ORDERED links")
+print("Items with no CO_ORDERED link:", sorted(n for n in C if C.degree(n) == 0))
+```
+
+The five lonely items are the equipment items. They are bought on
+requisitions and never appear on an MSR. Keep this in mind for the
+ventilator question later.
+
+### Export CSV files for Neo4j
+
+Neo4j can read CSV files with its `LOAD CSV` command. We write one file
+per node label and one per relationship type. In the book we write to a
+temporary folder, so the book's own folder stays clean. On your machine,
+write to the `import` folder of your Neo4j server.
+
+```{python}
+export = Path(tempfile.mkdtemp()) / "graph_export"
+export.mkdir()
+files = {
+    "suppliers.csv": suppliers, "items.csv": items, "categories.csv": families,
+    "locations.csv": LOCATIONS, "departments.csv": DEPARTMENTS,
+    "supplies.csv": supplies, "ships_to.csv": ships_to,
+    "ordered_for.csv": ordered_for, "requests.csv": requests,
+    "belongs_to.csv": items[["item_id", "family"]], "co_ordered.csv": co_ordered,
+}
+for name, frame in files.items():
+    frame.to_csv(export / name, index=False)
+print(sorted(p.name for p in export.iterdir()))
+```
+
+The Cypher below loads two of these files. **Cypher** is Neo4j's query
+language. It draws patterns with brackets and arrows:
+`(s:Supplier)-[:SUPPLIES]->(i:Item)` means "a node `s` with label
+Supplier, linked by a SUPPLIES relationship to a node `i` with label
+Item". `MERGE` means "find this, or create it if it is missing", so you
+can run the load twice without making copies.
+
+```cypher
+CREATE CONSTRAINT supplier_id IF NOT EXISTS FOR (s:Supplier) REQUIRE s.supplier_id IS UNIQUE;
+CREATE CONSTRAINT item_id IF NOT EXISTS FOR (i:Item) REQUIRE i.item_id IS UNIQUE;
+
+LOAD CSV WITH HEADERS FROM 'file:///suppliers.csv' AS row
+MERGE (s:Supplier {supplier_id: row.supplier_id})
+  SET s.name = row.name, s.city = row.city, s.state = row.state;
+
+LOAD CSV WITH HEADERS FROM 'file:///supplies.csv' AS row
+MATCH (s:Supplier {supplier_id: row.supplier_id})
+MATCH (i:Item {item_id: row.item_id})
+MERGE (s)-[r:SUPPLIES]->(i)
+  SET r.spend = toFloat(row.spend), r.po_count = toInteger(row.po_count);
+```
+
+`LOAD CSV` reads every value as text. That is why the query wraps
+numbers in `toFloat` and `toInteger`. The other files follow the same
+pattern. A full loader script with all eleven files is a good exercise.
+
+### A first look at the network
+
+Before we run any algorithm, we draw the supply side: suppliers on the
+left, items in the middle, locations on the right. We place items next
+to their supplier, so the picture has few crossing lines. We label only
+suppliers and locations. Items are dots, coloured by category.
+
+```{python}
+CAT_COLOUR = {"Paper and Janitorial": GREY, "Cleaning and Disinfecting": TEAL, "PPE": BLUE,
+              "Medical-Surgical": NAVY, "Respiratory": AMBER, "Equipment": RED,
+              "Pharmacy": "#7b5ea7"}
+
+def layered_pos(columns, gap=1.0):
+    """Place lists of nodes in columns, centred top to bottom."""
+    pos = {}
+    for x, col in enumerate(columns):
+        for k, n in enumerate(col):
+            pos[n] = (x, ((len(col) - 1) / 2 - k) * gap)
+    return pos
+
+sup_order = list(suppliers.supplier_id)
+item_order = [i for s in sup_order for i in G.successors(s) if G.nodes[i]["label"] == "Item"]
+loc_order = ["DC1", "FRE", "SAC", "BAK", "MOD"]
+pos = layered_pos([sup_order, item_order, loc_order])
+pos.update({n: (x, y * 33 / 8) for n, (x, y) in pos.items() if n in sup_order})
+pos.update({n: (x, y * 33 / 5) for n, (x, y) in pos.items() if n in loc_order})
+```
+
+```{python}
+#| label: fig-supply-network
+#| fig-cap: "Cedar Valley Health's supply network, built from four years of POs and MSRs. Line width on the left shows spend. Every item (dot) has exactly one line coming in from the left: one supplier. Most items reach all four sites. Equipment (red) reaches only the two hospitals."
+S = G.edge_subgraph([(u, v) for u, v, d in G.edges(data=True)
+                     if d["rel"] in ("SUPPLIES", "ORDERED_FOR")])
+spend = np.array([G.edges[u, v]["spend"] for u, v in S.edges() if u in sup_order])
+fig, ax = plt.subplots(figsize=(9, 7))
+nx.draw_networkx_edges(S, pos, edgelist=[e for e in S.edges() if e[0] in sup_order],
+                       width=0.4 + 5 * spend / spend.max(), edge_color="#9fb3c8",
+                       arrows=False, ax=ax)
+nx.draw_networkx_edges(S, pos, edgelist=[e for e in S.edges() if e[0] not in sup_order],
+                       width=0.3, edge_color="#d5dee8", arrows=False, ax=ax)
+nx.draw_networkx_nodes(S, pos, nodelist=item_order, node_size=40, ax=ax,
+                       node_color=[CAT_COLOUR[G.nodes[i]["category"]] for i in item_order])
+nx.draw_networkx_nodes(S, pos, nodelist=sup_order, node_color=NAVY, node_size=120, ax=ax)
+nx.draw_networkx_nodes(S, pos, nodelist=[n for n in loc_order if n in S], node_color=AMBER,
+                       node_size=120, ax=ax)
+for n in sup_order:
+    ax.text(pos[n][0] - 0.05, pos[n][1], G.nodes[n]["name"], ha="right", va="center", fontsize=8)
+for n in loc_order:
+    if n in S:
+        ax.text(pos[n][0] + 0.05, pos[n][1], f"{n} {G.nodes[n]['name']}", ha="left",
+                va="center", fontsize=8)
+ax.legend(handles=[Patch(color=c, label=k) for k, c in CAT_COLOUR.items()],
+          loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=4, fontsize=8)
+ax.set_title("Suppliers, items and sites")
+ax.margins(x=0.45)
+ax.axis("off")
+plt.show()
+```
+
+DC1 is not on the picture, because no item is ordered *for* DC1. DC1
+receives goods (`SHIPS_TO`) and sends them on with MSRs. The picture
+already answers part of the director's first question. Each item has
+one line from the left. But "it looks that way" is not an answer. We
+want a query.
+
+## Question 1: which items have only one supplier?
+
+An item with only one supplier is a **single-source item**. In graph
+words, we count the `SUPPLIES` relationships that come *into* each item
+node. This count is the item's **in-degree** for that relationship type.
+
+```{python}
+def suppliers_of(graph, item):
+    return [s for s in graph.predecessors(item) if graph.edges[s, item]["rel"] == "SUPPLIES"]
+
+n_sources = pd.Series({i: len(suppliers_of(G, i)) for i in items.item_id}, name="suppliers")
+print(n_sources.value_counts().rename_axis("suppliers per item").to_dict())
+single = items.set_index("item_id").loc[n_sources[n_sources == 1].index]
+print(f"{len(single)} single-source items, {single.critical.sum()} of them critical")
+```
+
+Every item is single-source. This matches the item master from
+@sec-ch02. Now we know it is also what really happened: in four years,
+no buyer placed even one PO with a second supplier.
+
+The same question in Cypher. Neo4j collects the suppliers of each item
+into a list, and keeps items whose list has one entry.
+
+```cypher
+MATCH (s:Supplier)-[:SUPPLIES]->(i:Item)
+WITH i, collect(s.name) AS suppliers
+WHERE size(suppliers) = 1
+RETURN i.item_id, i.description, suppliers[0] AS only_supplier
+ORDER BY i.item_id;
+```
+
+A single-source item is not always a problem. A buyer may be able to
+switch to a similar item from another supplier. The UNSPSC family gives
+a first hint. If two items in the same family come from different
+suppliers, a substitute may exist in the family. If the whole family
+comes from one supplier, it is harder. We walk two steps for each family:
+family back to its items, items back to their suppliers.
+
+```{python}
+rows = []
+for fam in families.family:
+    fam_items = [i for i in G.predecessors(fam)]
+    fam_sups = {s for i in fam_items for s in suppliers_of(G, i)}
+    rows.append({"family": fam, "title": G.nodes[fam]["name"], "items": len(fam_items),
+                 "suppliers": len(fam_sups),
+                 "supplier_names": ", ".join(sorted(G.nodes[s]["name"].split()[0] for s in fam_sups))})
+fam_risk = pd.DataFrame(rows).sort_values(["suppliers", "items"], ascending=[True, False])
+print((fam_risk.suppliers == 1).sum(), "of", len(fam_risk), "families have one supplier")
+fam_risk.head(6)
+```
+
+Most families depend on a single supplier. A few have two or more, so a
+buyer has somewhere to start looking. The family with N95 respirators
+has only Bluewater. A family view is a hint, not a promise. A surgical
+gown cannot replace an isolation gown just because they share a family.
+Clinical staff decide what is a safe substitute.
+
+## Question 2: how concentrated is our spend?
+
+**Supplier concentration** asks how much of our business sits with few
+suppliers. Two graph numbers help.
+
+- The **degree** of a supplier node counts its `SUPPLIES` links: how many
+  items it ships.
+- The **weighted degree** adds up a property on those links instead of
+  counting them. With `spend` as the weight, it is the supplier's total
+  spend.
+
+One number sums up concentration for the whole network: the
+**Herfindahl-Hirschman Index (HHI)**. Competition regulators use it to
+measure how concentrated a market is. Buyers use it for their own spend.
+
+$$
+\text{HHI} = \sum_{s=1}^{n} \left(100 \cdot \frac{w_s}{W}\right)^2
+$$
+
+- $n$ is the number of suppliers.
+- $w_s$ is the weighted degree (spend) of supplier $s$.
+- $W = \sum_s w_s$ is the total spend.
+- $100 \cdot w_s / W$ is the supplier's share in percent.
+
+The HHI runs from near 0 (many tiny suppliers) to 10,000 (one supplier
+gets everything). With $n$ equal suppliers it is $10{,}000 / n$.
+Regulators draw the line for a "highly concentrated" market somewhere
+between about 1,800 and 2,500, depending on the country and the year.
+For a buyer, the number is most useful to compare over time and between
+categories.
+
+```{python}
+conc = pd.DataFrame({
+    "name": [G.nodes[s]["name"] for s in sup_order],
+    "items": [G.out_degree(s) - sum(1 for t in G.successors(s) if G.nodes[t]["label"] == "Location")
+              for s in sup_order],
+    "critical_items": [sum(G.nodes[i]["critical"] for i in G.successors(s)
+                           if G.nodes[i]["label"] == "Item") for s in sup_order],
+    "spend": [sum(d["spend"] for _, _, d in G.out_edges(s, data=True) if d["rel"] == "SUPPLIES")
+              for s in sup_order],
+}, index=sup_order).sort_values("spend", ascending=False)
+conc["share_pct"] = 100 * conc.spend / conc.spend.sum()
+hhi = (conc.share_pct ** 2).sum()
+print(f"HHI of spend: {hhi:,.0f}  (8 equal suppliers would give {10_000 / 8:,.0f})")
+conc.style.format({"spend": "${:,.0f}", "share_pct": "{:.1f}%"})
+```
+
+The HHI is well above the value for eight equal suppliers, and inside
+the grey zone where regulators start to worry. Spend is not spread
+evenly, yet no single supplier takes most of it.
+
+Look at the top row, though. Bluewater is the largest supplier by spend,
+with about 30% of all dollars, from only five items. Part of the reason
+is the price spikes of @sec-ch17: PPE prices rose sharply in 2020, and
+glove prices again in 2021. Three of those five items are critical. So
+the biggest share of our money and three critical items sit with one
+importer, the overseas supplier whose lead times grow most in a wave.
+Concentration of *spend* and concentration of *risk* are related, but
+they are not the same question. The HHI looks only at dollars. That is
+why the director asked about items and sites.
+
+In Cypher, degree and weighted degree are a `count` and a `sum` over the
+pattern.
+
+```cypher
+MATCH (s:Supplier)-[r:SUPPLIES]->(i:Item)
+RETURN s.name AS supplier, count(i) AS items,
+       sum(CASE WHEN i.critical THEN 1 ELSE 0 END) AS critical_items,
+       round(sum(r.spend)) AS spend
+ORDER BY spend DESC;
+```
+
+## Question 3: who holds the network together?
+
+Degree only looks at a node's own links. Some nodes matter because of
+where they sit. Two classic measures look at the whole graph.
+
+**Betweenness centrality** asks: how often does a node sit on the
+shortest path between two other nodes? A node with high betweenness is
+a **bridge**. Take it away, and other nodes are cut off or must take a
+longer way round.
+
+$$
+B(v) = \sum_{s \ne v \ne t} \frac{\sigma_{st}(v)}{\sigma_{st}}
+$$
+
+- $B(v)$ is the betweenness of node $v$.
+- $s$ and $t$ run over all pairs of other nodes.
+- $\sigma_{st}$ is the number of shortest paths from $s$ to $t$.
+- $\sigma_{st}(v)$ is the number of those paths that pass through $v$.
+
+networkx divides $B(v)$ by the number of pairs, so values run from 0 to 1.
+
+**Eigenvector centrality** asks: is a node linked to other important
+nodes? A node's score is the sum of its neighbours' scores, scaled.
+
+$$
+x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u
+$$
+
+- $x_v$ is the score of node $v$.
+- $N(v)$ is the set of neighbours of $v$.
+- $\lambda$ is a constant (the largest eigenvalue of the adjacency
+  matrix), which keeps the scores from growing without end.
+
+Like PageRank, it uses scores on both sides, so networkx solves it by
+repeating the sum until the scores stop changing.
+
+We run both on an undirected view of the **flow** relationships:
+`SUPPLIES`, `SHIPS_TO`, `ORDERED_FOR` and `REQUESTS`. We leave out
+`BELONGS_TO`. A category is a label on items, not a path that goods
+travel. If we kept it, two unrelated items in one family would look
+close. Direction does not matter here: a bridge is a bridge whichever
+way the goods flow.
+
+```{python}
+FLOW = ("SUPPLIES", "SHIPS_TO", "ORDERED_FOR", "REQUESTS")
+U = G.edge_subgraph([(u, v) for u, v, d in G.edges(data=True) if d["rel"] in FLOW]).to_undirected()
+cent = pd.DataFrame({
+    "label": pd.Series(dict(U.nodes(data="label"))),
+    "name": pd.Series(dict(U.nodes(data="name"))),
+    "degree": pd.Series(dict(U.degree())),
+    "betweenness": pd.Series(nx.betweenness_centrality(U)),
+    "eigenvector": pd.Series(nx.eigenvector_centrality(U, max_iter=1000)),
+})
+print(U.number_of_nodes(), "nodes in the flow view")
+cent.sort_values("betweenness", ascending=False).head(6).round(3)
+```
+
+The two hospitals come first, then a few departments and the clinics.
+That is a useful sanity check. Fresno and Sacramento are where almost
+every item, every department and every supplier meet. A centrality
+measure that put a minor item at the top would make us doubt the graph.
+
+The interesting part is the ranking *within* each label. First the
+suppliers.
+
+```{python}
+(cent[cent.label == "Supplier"].sort_values("betweenness", ascending=False)
+ [["name", "degree", "betweenness", "eigenvector"]].round(3))
+```
+
+Valley Medical Distributors has the highest betweenness. It ships the
+most items, and it is the only supplier that ships both to DC1 and
+straight to the hospitals. Clearbrook comes next, because its cleaning
+goods go to every department. Bluewater is third. Tri-County has the
+lowest betweenness but the third highest eigenvector score. It has few
+links, but they go straight to the two hospitals, the most central
+nodes of all.
+
+Now the items.
+
+```{python}
+item_cent = cent[cent.label == "Item"]
+top_b = item_cent.sort_values("betweenness", ascending=False).head(6)
+top_e = item_cent.sort_values("eigenvector", ascending=False).head(6)
+print("Top items by betweenness:")
+print(top_b[["name", "betweenness"]].round(4).to_string())
+print("\nTop items by eigenvector centrality:")
+print(top_e[["name", "eigenvector"]].round(4).to_string())
+```
+
+The two lists tell different stories, and both are useful.
+
+- **Betweenness** puts the surgical gloves and gowns first. They are
+  the only links between Surgery and the rest of the network. Surgery
+  asks DC1 for nothing else. If those two items fail, Surgery has no
+  other supply link at all. A bridge item is a lifeline for one
+  department. The three pharmacy items play the same role for Pharmacy.
+  The pulse oximeter sensors come in between. They are the only item
+  that links Harborview Surgical Supply to the clinical departments
+  outside Surgery.
+- **Eigenvector** puts the cleaning items first. Every clinical department
+  and Environmental Services asks for them. They sit in the dense core of
+  the network. If they fail, almost everyone notices at once.
+
+Notice what centrality does *not* know. It does not know that an N95
+respirator protects a nurse's life and a box of facial tissues does not.
+Centrality measures **structure**. It finds the places to look. The
+`critical` flag, the stock levels and the people who use the items
+decide what matters. That is why the what-if section later measures the
+damage directly.
+
+Neo4j does not compute centrality in plain Cypher. It uses the free
+**Graph Data Science (GDS)** library. You first **project** a graph: copy
+the nodes and relationships you want into memory, with the direction you
+want. Then you run an algorithm on the projection.
+
+```cypher
+CALL gds.graph.project('supply',
+  ['Supplier', 'Item', 'Location', 'Department'],
+  {SUPPLIES:    {orientation: 'UNDIRECTED'},
+   SHIPS_TO:    {orientation: 'UNDIRECTED'},
+   ORDERED_FOR: {orientation: 'UNDIRECTED'},
+   REQUESTS:    {orientation: 'UNDIRECTED'}});
+
+CALL gds.betweenness.stream('supply') YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS n, score
+WHERE n:Supplier
+RETURN n.name AS supplier, score ORDER BY score DESC;
+
+CALL gds.eigenvector.stream('supply', {maxIterations: 1000}) YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS n, score
+WHERE n:Item
+RETURN n.description AS item, score ORDER BY score DESC LIMIT 6;
+```
+
+GDS does not divide betweenness by the number of pairs, and it scales
+eigenvector scores in its own way. So the numbers differ from networkx.
+The order of the nodes is what to compare, and it should match.
+
+## Question 4: what goes with a ventilator?
+
+The first edition asked a question that sounds simple: which items go
+with ventilators? When a hospital buys more ventilators, what else must
+it buy? @sec-ch18 answered it with SQL. It looked for other
+requisitions at the same site in the same month, and found other
+equipment. It also noted the catch: supplies such as HME filters come
+through DC1 on their own schedule, so no key links them to a ventilator
+order.
+
+We saw the same catch in the graph. Ventilators never appear on an MSR.
+They are equipment, bought on requisitions, one per PO. So in the
+`CO_ORDERED` graph they are lonely nodes. No document links a ventilator
+to an oxygen mask.
+
+The graph has another way. A ventilator is requested by a department.
+That department also requests other items. So the items that "go with" a
+ventilator are two steps away: ventilator, back to its department,
+forward to the department's other items. In SQL this is a join through
+two tables. In a graph it is a two-hop walk.
+
+```{python}
+VENTS = ["ITM-50001", "ITM-50002"]
+vent_depts = sorted({d for v in VENTS for d in G.predecessors(v)
+                     if G.nodes[d]["label"] == "Department"})
+print("Departments that request ventilators:", {d: G.nodes[d]["name"] for d in vent_depts})
+
+rows = []
+for i in items.item_id:
+    if i in VENTS or G.nodes[i]["category"] == "Equipment":
+        continue
+    req = {d: G.edges[d, i]["qty"] for d in G.predecessors(i) if G.nodes[d]["label"] == "Department"}
+    vent_qty = sum(q for d, q in req.items() if d in vent_depts)
+    if vent_qty > 0:
+        rows.append({"item_id": i, "description": G.nodes[i]["name"], "vent_dept_qty": vent_qty,
+                     "share_vent_depts": vent_qty / sum(req.values())})
+with_vents = pd.DataFrame(rows).sort_values(["share_vent_depts", "vent_dept_qty"], ascending=False)
+print(len(with_vents), "items are two hops from a ventilator")
+with_vents.head(6).style.format({"vent_dept_qty": "{:,.0f}", "share_vent_depts": "{:.0%}"})
+```
+
+The walk finds every item that Emergency and Intensive Care ask for. That
+is a long list, so we rank it. `share_vent_depts` is the share of an
+item's total requests that comes from the ventilator departments. Oxygen
+masks and ventilator HME filters come out on top: these two departments
+ask for all of them. An **HME filter** (heat and moisture exchanger)
+sits in the breathing circuit between the ventilator and the patient.
+It warms and wets the air. A ventilator needs a steady flow of them.
+Exam gloves and cleaning items also appear, but other departments use
+them too, so their share is lower.
+
+This ranking is a simple version of **lift**, an idea from market basket
+analysis. It asks how much more an item goes with the ventilator
+departments than with everyone. Chapter 24 measures items bought
+together properly, with support, confidence and lift.
+
+The Cypher version reads almost like the sentence. First collect the
+ventilator departments. Then sum each item's requests, once for those
+departments and once for all.
+
+```cypher
+MATCH (v:Item)<-[:REQUESTS]-(d:Department)
+WHERE v.item_id IN ['ITM-50001', 'ITM-50002']
+WITH collect(DISTINCT d) AS vent_depts
+MATCH (d:Department)-[r:REQUESTS]->(other:Item)
+WHERE other.category <> 'Equipment'
+WITH other, vent_depts,
+     sum(CASE WHEN d IN vent_depts THEN r.qty ELSE 0 END) AS vent_qty,
+     sum(r.qty) AS total_qty
+WHERE vent_qty > 0
+RETURN other.description AS item, vent_qty,
+       round(100.0 * vent_qty / total_qty) AS pct_from_vent_depts
+ORDER BY pct_from_vent_depts DESC, vent_qty DESC LIMIT 6;
+```
+
+A picture of this neighbourhood is called an **ego graph**: one node
+(the "ego") and everything within a few steps. We draw the two
+ventilators, their departments and the items those departments request.
+Darker items depend more on the ventilator departments. We sort the
+items by that share and label only the top four, so the picture stays
+readable.
+
+```{python}
+#| label: fig-ventilator-neighbourhood
+#| fig-cap: "The two-hop neighbourhood of the ventilators. Each ventilator (red) links to the department that requests it (navy). Each department requests the same 19 supply items. Darker dots are items that mostly these two departments request. Oxygen masks and HME filters depend on them completely."
+share = with_vents.set_index("item_id").share_vent_depts.sort_values(ascending=False)
+ego = G.subgraph(VENTS + vent_depts + list(share.index))
+pos_e = layered_pos([["ITM-50002", "ITM-50001"], vent_depts, list(share.index)])
+for n in VENTS + vent_depts:
+    pos_e[n] = (pos_e[n][0], pos_e[n][1] * 4)
+fig, ax = plt.subplots(figsize=(8, 6.5))
+nx.draw_networkx_edges(ego, pos_e, edge_color="#c9d6e2", width=0.7, arrows=False, ax=ax)
+nx.draw_networkx_nodes(ego, pos_e, nodelist=VENTS, node_color=RED, node_size=220, ax=ax)
+nx.draw_networkx_nodes(ego, pos_e, nodelist=vent_depts, node_color=NAVY, node_size=220, ax=ax)
+nx.draw_networkx_nodes(ego, pos_e, nodelist=list(share.index), node_size=80, ax=ax,
+                       edgecolors=NAVY, linewidths=0.5,
+                       node_color=[share[i] for i in share.index], cmap="Blues", vmin=0, vmax=1)
+for n in VENTS + vent_depts:
+    ax.text(pos_e[n][0], pos_e[n][1] + 0.9, G.nodes[n]["name"], ha="center", fontsize=8)
+for n in share.index[:4]:
+    ax.text(pos_e[n][0] + 0.06, pos_e[n][1], f"{G.nodes[n]['name'].split(',')[0]} ({share[n]:.0%})",
+            va="center", fontsize=8)
+ax.set_title("What goes with a ventilator? Two steps through the department")
+ax.margins(x=0.3)
+ax.axis("off")
+plt.show()
+```
+
+Two hops through a department is a rough guess. It says "used in the
+same place", not "used on the same patient". A real hospital would also
+use clinical data, such as which items are charged to ventilated
+patients. Still, it is a good first answer from purchasing data alone,
+and it came from the shape of the graph, not from any document that
+names both items.
+
+## Question 5: paths and islands
+
+Two more basic graph tools answer everyday questions.
+
+A **shortest path** is the chain with the fewest steps between two nodes.
+The director's first question was really a path question: how does a
+Bluewater item reach the Kern Family Clinic? On the directed graph, the
+path must follow the arrows.
+
+```{python}
+path = nx.shortest_path(G, "SUP-0105", "BAK")
+print(" -> ".join(f"{n} ({G.nodes[n]['name']})" for n in path))
+print("Relationships:", [G.edges[a, b]["rel"] for a, b in zip(path, path[1:])])
+```
+
+In Cypher, `shortestPath` takes a pattern with a variable length. The
+`*` means "any number of relationships", and the arrow keeps the
+direction.
+
+```cypher
+MATCH p = shortestPath(
+  (s:Supplier {supplier_id: 'SUP-0105'})-[*]->(l:Location {location: 'BAK'}))
+RETURN [n IN nodes(p) | coalesce(n.name, n.description)] AS route,
+       [r IN relationships(p) | type(r)] AS rels;
+```
+
+A **connected component** is a group of nodes that can all reach each
+other, and that has no link to any node outside. On the `CO_ORDERED`
+graph, a component is a group of items that are linked, directly or
+through others, by shared MSRs.
+
+```{python}
+comps = sorted(nx.connected_components(C), key=len, reverse=True)
+for k, comp in enumerate(comps, 1):
+    names = sorted(C.nodes[i]["name"].split(",")[0] for i in comp)
+    print(f"Component {k}: {len(comp):>2} items  {', '.join(names[:4])}{' ...' if len(comp) > 4 else ''}")
+```
+
+There is one large component and seven small islands. Surgery's two items
+form one island: no MSR has a surgical glove and a syringe together.
+Pharmacy's three drugs form another. Each equipment item is an island on
+its own. Islands are a quick data check. If you expect two items to be
+linked and they sit on different islands, either the business keeps them
+apart on purpose, or a department is ordering in an unusual way.
+
+In GDS, components are called **weakly connected components (WCC)**.
+
+```cypher
+CALL gds.graph.project('baskets', 'Item',
+  {CO_ORDERED: {orientation: 'UNDIRECTED', properties: 'weight'}});
+
+CALL gds.wcc.stream('baskets') YIELD nodeId, componentId
+RETURN componentId, count(*) AS items,
+       collect(gds.util.asNode(nodeId).description)[0..4] AS examples
+ORDER BY items DESC;
+```
+
+## Question 6: communities of items
+
+The large component holds 23 items. Is it one blob, or are there groups
+inside? A **community** is a set of nodes with many links inside the set
+and few links to the outside. Finding them is called **community
+detection**.
+
+The most popular method is **Louvain**, named after the Belgian
+university where it was made. It tries to raise a score called
+**modularity**: the weight of links inside communities minus the weight
+we would expect by chance.
+
+$$
+Q = \frac{1}{2m} \sum_{u,v} \left( A_{uv} - \frac{k_u k_v}{2m} \right) \delta(c_u, c_v)
+$$
+
+- $Q$ is the modularity, between $-0.5$ and $1$. Higher is better.
+- $A_{uv}$ is the weight of the link between items $u$ and $v$ (0 if none).
+- $k_u$ is the weighted degree of $u$: the sum of its link weights.
+- $m$ is the total weight of all links.
+- $k_u k_v / 2m$ is the weight we would expect between $u$ and $v$ if links
+  were spread at random.
+- $\delta(c_u, c_v)$ is 1 when $u$ and $v$ are in the same community, else 0.
+
+Louvain starts with every node in its own community. It moves single
+nodes to the neighbour community that raises $Q$ most. Then it merges
+each community into one node and repeats. The order in which it visits
+nodes is random, so we fix the `seed` to get the same answer every time.
+
+We run it on the items that have at least one `CO_ORDERED` link, using
+the weights.
+
+```{python}
+C_linked = C.subgraph([n for n in C if C.degree(n) > 0])
+communities = nx.community.louvain_communities(C_linked, weight="weight", seed=42)
+communities = sorted(communities, key=lambda c: (-len(c), min(c)))
+Q = nx.community.modularity(C_linked, communities, weight="weight")
+print(f"{len(communities)} communities, modularity Q = {Q:.3f}")
+
+community_of = {i: k for k, comm in enumerate(communities, 1) for i in comm}
+dept_items = requests.groupby("department").item_id.apply(set)
+for k, comm in enumerate(communities, 1):
+    depts = [dept_name[d] for d, its in dept_items.items() if its & comm]
+    cats = sorted({G.nodes[i]["category"] for i in comm})
+    print(f"Community {k}: {len(comm):>2} items | categories: {', '.join(cats)}")
+    print(f"             requested by: {', '.join(depts)}")
+```
+
+Louvain finds four communities, and each one is a **care area**.
+
+1. The patient care basket: gloves, masks, gowns, syringes, IV supplies
+   and respiratory items. Emergency, Intensive Care, Inpatient Nursing
+   and Outpatient Clinics ask for them every week.
+2. The housekeeping basket: paper goods and cleaning supplies, the
+   items of Environmental Services.
+3. Pharmacy's three drugs.
+4. Surgery's sterile gloves and gowns.
+
+Nobody told the algorithm about departments. It found these groups from
+the items alone.
+
+The modularity is small, though. The reason is the cleaning items.
+Every clinical department asks for them too, so they have strong links
+into the patient care basket as well as to the paper goods. Louvain had
+to put them on one side, and chose housekeeping. A low $Q$ is a warning:
+the split between the two large communities is real, but not sharp. The
+two islands, Surgery and Pharmacy, are sharp. They have no links to
+anything else. This is the main use of communities in procurement. On a
+real item master with thousands of items, communities show which items
+form natural groups. Buyers use them to plan category contracts, to
+design par locations (@sec-ch15) and to spot items that sit in an odd
+group.
+
+```{python}
+#| label: fig-item-communities
+#| fig-cap: "Items linked by CO_ORDERED, coloured by Louvain community. Thicker lines mean more MSRs with both items. The cleaning items (teal, in the middle) link the housekeeping basket to the patient care basket (blue). Pharmacy and Surgery are separate islands on the right."
+COMM_COLOUR = [BLUE, TEAL, AMBER, "#7b5ea7"]
+pos_c = {}
+for comp, centre, scale in zip(sorted(nx.connected_components(C_linked), key=len, reverse=True),
+                               [(0, 0), (2.0, 0.6), (2.0, -0.6)], [1.0, 0.25, 0.2]):
+    pos_c.update(nx.spring_layout(C_linked.subgraph(comp), seed=7, center=centre, scale=scale))
+w = np.array([C_linked.edges[e]["weight"] for e in C_linked.edges()])
+fig, ax = plt.subplots(figsize=(8, 6))
+nx.draw_networkx_edges(C_linked, pos_c, width=0.2 + 2.5 * w / w.max(), edge_color="#c9d6e2", ax=ax)
+nx.draw_networkx_nodes(C_linked, pos_c, node_size=110, ax=ax,
+                       node_color=[COMM_COLOUR[community_of[n] - 1] for n in C_linked])
+strength = pd.Series(dict(C_linked.degree(weight="weight")))
+top_nodes = [strength[list(c)].idxmax() for c in communities]
+box = dict(facecolor="white", edgecolor="none", alpha=0.8, pad=0.3)
+for n in top_nodes:
+    ax.text(pos_c[n][0], pos_c[n][1] + 0.09, C.nodes[n]["name"].split(",")[0],
+            ha="center", fontsize=8, bbox=box)
+ax.legend(handles=[Patch(color=COMM_COLOUR[k], label=f"Community {k + 1}")
+                   for k in range(len(communities))], loc="lower left", fontsize=8)
+ax.set_title("Items that travel together on material requests")
+ax.margins(x=0.1, y=0.1)
+ax.axis("off")
+plt.show()
+```
+
+We label one item per community: the one with the highest weighted
+degree. Labelling every node turns a network picture into a mess of text.
+
+GDS runs Louvain on the `baskets` projection from the last section. It
+puts each lonely equipment item in its own community, so expect a few
+more community ids than in networkx.
+
+```cypher
+CALL gds.louvain.stream('baskets', {relationshipWeightProperty: 'weight'})
+YIELD nodeId, communityId
+RETURN communityId, count(*) AS items,
+       collect(gds.util.asNode(nodeId).description) AS members
+ORDER BY items DESC;
+```
+
+The community ids in Neo4j will be other numbers. The islands will be
+the same. The two large communities may come out a little differently,
+because Louvain in GDS visits nodes in its own order, and our split
+between them is not sharp. When two tools disagree on a borderline item,
+such as a cleaning item here, that item is a good one to discuss with
+the people who use it.
+
+## What if Bluewater stops shipping?
+
+Now the director's real question. We copy the graph and remove the
+Bluewater node. `remove_node` also removes every relationship that
+touches it. Then we look for items that have no supplier left.
+
+```{python}
+def short(item_id):
+    """Short item name for tables and pictures: 'Exam gloves, medium'."""
+    parts = G.nodes[item_id]["name"].split(", ")
+    return f"{parts[0]}, {parts[2]}" if parts[0] == "Exam gloves" else parts[0]
+
+what_if = G.copy()
+what_if.remove_node("SUP-0105")
+stranded = [i for i in items.item_id if not suppliers_of(what_if, i)]
+lost = items.set_index("item_id").loc[stranded, ["description", "critical"]]
+print(f"{len(stranded)} items lose all supply, {lost.critical.sum()} of them critical")
+print("DC1 still receives from:", sorted(s for s in what_if.predecessors("DC1")))
+lost
+```
+
+Five items lose all supply: both sizes of exam gloves, surgical masks,
+N95 respirators and isolation gowns. DC1 itself is fine. It still
+receives goods from six other suppliers. The damage is item by item,
+which is exactly why a list of suppliers per site would miss it.
+
+Next, where does the damage land? We follow the `ORDERED_FOR` links of
+the stranded items to the sites, and turn total quantities into an
+average week. Each `ORDERED_FOR` link has a `lines` property: the number
+of MSR lines behind it, one per week.
+
+```{python}
+rows = []
+for i in stranded:
+    for loc in what_if.successors(i):
+        e = what_if.edges[i, loc]
+        if e["rel"] == "ORDERED_FOR":
+            rows.append({"item": short(i), "location": loc,
+                         "units_per_week": e["qty"] / e["lines"]})
+impact = (pd.DataFrame(rows)
+          .pivot_table(index="item", columns="location", values="units_per_week", aggfunc="sum")
+          [["FRE", "SAC", "BAK", "MOD"]])
+impact.loc["Total"] = impact.sum()
+print("Sites that lose at least one item completely:", list(impact.columns))
+impact.round(0)
+```
+
+All four sites lose all supply of all five items. Fresno, the largest
+hospital, loses the most units each week, and exam gloves make up most
+of the volume. The clinics in Bakersfield and
+Modesto lose fewer units, but they lose exactly the same items.
+
+The third question was about departments. A department is hurt in two
+ways: how many of its items it loses, and what share of its basket that
+is.
+
+```{python}
+dept_rows = []
+for d in sorted(requests.department.unique()):
+    basket = [i for i in what_if.successors(d)]
+    gone = [i for i in basket if i in stranded]
+    dept_rows.append({"department": d, "name": dept_name[d], "items_in_basket": len(basket),
+                      "items_lost": len(gone), "share_lost": len(gone) / len(basket)})
+dept_impact = pd.DataFrame(dept_rows).sort_values("share_lost", ascending=False)
+dept_impact.style.format({"share_lost": "{:.0%}"})
+```
+
+Outpatient Clinics and Inpatient Nursing lose the largest share of their
+basket. Emergency and Intensive Care lose the same five items out of a
+larger basket. Surgery, Pharmacy and Environmental Services lose nothing.
+Surgery's sterile gloves and gowns come from Harborview, not Bluewater.
+This is the answer the director can take to the morning meeting: which
+sites, which departments, which items, and how many units a week to find
+elsewhere.
+
+In Neo4j you would not delete the real node to ask "what if". You write
+the question as a pattern instead: items whose only suppliers are
+Bluewater. The `NOT EXISTS { ... }` block is a small subquery that looks
+for any other supplier.
+
+```cypher
+MATCH (:Supplier {supplier_id: 'SUP-0105'})-[:SUPPLIES]->(i:Item)
+WHERE NOT EXISTS {
+  MATCH (other:Supplier)-[:SUPPLIES]->(i)
+  WHERE other.supplier_id <> 'SUP-0105' }
+MATCH (i)-[o:ORDERED_FOR]->(l:Location)
+RETURN l.location AS site, count(i) AS items_lost,
+       round(sum(o.qty * 1.0 / o.lines)) AS units_per_week
+ORDER BY units_per_week DESC;
+```
+
+The picture shows the damage as a small network: Bluewater on the left,
+its items in the middle, the sites on the right. Line width is units per
+week.
+
+```{python}
+#| label: fig-what-if-bluewater
+#| fig-cap: "What if Bluewater PPE Imports stops shipping? Its five items (red) have no other supplier, and every hospital and clinic loses all supply of them. Line width shows average units per week. The dashed line is Bluewater's SHIPS_TO link to DC1, which disappears too."
+sites = ["FRE", "SAC", "BAK", "MOD"]
+W = nx.DiGraph()
+for i in stranded:
+    W.add_edge("SUP-0105", i)
+    for loc in sites:
+        e = G.edges[i, loc]
+        W.add_edge(i, loc, units=e["qty"] / e["lines"])
+pos_w = layered_pos([["SUP-0105"], stranded, sites], gap=1.2)
+pos_w["DC1"] = (2, 3.2)
+units = np.array([W.edges[e]["units"] for e in W.edges() if e[0] != "SUP-0105"])
+fig, ax = plt.subplots(figsize=(8, 5))
+nx.draw_networkx_edges(W, pos_w, edgelist=[e for e in W.edges() if e[0] == "SUP-0105"],
+                       edge_color=RED, width=1.5, ax=ax, arrowsize=10)
+nx.draw_networkx_edges(W, pos_w, edgelist=[e for e in W.edges() if e[0] != "SUP-0105"],
+                       width=0.5 + 6 * units / units.max(), edge_color="#9fb3c8", ax=ax, arrowsize=8)
+ax.annotate("", xy=pos_w["DC1"], xytext=pos_w["SUP-0105"],
+            arrowprops=dict(arrowstyle="->", color=GREY, ls="--", lw=1.2))
+nx.draw_networkx_nodes(W, pos_w, nodelist=["SUP-0105"], node_color=GREY, node_size=500, ax=ax)
+ax.scatter(*pos_w["SUP-0105"], marker="x", s=300, color=RED, zorder=5, linewidths=3)
+nx.draw_networkx_nodes(W, pos_w, nodelist=stranded, node_color=RED, node_size=200, ax=ax)
+ax.scatter(*zip(*[pos_w[s] for s in sites + ["DC1"]]), s=200, color=AMBER, zorder=4)
+ax.text(pos_w["SUP-0105"][0], pos_w["SUP-0105"][1] + 0.35, G.nodes["SUP-0105"]["name"],
+        ha="center", fontsize=8)
+for n in stranded:
+    ax.text(pos_w[n][0], pos_w[n][1] + 0.3, short(n), ha="center", fontsize=8)
+for n in sites + ["DC1"]:
+    ax.text(pos_w[n][0] + 0.08, pos_w[n][1], f"{n} {G.nodes[n]['name']}", va="center", fontsize=8)
+ax.set_title("Bluewater removed: items and sites that lose all supply")
+ax.margins(x=0.35, y=0.12)
+ax.axis("off")
+plt.show()
+```
+
+### A stress test for every supplier
+
+One what-if is a story. Running it for every supplier is a **stress
+test**. We remove each supplier in turn and count the damage. The loop
+reuses the same steps as above.
+
+```{python}
+def remove_supplier(graph, supplier_id):
+    g = graph.copy()
+    g.remove_node(supplier_id)
+    lost = [i for i in items.item_id if not suppliers_of(g, i)]
+    sites_hit = {l for i in lost for l in g.successors(i) if g.edges[i, l]["rel"] == "ORDERED_FOR"}
+    depts_hit = {d for i in lost for d in g.predecessors(i) if g.nodes[d]["label"] == "Department"}
+    return {"supplier": graph.nodes[supplier_id]["name"], "items_lost": len(lost),
+            "critical_lost": sum(graph.nodes[i]["critical"] for i in lost),
+            "sites_hit": len(sites_hit), "departments_hit": len(depts_hit)}
+
+stress = pd.DataFrame([remove_supplier(G, s) for s in sup_order]).sort_values(
+    ["critical_lost", "sites_hit", "items_lost"], ascending=False)
+stress
+```
+
+Because every item is single-source, every supplier strands all of its
+own items. The ranking comes from *which* items and *where*. Bluewater
+and Tri-County each strand three critical items. Bluewater's items reach
+all four sites and four departments. Tri-County's items reach only the
+two hospitals. This is the same conclusion as @sec-ch02, but now it rests on
+four years of real transactions, and it comes with units per week and a
+list of departments.
+
+::: {.callout-tip title="In the real world"}
+Large ERP systems keep an **approved supplier list** (also called an
+approved vendor list or a source list) for each item. It names every
+supplier a buyer may use, with a priority. In a graph, each entry is one
+more `SUPPLIES`-like relationship, say `APPROVED_FOR`. The stress test
+then has two versions. The first uses actual POs: who did we really buy
+from? The second uses the approved list: who *could* we buy from? An
+item that is single-source in both is a real risk. An item that is
+single-source only in actual POs has a second source on paper. Test it
+before a crisis, with a small order, because a second source that has
+never shipped is only a name in a table.
+:::
+
+## Running it in Neo4j
+
+Everything so far ran in Python, because the book is built on a machine
+without a Neo4j server. The Cypher in each section is ready to run on
+your own machine. This section shows how to set one up and load the
+graph from the database.
+
+::: {.callout-warning title="Run this on your own machine"}
+The listings in this section are not run when the book is built. They
+need a Neo4j server and the `neo4j` Python package (`pip install neo4j`).
+Three free options work: **Neo4j Desktop** (an app for Windows, macOS
+and Linux), **Docker**, or **Neo4j Aura Free** (a small cloud database).
+Keep the password in an environment variable, never in your code.
+:::
+
+### Start Neo4j with Docker
+
+```bash
+export NEO4J_PASSWORD="choose-a-long-password"
+docker run --name cedar-valley-neo4j \
+  -p 7474:7474 -p 7687:7687 \
+  -e NEO4J_AUTH="neo4j/$NEO4J_PASSWORD" \
+  -e NEO4J_PLUGINS='["graph-data-science"]' \
+  -v "$PWD/graph_export:/var/lib/neo4j/import" \
+  neo4j:5
+```
+
+Port 7474 is the **Neo4j Browser**, a web page where you type Cypher and
+see the result as a picture. Port 7687 is the **Bolt** port, which
+drivers use. The `-v` line makes your `graph_export` folder the server's
+import folder, so `LOAD CSV` finds the files. The plugin line installs
+GDS, which the centrality and community queries need.
+
+### Load the graph with the Python driver
+
+`LOAD CSV` is good for a first load. For a regular job, most teams load
+straight from the database with the official Python driver. The pattern
+is always the same. Read a batch of rows with SQL. Send them to Neo4j as
+one parameter, `$rows`. Inside Cypher, `UNWIND` turns the list back into
+one row at a time, and `MERGE` creates each node or relationship once.
+
+```python
+import os
+from neo4j import GraphDatabase
+from erp_p2p.db import get_engine, query
+
+engine = get_engine()
+LOAD_SUPPLIERS = """
+UNWIND $rows AS row
+MERGE (s:Supplier {supplier_id: row.supplier_id})
+  SET s.name = row.name, s.city = row.city, s.state = row.state
+"""
+LOAD_SUPPLIES = """
+UNWIND $rows AS row
+MATCH (s:Supplier {supplier_id: row.supplier_id})
+MATCH (i:Item {item_id: row.item_id})
+MERGE (s)-[r:SUPPLIES]->(i)
+  SET r.spend = row.spend, r.po_count = row.po_count
+"""
+
+def load(driver, cypher, frame, batch_size=1000):
+    rows = frame.to_dict("records")
+    for start in range(0, len(rows), batch_size):
+        driver.execute_query(cypher, rows=rows[start:start + batch_size], database_="neo4j")
+```
+
+```python
+suppliers = query(engine, "SELECT supplier_id, name, city, state FROM suppliers")
+supplies = query(engine, """
+    SELECT h.supplier_id, l.item_id, SUM(l.amount) AS spend, COUNT(DISTINCT h.po_id) AS po_count
+    FROM po_line l JOIN po_header h ON h.po_id = l.po_id
+    GROUP BY h.supplier_id, l.item_id""")
+
+driver = GraphDatabase.driver("bolt://localhost:7687",
+                              auth=("neo4j", os.environ["NEO4J_PASSWORD"]))
+with driver:
+    driver.execute_query("CREATE CONSTRAINT supplier_id IF NOT EXISTS "
+                         "FOR (s:Supplier) REQUIRE s.supplier_id IS UNIQUE")
+    load(driver, LOAD_SUPPLIERS, suppliers)
+    # ... items, locations, departments and categories the same way ...
+    load(driver, LOAD_SUPPLIES, supplies)
+```
+
+A few notes on this loader.
+
+- **Batches.** One call per row is slow, because each call is a round
+  trip to the server. One call for a million rows uses too much memory.
+  Batches of a few thousand rows are a good middle.
+- **Constraints first.** A uniqueness constraint also creates an index.
+  Without it, every `MERGE` scans all nodes with that label, and the
+  load gets slower with every batch.
+- **Nodes before relationships.** The relationship query uses `MATCH`
+  for both ends. If a node is missing, the row creates nothing. Load all
+  nodes first.
+- **The database stays the system of record.** Neo4j holds a copy, loaded
+  on a schedule, for analysis. POs, receipts and invoices are still
+  created in the ERP and posted to the ledger. A finding in the graph,
+  such as a new second source, goes back through the normal ERP process.
+
+::: {.callout-warning title="Common mistakes"}
+- **Mixing up direction.** In a `DiGraph`, `G.successors(n)` follows
+  arrows out of `n`, and `G.predecessors(n)` follows arrows in. Suppliers
+  of an item are its predecessors. In Cypher, an arrow in the wrong
+  direction returns nothing, with no error.
+- **Counting the wrong edges.** A supplier's out-degree includes its
+  `SHIPS_TO` links. Always filter on the relationship type, as we did
+  with `suppliers_of`.
+- **Leaving label edges in the algorithm.** `BELONGS_TO` links unrelated
+  items through their category. Leave such edges out of centrality and
+  path questions.
+- **Reading centrality as importance.** Centrality measures position in
+  the graph. It does not know which items keep patients safe.
+- **Forgetting the seed.** Louvain and spring layouts use random numbers.
+  Fix the seed, or the communities and pictures change on every run.
+- **Drawing the whole graph.** A picture of thousands of nodes is a
+  hairball. Draw a small subgraph that answers one question, and label
+  only the nodes that matter.
+:::
+
+## Summary
+
+- Many procurement questions are about **links**: which items depend on
+  one supplier, which sites a supplier reaches, which items travel
+  together. A graph answers them by walking relationships.
+- Our **property graph** has five node labels (Supplier, Item, Category,
+  Location, Department) and six relationship types (`SUPPLIES`,
+  `SHIPS_TO`, `ORDERED_FOR`, `REQUESTS`, `BELONGS_TO`, `CO_ORDERED`).
+  Relationships carry summaries, such as spend and quantity.
+- We built it from portable SQL `GROUP BY` queries, kept it in networkx
+  and exported one CSV file per label and type for Neo4j's `LOAD CSV`.
+- Every item at Cedar Valley Health is **single-source**, in the item
+  master and in four years of POs. Most UNSPSC families also depend on
+  one supplier.
+- **Degree**, **weighted degree** and the **HHI** measure concentration.
+  No supplier takes most of the spend, but Bluewater has the largest
+  share and three critical items.
+- **Betweenness** finds bridge items, such as Surgery's sterile gloves.
+  **Eigenvector centrality** finds the core, such as cleaning supplies.
+- A **two-hop walk** through departments shows that oxygen masks and HME
+  filters go with ventilators, though no document names them together.
+- **Components** and **Louvain communities** on the `CO_ORDERED` graph
+  find the care areas: patient care, housekeeping, surgery and pharmacy.
+- Removing Bluewater strands five PPE items at all four sites. A
+  **stress test** repeats this for every supplier.
+- Each question has a Cypher version. Centrality, components and
+  communities in Neo4j use the **Graph Data Science** library.
+
+## Try it yourself
+
+1. Add a second supplier for N95 respirators: an edge from `SUP-0102`
+   (Valley Medical Distributors) to `ITM-20005` with `rel="SUPPLIES"`
+   and a small spend. Run the Bluewater what-if again. How many items
+   are stranded now? Does the units-per-week table change?
+2. Build the `CO_ORDERED` graph for 2019 only and for 2020 only (add a
+   `WHERE` on `msr_date` using `substr(CAST(h.msr_date AS TEXT), 1, 4)`
+   after joining `msr_header`). Do the Louvain communities change? Why
+   or why not, given how the simulation builds MSRs?
+3. Add a `WORKS_AT` relationship from each department to each location
+   where it sends MSRs (`SELECT DISTINCT department, to_location FROM
+   msr_header`). Run betweenness again on the flow view with `WORKS_AT`
+   added. Which nodes move up?
+4. If you have Neo4j, load all eleven CSV files with `LOAD CSV`, then run
+   the single-source and what-if queries in the Neo4j Browser. Click on
+   Bluewater and expand its neighbours. Compare the picture with
+   @fig-what-if-bluewater.
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Property graph | A graph whose nodes have labels, relationships have types, and both carry properties |
+| Label | The kind of a node, such as Supplier or Item |
+| Relationship type | The kind of a link, such as SUPPLIES |
+| Aggregated graph | A graph where one relationship sums up many documents |
+| Projection | A graph of one kind of node, linked when they share a node of another kind |
+| Self-join | A SQL join of a table with itself |
+| Cypher | Neo4j's query language, which draws patterns with brackets and arrows |
+| MERGE | Cypher's "find or create", so a load can run twice safely |
+| LOAD CSV | Cypher command that reads rows from a CSV file |
+| UNWIND | Cypher command that turns a list into one row per item |
+| Single-source item | An item bought from only one supplier |
+| In-degree | The number of links that point into a node |
+| Weighted degree | The sum of a property over a node's links, such as spend |
+| HHI | Herfindahl-Hirschman Index, the sum of squared percentage shares |
+| Betweenness centrality | How often a node lies on shortest paths between other nodes |
+| Eigenvector centrality | A score that is high when a node's neighbours have high scores |
+| Graph Data Science (GDS) | Neo4j's library of graph algorithms |
+| Ego graph | One node and all nodes within a few steps of it |
+| HME filter | Heat and moisture exchanger, a filter in a ventilator's breathing circuit |
+| Shortest path | The chain of links with the fewest steps between two nodes |
+| Connected component | A group of nodes that can all reach each other and nothing outside |
+| Community | A group of nodes with many links inside and few outside |
+| Louvain | A community detection method that raises modularity step by step |
+| Modularity | A score for how much denser a split's communities are than chance |
+| Stress test | Running the same what-if for every supplier in turn |
+| Approved supplier list | The suppliers a buyer may use for an item, with priorities |

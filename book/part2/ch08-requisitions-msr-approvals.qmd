@@ -1,0 +1,783 @@
+# Requisitions, material service requests and approvals {#sec-ch08}
+
+**In this chapter**
+
+- The two ways a department asks for items: a requisition and a
+  material service request (MSR).
+- How a requisition is approved by role and amount, and why nobody may
+  approve their own.
+- How an MSR moves stock from the distribution center to a department,
+  and why that is the moment the expense happens.
+- What happens when the shelf is too short: backorders.
+- A simple panic check: compare a request with normal demand and ask a
+  second person to look when it is far outside the normal range.
+
+## Two requests on one Monday
+
+It is Monday, March 16, 2020. Cedar Valley Health's Central
+Distribution Center (DC1) in Fresno opens its request queue for the day.
+Two requests stand out.
+
+The intensive care unit (ICU) at North Ridge Hospital in Sacramento
+(SAC) asks for **400 boxes of N95 respirators**. In a normal week, the
+same unit asks for about 60. The news is full of a new virus. The ICU
+has started to see patients with breathing problems, and the nurses are
+worried.
+
+An hour later, the Emergency department at Cedar Valley Medical Center
+in Fresno (FRE) asks for **120 cases of toilet tissue**. Each case holds
+96 rolls. A normal week is about 15 cases.
+
+DC1 has 270 boxes of N95s and 138 cases of toilet tissue on its
+shelves. These must last the whole network: two hospitals, two clinics,
+nine departments. If DC1 fills both requests as written, one unit gets
+every N95 box the network owns, and the other hospitals get nothing.
+
+Is either request wrong? Not always. The ICU may truly need more masks.
+The Emergency department may simply be scared. The point of this chapter
+is that the ERP should notice requests like these *before* the boxes
+leave the building, and ask a person to look. To do that, we first need
+to understand how a department asks for anything at all.
+
+## Two kinds of request
+
+A department at Cedar Valley can ask for items in two ways.
+
+A **requisition** asks the Supply Chain department to *buy* something
+from a supplier. The hospital does not have the item, so someone must
+order it. A requisition becomes a purchase order, which @sec-ch09
+covers.
+
+A **material service request** (**MSR**) asks the distribution center
+to *send* items that it already holds. No supplier is involved. The
+boxes only move from one of our buildings to another. This is an
+**internal transfer**. Some ERPs call it a stock requisition, a material
+request or an internal requisition. The idea is the same.
+
+| | Requisition | Material service request (MSR) |
+|---|---|---|
+| Asks whom | Supply Chain (a buyer) | The distribution center DC1 |
+| Asks for what | Items we must buy | Items DC1 already has on the shelf |
+| Supplier involved | Yes | No |
+| Next document | Purchase order | Pick list and issue |
+| Journal entry | None (a requisition is a wish) | Yes, at issue: Dr expense, Cr inventory |
+| Typical items | Equipment, special orders, items DC1 does not stock | Gloves, masks, paper, cleaning supplies, common drugs |
+
+The choice depends on one question: *does DC1 stock the item?* The item
+master answers it with the `stocked` flag from @sec-ch06.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  N["A department needs items"] --> Q{"Does DC1 stock the item?"}
+  Q -->|Yes| M["Material service request to DC1"]
+  M --> P["Panic check for essential items"]
+  P --> I["DC1 picks and issues the items"]
+  I --> J1["Journal: Dr department expense, Cr inventory"]
+  Q -->|No| R["Requisition to Supply Chain"]
+  R --> A["Approval by role and amount"]
+  A --> PO["Purchase order to a supplier"]
+  PO --> J2["Receipt, invoice and payment journals"]
+  I -.->|stock gets low| RD["DC1 buys more from a supplier"]
+  RD -.-> PO
+```
+
+The left path is internal. The right path goes outside the company.
+The dotted line joins them: when DC1's own stock gets low, DC1 buys more
+from a supplier, in large amounts. So a stocked item reaches a supplier
+too, but much later, and as one big order for many departments.
+
+## Why demand starts here
+
+The first edition of this book made a point that is easy to miss.
+If you want to know what a hospital really *needs*, look at the
+requisitions and MSRs. Do not look at purchase orders or vouchers.
+
+Here is why. Purchase orders and vouchers come later, and other people
+shape them:
+
+- A buyer combines ten requisitions into one purchase order.
+- DC1 orders 500 boxes once a month, not 40 boxes every day.
+- A buyer cuts a quantity because the supplier has none.
+- A voucher arrives weeks after the need, when the supplier sends a bill.
+
+Each step adds delay and hides detail. By the time a need becomes a
+voucher, you can no longer see which unit asked, on which day, for how
+much. The requisition and the MSR are the closest record to the patient.
+They hold the **raw demand**: what a department asked for, when, and
+where, before anyone changed it.
+
+This matters for the billion dollar toilet paper question from
+@sec-ch01. The signal of a coming shortage shows up first in requests.
+When demand jumps, requests jump first. Purchase orders follow days
+later, and vouchers weeks later. Part 5 of this book predicts surges, and it
+uses request data for that reason.
+
+## Requisitions in Python
+
+We start with a fresh Cedar Valley Health. `new_cedar_valley()` gives us
+a ledger with opening balances and a procure to pay module with every
+supplier and item loaded (see @sec-ch04).
+
+```{python}
+from datetime import date
+from decimal import Decimal
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_p2p import Requisition, MaterialServiceRequest, Receipt, APPROVAL_LIMITS
+from erp_p2p.sample_data import new_cedar_valley, weekly_usage_and_orders
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+gl, p2p = new_cedar_valley()
+print(len(p2p.items), "items,", len(p2p.suppliers), "suppliers")
+```
+
+### Build and submit a requisition
+
+North Ridge's ICU also needs a new intensive care ventilator, item
+`ITM-50001`. DC1 does not stock ventilators. They are equipment, bought
+one at a time. So this is a requisition, not an MSR.
+
+```{python}
+req = Requisition(req_id="REQ-30601", req_date=date(2020, 3, 16),
+                  requester="SAC ICU charge nurse", department="D130", location="SAC")
+req.add("ITM-50001", 1, need_by=date(2020, 3, 30))
+p2p.submit(req)
+
+item = p2p.items["ITM-50001"]
+print(req.req_id, req.status, "|", item.description, "| stocked:", item.stocked)
+```
+
+A requisition has a **header** (who asks, for which department and
+location, on which day) and **lines** (which item, how many, needed by
+when). `submit` checks that every item exists in the item master and
+sets the status to `submitted`. It does not post anything to the ledger.
+
+### What is the requisition worth?
+
+Approval depends on money. `requisition_value` multiplies each line's
+quantity by the item's **standard cost**, the expected price kept in the
+item master. The buyer may later get a different price on the purchase
+order, but the standard cost is good enough to decide who approves.
+
+```{python}
+value = p2p.requisition_value(req)
+print(f"{req.req_id} is worth ${value:,.2f}")
+print({role: f"${limit:,.0f}" for role, limit in APPROVAL_LIMITS.items()})
+```
+
+`APPROVAL_LIMITS` holds the most each role may approve on one
+requisition. A manager may approve up to $5,000, a director up to
+$50,000, and the chief financial officer (**CFO**) any amount.
+
+### Approval by role
+
+The ICU nurse manager tries to approve the ventilator first.
+
+```{python}
+try:
+    p2p.approve("REQ-30601", approver="SAC ICU nurse manager", role="manager")
+except PermissionError as err:
+    print("Refused:", err)
+```
+
+The ventilator costs $28,500. The manager's limit is $5,000, so the
+module refuses. The requisition goes up one level, to the director of
+critical care.
+
+```{python}
+p2p.approve("REQ-30601", approver="SAC critical care director", role="director")
+print(req.req_id, req.status, "by", req.approved_by)
+```
+
+The director's limit is $50,000, so the approval goes through. The
+requisition is now `approved` and ready for a buyer.
+
+In a real ERP, the system does not wait for a manager to try and fail.
+It reads the value and sends the requisition straight to the right
+person. This is called **approval routing**, and the rules it uses are
+an **approval matrix**. Here is a small function that finds the lowest
+role that may approve an amount.
+
+```{python}
+def lowest_role(amount: Decimal) -> str:
+    """The first role whose limit covers the amount (limits go up in order)."""
+    for role, limit in sorted(APPROVAL_LIMITS.items(), key=lambda kv: kv[1]):
+        if amount <= limit:
+            return role
+    raise ValueError("No role may approve this amount.")
+
+for qty in [1, 3]:
+    amount = qty * p2p.items["ITM-50001"].standard_cost
+    print(f"{qty} ventilator(s): ${amount:>10,.2f} -> {lowest_role(amount)}")
+```
+
+### A typical approval matrix
+
+Our code has three levels. Many hospitals use a matrix like this one.
+
+| Requisition value | Approver | Example at Cedar Valley |
+|---|---|---|
+| Up to $5,000 | Department manager | 60 boxes of N95 respirators ($1,440) |
+| $5,000.01 to $50,000 | Director | One ICU ventilator ($28,500) |
+| Above $50,000 | Chief financial officer | Three ICU ventilators ($85,500) |
+| Any capital equipment | Also the capital committee | Every ventilator and infusion pump |
+| Any software or IT device | Also the IT department | A tablet for bedside charting |
+
+The last two rows are extra rules. They do not replace the money
+levels; they add a second approver. In a large ERP, the matrix often
+depends on the department as well. A surgery director may approve
+$50,000 of surgical supplies but only $5,000 of office furniture.
+
+### Nobody approves their own
+
+What if the charge nurse who asked for the ventilator tries to approve
+it? We met this rule in @sec-ch03: **segregation of duties**. The person
+who asks must not be the person who approves. The role does not matter.
+Even a CFO may not approve their own requisition.
+
+```{python}
+req2 = Requisition("REQ-30602", date(2020, 3, 16), requester="FRE critical care director",
+                   department="D130", location="FRE").add("ITM-50003", 2)
+p2p.submit(req2)
+try:
+    p2p.approve("REQ-30602", approver="FRE critical care director", role="director")
+except PermissionError as err:
+    print("Refused:", err)
+p2p.approve("REQ-30602", approver="Chief nursing officer", role="director")
+print(req2.req_id, req2.status, "by", req2.approved_by)
+```
+
+Two infusion pumps cost $6,400. The director had the money limit but
+asked for the pumps themselves, so another person approved.
+
+### Saying no
+
+An approver can also reject. The Emergency department at Fresno sends a
+requisition to buy N95 respirators straight from Bluewater PPE Imports.
+But DC1 stocks N95s. A requisition for a stocked item skips the
+distribution center and its stock, so the Supply Chain manager rejects
+it and asks the department to send an MSR instead.
+
+```{python}
+req3 = Requisition("REQ-30603", date(2020, 3, 16), requester="FRE ED charge nurse",
+                   department="D110", location="FRE").add("ITM-20005", 80)
+p2p.submit(req3)
+p2p.reject("REQ-30603", approver="Supply Chain manager")
+print(req3.req_id, req3.status, "by", req3.approved_by,
+      "| ITM-20005 stocked:", p2p.items["ITM-20005"].stocked)
+```
+
+A rejected requisition stays in the system with its status. Nobody
+deletes it. Later, an analyst can count how many requests were rejected
+and why. That count is also part of the raw demand.
+
+## Material service requests
+
+Now the left path of the diagram. Before DC1 can send anything, it must
+have stock. So we first fill its shelves.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We generate these
+numbers with Python so they look like the supply data of a real hospital
+group: a central warehouse that buys common items in bulk every few
+weeks, departments that ask for a week of supplies at a time, and weekly
+usage that follows the seasons and the COVID-19 waves of 2020, with a
+short burst of panic orders in March. Real ERP data has the same shape,
+so everything you learn here works on real data too.
+:::
+
+### Stock the distribution center
+
+The DC buyer places four purchase orders on February 24, 2020, for five
+stocked items: exam gloves, N95 respirators, toilet tissue, hand
+sanitizer and dexamethasone (a steroid drug given to very sick patients).
+The goods arrive on February 28. Each PO line is for department D410
+Supply Chain at location DC1, because the goods belong to the warehouse
+until a department asks for them.
+
+```{python}
+stock_pos = {   # po_id: (supplier, [(item, qty, unit price)])
+    "PO-100301": ("SUP-0105", [("ITM-20001", 500, "8.90"), ("ITM-20005", 200, "24.00")]),
+    "PO-100302": ("SUP-0101", [("ITM-10001", 150, "58.00")]),
+    "PO-100303": ("SUP-0107", [("ITM-10008", 240, "12.60")]),
+    "PO-100304": ("SUP-0106", [("ITM-60003", 60, "33.00")]),
+}
+for po_id, (supplier_id, lines) in stock_pos.items():
+    po = p2p.create_po(po_id, date(2020, 2, 24), supplier_id, buyer="DC buyer")
+    for item_id, qty, price in lines:
+        account = p2p.account_for(p2p.items[item_id])   # 1220, or 1230 for drugs
+        po.add(item_id, qty, price, account, department="D410", location="DC1")
+    rcv = Receipt("RCV-6" + po_id[-4:], date(2020, 2, 28), po)
+    for line in po.lines:
+        rcv.add(line.line_no, line.qty)
+    p2p.receive(rcv)
+```
+
+N95 prices were rising fast. On March 9, the buyer orders 100 more boxes
+at $30.00 a box, and they arrive on March 12.
+
+```{python}
+po = p2p.create_po("PO-100305", date(2020, 3, 9), "SUP-0105", buyer="DC buyer")
+po.add("ITM-20005", 100, "30.00", "1220", department="D410", location="DC1")
+p2p.receive(Receipt("RCV-60305", date(2020, 3, 12), po).add(1, 100))
+
+before = p2p.inventory_frame()
+before
+```
+
+`inventory_frame` lists each stocked item: quantity on hand, total value
+and **average cost** (value divided by quantity). Each receipt posted
+Dr inventory, Cr GR/IR, and added its quantity and value to DC1's stock.
+@sec-ch10 explains receipts in full. Gloves, masks, paper and sanitizer
+sit in account 1220 Inventory - Supplies. The dexamethasone sits in 1230
+Inventory - Pharmacy, because drugs have their own inventory account.
+
+### Average cost in one paragraph
+
+Look at the N95 row. DC1 bought 200 boxes at $24.00 and 100 boxes at
+$30.00. Which price is a box worth now? The boxes on the shelf look the
+same, so DC1 uses one price for all of them: the **weighted average
+cost**.
+
+$$
+\bar{c} = \frac{\sum_i q_i \, p_i}{\sum_i q_i}
+$$
+
+where:
+
+- $\bar{c}$ is the average cost of one unit on the shelf,
+- $q_i$ is the quantity of receipt $i$,
+- $p_i$ is the unit price of receipt $i$,
+- $\sum_i$ means "add up over all receipts still in stock".
+
+```{python}
+receipts = [(200, 24.00), (100, 30.00)]
+avg = sum(q * p for q, p in receipts) / sum(q for q, _ in receipts)
+print(f"by hand: ${avg:.2f}   by the module: ${p2p.average_cost('ITM-20005')}")
+```
+
+Every N95 box that leaves DC1 now costs the department $26.00. @sec-ch10
+looks at average cost more closely, and at what happens to it as new
+receipts arrive at new prices.
+
+### Issue: inventory becomes expense
+
+On Friday, March 13, four normal MSRs arrive. Each one names the
+department and location that will receive the items. The
+`from_location` is DC1 unless we say otherwise.
+
+```{python}
+msrs = [
+    MaterialServiceRequest("MSR-70101", date(2020, 3, 13), "D140", "FRE",
+                           requester="FRE inpatient unit clerk")
+        .add("ITM-20001", 40).add("ITM-10008", 24),
+    MaterialServiceRequest("MSR-70102", date(2020, 3, 13), "D130", "FRE",
+                           requester="FRE ICU charge nurse").add("ITM-20005", 30),
+    MaterialServiceRequest("MSR-70103", date(2020, 3, 13), "D210", "SAC",
+                           requester="SAC pharmacy technician").add("ITM-60003", 10),
+    MaterialServiceRequest("MSR-70104", date(2020, 3, 13), "D310", "MOD",
+                           requester="MOD housekeeping lead").add("ITM-10001", 12),
+]
+for msr in msrs:
+    p2p.issue(msr)
+    print(msr.msr_id, msr.department, msr.to_location, msr.status, "entry", msr.entry_id)
+```
+
+To **issue** means that DC1 picks the items from the shelf and sends
+them to the department. In the ERP, `issue` does two things at once. It
+lowers DC1's stock, and it posts a journal entry with source `IN`
+(inventory). Here are the journal lines.
+
+```{python}
+cols = ["entry_id", "reference", "account", "account_name", "department",
+        "location", "debit", "credit"]
+lines = gl.lines_frame()
+lines.loc[lines.source == "IN", cols]
+```
+
+Read each MSR as a pair of lines:
+
+- **Debit** an expense account, for the department and location that
+  received the items. Gloves and N95s go to 6750 Medical and Surgical
+  Supplies Expense. Hand sanitizer and toilet tissue go to 6770
+  Housekeeping and Paper Supplies Expense. Dexamethasone goes to 6760
+  Pharmaceuticals Expense. The account comes from the item master
+  (`expense_account`).
+- **Credit** the inventory account at DC1: 1220 for supplies, 1230 for
+  the drug.
+
+A debit to an expense account makes the expense bigger. A credit to an
+asset account makes the asset smaller. Book 1, chapter 4 explains debits
+and credits in full. The amounts are quantity times average cost: 30
+N95 boxes at $26.00 is $780.00.
+
+### Why the expense happens at issue
+
+When DC1 receives 500 boxes of gloves, nobody has used them yet. They
+still have value. They could go to any department. So they sit on the
+balance sheet as an **asset**, in inventory.
+
+When DC1 sends 40 boxes to the inpatient nursing floor at Fresno, the
+gloves leave the warehouse for good. They will be used on patients
+within days. That is the moment they stop being an asset and become a
+**cost of running that department**. So the expense is recorded at
+issue, and it is charged to the department and location that took the
+items.
+
+This gives each department a fair supplies bill. The ICU at North Ridge
+pays for the masks it took, not for the masks DC1 bought for everyone.
+It also explains why MSRs are such good demand data: each issue says
+*which unit* used *what*, and *when*.
+
+### Stock before and after
+
+```{python}
+after = p2p.inventory_frame()
+compare = before.merge(after, on="item_id", suffixes=("_before", "_after"))
+compare["qty_issued"] = compare.qty_before - compare.qty_after
+compare[["item_id", "qty_before", "qty_after", "qty_issued", "value_before", "value_after",
+         "avg_cost_after"]]
+```
+
+The quantity fell by exactly what was issued. The value fell by exactly
+the journal amounts. The average cost did not change, because an issue
+takes units out at the average. Only a receipt at a new price moves the
+average.
+
+The ledger agrees with the stock records. The two inventory accounts
+should hold the same total as `inventory_frame`.
+
+```{python}
+ledger_inv = gl.balance("1220") + gl.balance("1230")
+print(f"GL 1220 + 1230: ${ledger_inv:,.2f}   stock records: ${after.value.sum():,.2f}")
+print(f"On hand now: {p2p.on_hand('ITM-20005'):,.0f} boxes of N95, "
+      f"{p2p.on_hand('ITM-10001'):,.0f} cases of toilet tissue")
+```
+
+### When the shelf is too short: backorders
+
+Now Monday's first request: North Ridge's ICU asks for 400 boxes of
+N95s. DC1 has 270. The module checks every line before it posts
+anything, and refuses.
+
+```{python}
+sac_icu = MaterialServiceRequest("MSR-70110", date(2020, 3, 16), "D130", "SAC",
+                                 requester="SAC ICU charge nurse").add("ITM-20005", 400)
+try:
+    p2p.issue(sac_icu)
+except ValueError as err:
+    print("Not issued:", err)
+print(sac_icu.msr_id, sac_icu.status, f"| still on hand: {p2p.on_hand('ITM-20005'):,.0f}")
+```
+
+Nothing was posted and nothing left the shelf. The MSR is still `open`.
+An issue is all or nothing in our module, which keeps the ledger and the
+stock in step.
+
+In real life, DC1 has three choices:
+
+1. **Wait** until it has 400 boxes, then send them all.
+2. **Fill what it can** now and send the rest later.
+3. **Cut** the request and tell the unit to ask again.
+
+The second choice is the most common. The missing part is a
+**backorder**: an amount that was asked for but could not be supplied
+yet, and that stays open until new stock arrives. Here is a small helper
+that splits an MSR into what DC1 can fill and what must wait.
+
+```{python}
+def split_by_stock(p2p, msr, suffix="F"):
+    """Return (an MSR for what is on hand, a table of backordered lines)."""
+    fill = MaterialServiceRequest(f"{msr.msr_id}-{suffix}", msr.msr_date, msr.department,
+                                  msr.to_location, msr.from_location, msr.requester)
+    back = []
+    for line in msr.lines:
+        can = min(line.qty, p2p.on_hand(line.item_id))
+        if can > 0:
+            fill.add(line.item_id, can)
+        if line.qty > can:
+            back.append({"msr_id": msr.msr_id, "item_id": line.item_id,
+                         "asked": float(line.qty), "backordered": float(line.qty - can)})
+    return fill, pd.DataFrame(back)
+
+fill, backorders = split_by_stock(p2p, sac_icu)
+print("Could fill now:", [(l.item_id, f"{l.qty:,.0f}") for l in fill.lines])
+backorders
+```
+
+DC1 *could* send 270 boxes now and backorder 130. But look at what that
+does. Every N95 box in the network would go to one unit in Sacramento.
+Fresno's ICU, both clinics and the Emergency department would have
+none. So we do not issue the split yet. First, a person should look at
+whether a request of this size is normal. That is the next section.
+
+## Panic control: is this request normal?
+
+The question is simple: *how far is this request from what the unit
+normally asks for?* If it is far away, a second person should approve
+it before DC1 sends anything. We only do this for **essential items**,
+the items a hospital cannot run without (the `essential` flag from
+@sec-ch06). Nobody needs a second approval for a box of facial tissues.
+
+### Normal demand from history
+
+We use eight weeks of history before the request. Each unit asks DC1
+about once a week, so one request should be close to one week of use.
+`weekly_usage_and_orders(item_id, base)` gives us weekly history for one
+item at a given size, where `base` is the normal units per week. North
+Ridge's ICU normally uses about 60 boxes of N95s a week. Fresno's
+Emergency department normally uses about 15 cases of toilet tissue.
+
+```{python}
+REQUEST_WEEK = pd.Timestamp("2020-03-16")
+
+def history(item_id, base, weeks=8):
+    """The weeks before the request week."""
+    h = weekly_usage_and_orders(item_id, base)
+    return h[h.week < REQUEST_WEEK].tail(weeks)
+
+n95_hist = history("ITM-20005", base=60)
+tissue_hist = history("ITM-10001", base=15)
+n95_hist
+```
+
+The table has two columns of numbers. `used` is what the unit really
+used each week. `ordered` is what was asked for. Look at late February
+and early March: orders grow much faster than use. Panic is already in
+the orders. If we measured "normal" with the orders, the panic would
+make itself look normal. So we compare a request with real **usage**.
+
+### The z-score
+
+We measure the distance with a **z-score**: how many standard deviations
+a value is from the mean.
+
+$$
+z = \frac{x - \mu}{\sigma}
+$$
+
+where:
+
+- $x$ is the requested quantity (400 boxes, or 120 cases),
+- $\mu$ (the Greek letter mu) is the **mean**, the average weekly use
+  over the eight weeks,
+- $\sigma$ (the Greek letter sigma) is the **standard deviation**, a
+  measure of how much the weekly use moves up and down around the mean,
+- $z$ is the result: 0 means "exactly normal", 1 means "one typical
+  swing above normal", 3 means "three typical swings above normal".
+
+For data that moves up and down at random, a value more than 3 standard
+deviations above the mean happens less than once in 700 weeks. So we
+use a simple rule: **if $z > 3$, the request needs a second approval.**
+
+```{python}
+def panic_check(item_id, qty, hist, limit=3.0):
+    mu = hist.used.mean()
+    sigma = hist.used.std(ddof=1)            # sample standard deviation
+    z = (qty - mu) / sigma
+    essential = p2p.items[item_id].essential
+    return {"item_id": item_id, "requested": qty, "mean": round(mu, 1),
+            "std_dev": round(sigma, 1), "z": round(z, 1),
+            "second_approval": bool(essential and z > limit)}
+
+checks = pd.DataFrame([panic_check("ITM-20005", 400, n95_hist),
+                       panic_check("ITM-10001", 120, tissue_hist)])
+checks
+```
+
+Both requests are flagged, but they are different stories.
+
+- **N95s at North Ridge's ICU.** Use was already rising: from about 70
+  boxes a week in January to about 200 in early March. The mean is 115
+  and the swings are large, so $z$ is about 6. The request is far above
+  normal, but the unit's need is real and growing.
+- **Toilet tissue at Fresno's Emergency department.** Use was flat at
+  about 16 or 17 cases a week. The swings are tiny (about one case), so
+  120 cases gives a huge $z$, close to 100. Patients did not suddenly use
+  seven times more toilet tissue. This is panic.
+
+The z-score does not say "no". It says "a person should look". The same
+rule catches a real surge and a panic, and a person with context decides
+which one it is.
+
+What would have happened if we had used orders instead of use?
+
+```{python}
+for name, h, qty in [("N95", n95_hist, 400), ("Toilet tissue", tissue_hist, 120)]:
+    z_orders = (qty - h.ordered.mean()) / h.ordered.std(ddof=1)
+    print(f"{name:<14} z against orders: {z_orders:5.1f}")
+```
+
+Against orders, the N95 request scores about 1.3 and passes without a
+second look. The panic in earlier orders made the normal band so wide
+that a 400-box request looked ordinary. Toilet tissue still scores about
+6, but only because its earlier panic was smaller. A few more weeks of
+panic orders and it would pass too. This is the bullwhip effect from
+@sec-ch01 at work inside one hospital.
+
+### A picture of normal
+
+```{python}
+#| label: fig-ch08-normal-band
+#| fig-cap: "Weekly use in the eight weeks before March 16, 2020, the normal band (mean plus or minus three standard deviations) and the request. Both requests are far above the band."
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+for ax, (title, h, qty, unit) in zip(axes, [
+        ("N95 respirators, North Ridge ICU", n95_hist, 400, "boxes"),
+        ("Toilet tissue, Fresno Emergency", tissue_hist, 120, "cases")]):
+    mu, sigma = h.used.mean(), h.used.std(ddof=1)
+    ax.fill_between(h.week, max(0, mu - 3 * sigma), mu + 3 * sigma, color=TEAL, alpha=0.15,
+                    label="normal band (mean +/- 3 sd)")
+    ax.axhline(mu, color=TEAL, lw=1, ls="--", label="mean weekly use")
+    ax.plot(h.week, h.used, marker="o", color=BLUE, label="weekly use")
+    ax.plot(h.week, h.ordered, color=GREY, ls=":", label="weekly orders")
+    ax.scatter([REQUEST_WEEK], [qty], s=90, color=RED, zorder=3, label="request")
+    ax.set_title(title, fontsize=11)
+    ax.set_ylabel(f"{unit} per week")
+    ax.tick_params(axis="x", rotation=45)
+axes[0].legend(fontsize=8, loc="upper left")
+plt.tight_layout()
+plt.show()
+```
+
+The teal band is "normal". The blue line is real use. The red dot is the
+request. For N95s, use is climbing toward the top of the band, and the
+request sits far above it. For toilet tissue, the band is a thin strip
+and the request is in a different world. The grey dotted line shows the
+orders, already pulling away from use in both charts.
+
+### The second approval
+
+The materials management director reviews both requests that morning.
+For N95s, the need is real, but DC1 must also serve Fresno. The
+director approves 150 boxes now, close to the unit's recent weekly use
+with a small margin. For toilet tissue, the director approves 20 cases,
+one normal week plus a little extra.
+
+```{python}
+approved = {"MSR-70110": ("ITM-20005", 150), "MSR-70111": ("ITM-10001", 20)}
+requests = {"MSR-70110": sac_icu,
+            "MSR-70111": MaterialServiceRequest("MSR-70111", date(2020, 3, 16), "D110", "FRE",
+                                                requester="FRE ED charge nurse")
+                         .add("ITM-10001", 120)}
+for msr_id, (item_id, qty) in approved.items():
+    orig = requests[msr_id]
+    issued = MaterialServiceRequest(f"{msr_id}-A", orig.msr_date, orig.department,
+                                    orig.to_location, requester=orig.requester).add(item_id, qty)
+    p2p.issue(issued)
+    print(f"{issued.msr_id}: {item_id} x {qty} to {orig.department} at {orig.to_location}"
+          f" | DC1 has {p2p.on_hand(item_id):,.0f} left")
+```
+
+DC1 still has 120 boxes of N95s and 118 cases of toilet tissue for the
+rest of the network. The approved quantities went out under new MSR
+numbers that end in `-A`, so the original request is kept as it was.
+
+### Keep the request, not only the result
+
+That last point matters for analytics. If we only kept what was issued,
+the data would say "North Ridge's ICU asked for 150 boxes". The truth is
+that it asked for 400. The gap between asked and approved is a signal:
+a large gap across many units is an early sign of a shortage. So a good
+design stores three numbers for every request line.
+
+```{python}
+request_log = pd.DataFrame([
+    {"msr_id": m.msr_id, "department": m.department, "location": m.to_location,
+     "item_id": m.lines[0].item_id, "asked": float(m.lines[0].qty),
+     "approved": approved[m.msr_id][1],
+     "z": checks.loc[checks.item_id == m.lines[0].item_id, "z"].iloc[0]}
+    for m in requests.values()])
+request_log["cut_pct"] = (1 - request_log.approved / request_log.asked).round(2) * 100
+request_log
+```
+
+This is the raw demand the first edition asked us to capture. Part 5
+uses tables like this one to predict surges by item and region.
+
+::: {.callout-tip title="In the real world"}
+Most MSRs in a large hospital are not typed by a person. Nursing units
+keep supplies on **PAR carts** and shelves, each with a target level
+for every item (the PAR level). A scanner or a weekly count compares the
+shelf with the target, and the system creates the MSR automatically to
+fill the gap. This **auto-replenishment** can create thousands of MSRs
+a day. It is fast and it removes typing errors, but it can also copy a
+panic: if staff take extra boxes "just in case", the carts empty faster
+and the system asks DC1 for more. A panic check on automatic MSRs is
+just as useful as on manual ones. Chapter 15 builds PAR levels and
+doctor carts, and chapter 16 builds auto-replenishment.
+:::
+
+::: {.callout-warning title="Common mistakes"}
+- **Using a requisition for a stocked item.** It skips DC1's stock, buys
+  in small amounts at a worse price, and hides the demand from the
+  warehouse.
+- **Measuring normal with orders.** Orders already contain panic and
+  batching. Use real usage, or issued quantities in a calm period.
+- **Overwriting the request with the approved quantity.** You lose the
+  raw demand signal. Keep both.
+- **Charging the expense at receipt for stocked items.** The items are
+  still in the warehouse. The department has not used them yet.
+:::
+
+## Summary
+
+- A **requisition** asks Supply Chain to buy from a supplier. A
+  **material service request** asks the distribution center to send
+  items it already holds. The item master's `stocked` flag decides
+  which one to use.
+- Requisitions and MSRs hold the **raw demand**: who asked, for what,
+  where and when, before buyers combine, batch or cut it. Purchase
+  orders and vouchers come later and hide that detail.
+- A requisition is approved by role. `APPROVAL_LIMITS` gives a manager
+  $5,000, a director $50,000 and the CFO any amount. Nobody may approve
+  their own requisition. An approver may also reject.
+- A requisition posts nothing to the ledger. An MSR posts at **issue**:
+  Dr the item's expense account (6750, 6760 or 6770) for the receiving
+  department and location, Cr inventory (1220 or 1230) at DC1.
+- Items leave stock at **average cost**. An issue does not change the
+  average; a receipt at a new price does.
+- If DC1 does not have enough, the issue fails. The missing part can
+  become a **backorder**.
+- A **z-score** above 3 against eight weeks of real usage flags a
+  request of an essential item for a second approval. It caught both a
+  real surge (N95s) and a panic (toilet tissue).
+
+## Try it yourself
+
+1. Create a requisition for three transport ventilators (`ITM-50002`).
+   What is it worth? Use `lowest_role` to find who must approve it, then
+   approve it with that role.
+2. Issue an MSR of 25 boxes of large exam gloves (`ITM-20002`) to
+   Surgery at Fresno. What happens, and why? (Hint: did DC1 ever receive
+   that item?) Stock it with a small PO and try again.
+3. DC1 receives 200 more boxes of N95s at $36.00. Before you run the
+   code, compute the new average cost by hand. Then issue 20 boxes to
+   Inpatient Nursing at Fresno and check the journal amount.
+4. Change `panic_check` so that it uses 12 weeks of history instead of
+   8, and run it for both opening requests. Does the N95 z-score go up
+   or down? Why?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Requisition | A request to Supply Chain to buy items from a supplier |
+| Material service request (MSR) | A request to the distribution center to send items it already holds |
+| Internal transfer | Items moving between our own locations, with no supplier involved |
+| Raw demand | What departments asked for, when and where, before anyone changed it |
+| Standard cost | The expected price of an item, kept in the item master |
+| Approval limit | The most a role may approve on one requisition |
+| Approval matrix | The rules that say who approves which requests |
+| Approval routing | Sending a request straight to the right approver |
+| Segregation of duties | No single person may do every step of a money process alone |
+| Issue | Sending stocked items to a department; inventory becomes expense |
+| Weighted average cost | Total value of the stock divided by its quantity |
+| Backorder | Quantity asked for but not supplied yet, waiting for new stock |
+| Essential item | An item a hospital cannot run without, flagged in the item master |
+| Z-score | How many standard deviations a value is from the mean |
+| PAR level | The target quantity of an item on a unit's shelf or cart |

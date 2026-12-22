@@ -1,0 +1,1267 @@
+# Delays, backlogs and the procurement pipeline {#sec-ch20}
+
+**In this chapter**
+
+- The procurement pipeline: the steps a purchase takes from requisition to payment, and how long each step waits.
+- Lead time by supplier and over time, and why percentiles tell the truth when the mean does not.
+- A clear rule for a late delivery, with late rates, partial receipts and rejections.
+- Backlogs of open purchase orders and of short material requests, and Little's law, which ties a backlog to a waiting time.
+- The bullwhip effect stage by stage, the accounts payable end of the pipeline, and an expediting list a buyer can use on Monday morning.
+
+## Where are my gowns?
+
+It is Monday, 13 April 2020. The phone in the supply chain office at
+the Central Distribution Center (DC1) has not stopped ringing. A nurse
+manager in Sacramento wants to know where the isolation gowns are. An
+Intensive Care director in Fresno asks the same about N95 respirators.
+Accounts payable sends an email too. A supplier has called about an
+invoice that has not been paid.
+
+Every one of these people asks the same kind of question. Where is my
+document, and when will it move? The gowns are on a purchase order that
+the supplier has not shipped. The respirators came in, but only half of
+them. The invoice waits because its price does not match the purchase
+order.
+
+Each question is about a delay. And each delay is easy to answer for one
+document: open it, look at its dates. The hard question is the one
+nobody in the office has time to ask. How many documents are waiting
+right now, at which step, and is that number normal?
+
+In @sec-ch18 we loaded four years of Cedar Valley Health data into a
+real database and asked sixteen quick questions. Two of them were about
+delays: which items were backordered most, and which suppliers delivered
+late. This chapter goes deep on both. We look at the whole chain of
+documents as one **pipeline**, measure how long each step takes, and
+learn to see a backlog building before the phone starts ringing.
+
+## Connecting to the database
+
+We use the same two functions as @sec-ch18. `get_engine()` opens the
+database. It reads the environment variable `P2P_DATABASE_URL`, so the
+same code runs on SQLite or on Postgres. `ensure_loaded(engine)` loads
+the simulated data, but only if it is not there yet.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.simulate import SUPPLIER_PROFILE, SHIPPING_CRISIS
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+
+engine = get_engine()
+ensure_loaded(engine)
+print(engine.dialect.name)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The tables come from
+the simulation of @sec-ch17. It plays out the business rules of a
+hospital network week by week, from 2019 to 2022. Suppliers ship later
+and ship less in each COVID wave. The overseas PPE supplier gets slower
+again in the shipping crisis of late 2021. Some deliveries arrive in two
+parts, some cartons are damaged, and some invoices wait for a price
+check. Real ERP data has the same documents and the same kinds of
+delays, so every query in this chapter works on real data too. The
+numbers are not statistics about any real hospital.
+:::
+
+There is one small difference between the two databases. Postgres stores
+a date as a timestamp. SQLite stores it as text. So a date column comes
+back as a datetime from Postgres and as a string from SQLite. We write a
+small helper that runs a query with `query()` and turns every date
+column into a pandas datetime. After that, the code does not care which
+database it talks to.
+
+```{python}
+def sql(text, **params):
+    """Run a query; turn every date column into a pandas datetime."""
+    df = query(engine, text, **params)
+    for col in df.columns:
+        if col.endswith("_date") or col == "week":
+            df[col] = pd.to_datetime(df[col])
+    return df
+
+sql("SELECT po_id, po_date, supplier_id FROM po_header ORDER BY po_id").head(3)
+```
+
+All the SQL in this chapter is portable. It uses `substr(CAST(... AS
+TEXT), 1, 4)` for the year, as in @sec-ch18, and it never subtracts
+dates. We count days between dates in pandas, after the query.
+
+## The procurement pipeline
+
+A **pipeline** is a chain of steps that every piece of work passes
+through, in order. Water in a pipe is the picture. In procure to pay,
+the work is a purchase, and the steps are documents. We met each
+document in part 2. Here they are as one flow.
+
+```{mermaid}
+%%| label: fig-pipeline-flow
+%%| fig-cap: "The procurement pipeline at Cedar Valley Health. On the demand side, departments ask DC1 for stock with MSRs. When stock falls below target, an automatic requisition starts the supply side. Equipment requisitions come from departments. Every purchase then moves from PO to receipt, invoice and payment."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    U["Departments use supplies"] --> M["MSR to DC1"]
+    M --> I["DC1 issues stock"]
+    I -->|stock below target| R["Auto replenishment requisition"]
+    E["Equipment requisition from a department"] --> P
+    R --> P["Purchase order"]
+    P --> G["Goods receipt"]
+    G --> V["Supplier invoice entered as a voucher"]
+    V --> Y["Payment"]
+    G -.-> I
+```
+
+Two kinds of requisition start the supply side. For stocked items, the
+Monday batch job at DC1 writes an **auto replenishment requisition**,
+with requester `AUTO_REPL` (@sec-ch16). For capital equipment, such as
+a ventilator, a department writes the requisition and a manager,
+director or CFO approves it (@sec-ch08). From the purchase order on,
+both kinds follow the same path.
+
+The demand side is the **material service request (MSR)**: a
+department's internal order to DC1. An MSR never reaches a supplier. But
+it is where a shortage first hurts, because a short MSR line means a
+ward did not get what it asked for. We come back to MSRs in the
+section on backlogs.
+
+### How many documents at each step
+
+The first question about any pipeline is how much flows through it. One
+query counts the documents at each step, by year. `UNION ALL` stacks
+five small counts into one table.
+
+```{python}
+counts = sql("""
+    SELECT 'requisition' AS stage, substr(CAST(req_date AS TEXT), 1, 4) AS year, COUNT(*) AS n
+      FROM requisition_header GROUP BY substr(CAST(req_date AS TEXT), 1, 4)
+    UNION ALL
+    SELECT 'purchase order', substr(CAST(po_date AS TEXT), 1, 4), COUNT(*)
+      FROM po_header GROUP BY substr(CAST(po_date AS TEXT), 1, 4)
+    UNION ALL
+    SELECT 'receipt', substr(CAST(receipt_date AS TEXT), 1, 4), COUNT(*)
+      FROM receipt_header GROUP BY substr(CAST(receipt_date AS TEXT), 1, 4)
+    UNION ALL
+    SELECT 'voucher', substr(CAST(invoice_date AS TEXT), 1, 4), COUNT(*)
+      FROM voucher_header WHERE CAST(is_duplicate AS INTEGER) = 0
+     GROUP BY substr(CAST(invoice_date AS TEXT), 1, 4)
+    UNION ALL
+    SELECT 'payment', substr(CAST(payment_date AS TEXT), 1, 4), COUNT(*)
+      FROM payment GROUP BY substr(CAST(payment_date AS TEXT), 1, 4)
+""")
+stages = ["requisition", "purchase order", "receipt", "voucher", "payment"]
+counts.pivot(index="stage", columns="year", values="n").reindex(stages).fillna(0).astype(int)
+```
+
+A few things stand out.
+
+- Requisitions and purchase orders match exactly. In our data every
+  requisition becomes one PO, with one line.
+- In 2019 there are slightly fewer receipts than POs. In 2020 and 2021
+  there are far more. A PO that arrives in two parts has two receipts.
+  This is the first sign of trouble, and it shows up before we compute
+  a single delay.
+- Vouchers follow receipts, because each receipt gets its own invoice.
+  We leave out duplicates (`is_duplicate`): a copy is not a new step.
+- The small 2023 column holds documents dated just after the last week.
+
+A count by year is a **flow**: how many documents passed a point. It
+does not tell us how long they waited. For that we need the dates.
+
+### How long each step waits
+
+For every document we compute the days from one step to the next. We
+load the PO lines with their requisition date, the receipts, and the
+vouchers with their payment, in three queries. The joins happen in the
+database. The day counts happen in pandas.
+
+```{python}
+po = sql("""
+    SELECT h.po_id, h.po_date, h.supplier_id, h.buyer, r.req_date,
+           l.item_id, l.qty, l.unit_price, l.amount, l.qty_received
+      FROM po_header h
+      JOIN po_line l ON l.po_id = h.po_id
+      JOIN requisition_header r ON r.req_id = h.req_id
+""")
+rcv = sql("""
+    SELECT rh.receipt_id, rh.receipt_date, rh.po_id,
+           SUM(rl.qty) AS qty, SUM(rl.qty_rejected) AS qty_rejected, SUM(rl.value) AS value
+      FROM receipt_header rh
+      JOIN receipt_line rl ON rl.receipt_id = rh.receipt_id
+     GROUP BY rh.receipt_id, rh.receipt_date, rh.po_id
+""")
+vch = sql("""
+    SELECT v.voucher_id, v.po_id, v.receipt_id, v.supplier_id, v.invoice_date,
+           v.posted_date, v.due_date, v.total,
+           CAST(v.match_exception AS INTEGER) AS match_exception,
+           p.payment_date, p.discount
+      FROM voucher_header v
+      LEFT JOIN payment p ON p.voucher_id = v.voucher_id
+     WHERE CAST(v.is_duplicate AS INTEGER) = 0
+""")
+print(len(po), "PO lines,", len(rcv), "receipts,", len(vch), "vouchers")
+```
+
+The `LEFT JOIN` keeps vouchers that are not paid yet. `CAST(match_exception
+AS INTEGER)` turns a true/false flag into 1 or 0 on both databases.
+
+Now five steps, each with its own start date and end date.
+
+| Step | From | To |
+|---|---|---|
+| 1 | Requisition date | PO date |
+| 2 | PO date | First receipt date |
+| 3 | Receipt date | Invoice date |
+| 4 | Invoice date | Posted date (the voucher passed the match) |
+| 5 | Posted date | Payment date |
+
+For each step and each year we keep three numbers: how many documents
+made the step, the **median** days, and the **90th percentile**. The
+median is the middle value: half the documents were faster, half were
+slower. The 90th percentile is the value that 90% of documents beat. It
+describes the slow documents, the ones people call about.
+
+```{python}
+first_rcv = rcv.groupby("po_id").receipt_date.min()
+last_rcv = rcv.groupby("po_id").receipt_date.max()
+po["first_receipt"] = po.po_id.map(first_rcv)
+po["last_receipt"] = po.po_id.map(last_rcv)
+po["year"] = po.po_date.dt.year
+
+vch = vch.merge(rcv[["receipt_id", "receipt_date"]], on="receipt_id")
+steps = {
+    "1 requisition to PO": (po.po_date - po.req_date, po.req_date),
+    "2 PO to first receipt": (po.first_receipt - po.po_date, po.po_date),
+    "3 receipt to invoice": (vch.invoice_date - vch.receipt_date, vch.receipt_date),
+    "4 invoice to posted": (vch.posted_date - vch.invoice_date, vch.invoice_date),
+    "5 posted to paid": (vch.payment_date - vch.posted_date, vch.posted_date),
+}
+rows = []
+for step, (gap, start) in steps.items():
+    d = pd.DataFrame({"days": gap.dt.days, "year": start.dt.year}).dropna()
+    for year, g in d[d.year <= 2022].groupby("year"):
+        rows.append({"step": step, "year": int(year), "docs": len(g),
+                     "median": g.days.median(), "p90": g.days.quantile(0.9)})
+stage_days = pd.DataFrame(rows)
+stage_days.pivot(index="step", columns="year", values=["median", "p90"])
+```
+
+```{python}
+#| label: fig-stage-days
+#| fig-cap: "Days in each step of the pipeline, by the year the step started. Left: the median document. Right: the slow document (90th percentile). Each bar adds the steps from requisition to payment. The medians hardly change from year to year. The 90th percentile of the PO-to-receipt step grows by about half in 2020 and 2021."
+colors = [GREY, BLUE, TEAL, AMBER, NAVY]
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.8), sharey=True)
+for ax, stat in zip(axes, ["median", "p90"]):
+    table = stage_days.pivot(index="year", columns="step", values=stat)
+    left = np.zeros(len(table))
+    for col, color in zip(table.columns, colors):
+        ax.barh(table.index.astype(str), table[col], left=left, color=color, label=col[2:])
+        left += table[col].to_numpy()
+    ax.set_title("Median document" if stat == "median" else "90th percentile")
+    ax.set_xlabel("Days (sum of the steps)")
+axes[0].invert_yaxis()
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(handles, labels, ncol=5, fontsize=8, loc="lower center")
+fig.subplots_adjust(bottom=0.3)
+plt.show()
+total = stage_days.pivot(index="year", columns="step", values=["median", "p90"])
+print("Sum of medians:", total["median"].sum(axis=1).to_dict())
+print("Sum of p90:    ", total["p90"].sum(axis=1).round(1).to_dict())
+```
+
+Read the chart from left to right, like a document moving through the
+office.
+
+1. **Requisition to PO** takes one day. The batch job writes the
+   requisition on Monday and the PO goes out on Tuesday. Automation
+   makes this step fast and steady.
+2. **PO to first receipt** is the **lead time**. Its median is five days
+   in 2019, 2020 and 2021. The 90th percentile goes from 12 days in 2019
+   to about 18 days in 2020 and 2021. This step holds the pandemic.
+3. **Receipt to invoice** is about a week. Suppliers bill a few days
+   after they deliver, in every year.
+4. **Invoice to posted** is zero days for most vouchers. Only vouchers
+   with a match exception wait here, and they are too few to move the
+   median or the 90th percentile. We look at them closely later.
+5. **Posted to paid** is the longest step, about four weeks. That is on
+   purpose. Accounts payable pays close to the due date, in the Friday
+   payment run (@sec-ch13). Paying early gives away cash for nothing.
+
+The sum of the medians hardly moves from 2019 to 2022. If you only
+looked at medians, you would say the pandemic changed nothing. The
+right panel says otherwise. The slow documents got much slower, and
+almost all of the change sits in one step. That is the first lesson of
+this chapter: **a delay lives in the tail**. The tail is the slow end of
+the data, the documents far from the middle.
+
+::: {.callout-tip title="In the real world"}
+Large ERPs do not store a "days in step" column. Oracle, SAP and
+PeopleSoft store the dates on each document, and an analyst joins them,
+just as we did. Many companies build a nightly table with one row per
+purchase and one date per step. Process mining tools go further: they
+read the change log of every document and draw the real path each
+purchase took, including loops such as a PO changed three times.
+:::
+
+## Lead time
+
+The lead time is the step that changed most, so we look at it closely.
+It is the number of days from the PO date to the first receipt date. We
+use the *first* receipt, because that is when DC1 first has something on
+the shelf. A PO in two parts has a second, later receipt, and we come
+back to it.
+
+```{python}
+po["lead_days"] = (po.first_receipt - po.po_date).dt.days
+names = sql("SELECT supplier_id, name FROM suppliers").set_index("supplier_id").name
+lead = po.pivot_table(index="supplier_id", columns="year", values="lead_days",
+                      aggfunc="median")
+lead.insert(0, "profile", pd.Series({s: p.lead_days for s, p in SUPPLIER_PROFILE.items()}))
+lead.insert(0, "name", names)
+lead
+```
+
+The `profile` column comes from `SUPPLIER_PROFILE` in the simulation
+code. It is each supplier's normal lead time in days. In @sec-ch17 we
+saw how the simulation draws a lead time: the normal days, stretched by
+the wave strength, times a random **lognormal** factor. Lognormal noise
+is usually near 1 and sometimes much larger, but never negative. So the
+median of the 2019 lead times lands on the profile value, or very close
+to it.
+
+The local distributors barely move. Valley Medical Distributors and
+Meridian Pharma Wholesale take three days in every year. Bluewater PPE
+Imports, the overseas supplier, goes from 12 days in 2019 to 26 in 2020
+and 30 in 2021. Tri-County Biomedical Equipment, the slow equipment
+supplier, also stretches. A yearly median hides when this happened, so
+we draw it by month.
+
+```{python}
+#| label: fig-lead-monthly
+#| fig-cap: "Median lead time by month of the PO. Bluewater PPE Imports (overseas) jumps in each wave and again in the shipping crisis of late 2021 (shaded). Tri-County Biomedical Equipment gets only a few equipment POs, so its months are dots. The other six suppliers stay flat."
+monthly = (po.dropna(subset=["lead_days"])
+           .groupby([pd.Grouper(key="po_date", freq="MS"), "supplier_id"])
+           .lead_days.median().unstack())
+others = [s for s in monthly.columns if s not in ("SUP-0105", "SUP-0108")]
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(monthly.index, monthly["SUP-0105"], color=RED, lw=2, label="SUP-0105 Bluewater PPE Imports")
+ax.plot(monthly.index, monthly["SUP-0108"], "o", color=NAVY, ms=4,
+        label="SUP-0108 Tri-County Biomedical")
+ax.plot(monthly.index, monthly[others].median(axis=1), color=TEAL, lw=2,
+        label="The other six suppliers (median)")
+ax.axvspan(*SHIPPING_CRISIS, color=AMBER, alpha=0.15, lw=0, label="Shipping crisis")
+ax.set_ylabel("Days, PO to first receipt")
+ax.set_title("Median lead time by month of the PO")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+Bluewater's line follows the COVID waves from @sec-ch17: a peak in
+spring 2020 and another in the winter of 2020 to 2021. From August 2021
+to February 2022 it is high again, because two waves meet the shipping
+crisis. The simulation makes Bluewater 40% slower in those months, on
+top of the waves, because ports were full and containers were scarce.
+
+The teal line, the six local suppliers, rises by a day or two in the
+first wave and then goes back to normal. An overall average would show
+a gentle bump. The real story is that one supplier, which sells the most critical PPE,
+tripled its lead time. This is why lead time must be watched **by
+supplier**.
+
+### Why the mean misleads
+
+Most reports show the **mean**, the plain average: add all the values
+and divide by how many there are. For lead times the mean is a poor
+summary, for two reasons.
+
+- **Lead times are skewed.** A delivery cannot arrive earlier than the
+  next day, but it can arrive two months late. So the values pile up on
+  the left and stretch out to the right. In a skewed set of numbers, a
+  few very large values pull the mean up, far from the typical value.
+- **The tail is what hurts.** A planner orders enough stock to cover the
+  lead time. If the planner covers the mean, every delivery slower than
+  the mean leaves the shelf empty for a while. What the planner needs is
+  a number that most deliveries beat: a high percentile.
+
+A **percentile** answers the question "how many days did $p$ percent of
+POs beat?". The 50th percentile is the median. The 90th percentile is
+beaten by nine POs in ten. pandas computes any percentile with
+`quantile()`. We compare the summaries of 2019 and 2021.
+
+```{python}
+def summary(days):
+    return pd.Series({"POs": len(days), "mean": days.mean(), "median": days.median(),
+                      "p90": days.quantile(0.9), "p99": days.quantile(0.99), "max": days.max()})
+
+blue = po[po.supplier_id == "SUP-0105"]
+pd.DataFrame({"all 2019": summary(po[po.year == 2019].lead_days.dropna()),
+              "all 2021": summary(po[po.year == 2021].lead_days.dropna()),
+              "Bluewater 2019": summary(blue[blue.year == 2019].lead_days.dropna()),
+              "Bluewater 2021": summary(blue[blue.year == 2021].lead_days.dropna())}).round(1)
+```
+
+For all suppliers together, the median is five days in both years. The
+mean rises from 5.9 to 8.0 days. The 90th percentile rises from 12 to
+18 days, and the 99th from 20 to 52. Look at what each number says.
+
+- The median says nothing changed. Most POs still go to fast local
+  suppliers.
+- The mean says things got a little worse. It mixes the fast majority
+  with the slow few, and describes neither of them.
+- The 90th and 99th percentiles say the slow POs got much slower. They
+  describe the deliveries that empty shelves.
+
+For Bluewater alone, every number moves: the median from 12 to 30 days,
+the 90th percentile from 17 to 52. The picture shows the same thing.
+
+```{python}
+#| label: fig-lead-dist
+#| fig-cap: "Lead time of every PO placed in 2019 and in 2021, all suppliers. Most POs arrive within a week in both years. In 2021 a long tail stretches past 40 days. The tail pulls the mean (dashed) to the right, while the median (solid) stays at five days. The count axis is a log scale, so the small bars of the tail are visible."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+bins = np.arange(0, 80, 2)
+for year, color in [(2019, GREY), (2021, RED)]:
+    d = po[po.year == year].lead_days.dropna()
+    ax.hist(d, bins=bins, color=color, alpha=0.55, label=f"{year} (n={len(d):,})")
+    ax.axvline(d.median(), color=color, lw=2)
+    ax.axvline(d.mean(), color=color, lw=2, ls="--")
+ax.set_yscale("log")
+ax.set_xlabel("Days from PO to first receipt")
+ax.set_ylabel("POs (log scale)")
+ax.set_title("Lead time distribution, 2019 and 2021")
+ax.legend()
+plt.show()
+```
+
+The 2019 bars end before 32 days. The 2021 bars reach 75. Those few
+long bars are a small share of the POs, but they are mostly PPE from
+Bluewater: gloves, masks, gowns and respirators. In chapter 27 we try to
+predict them before the PO goes out.
+
+## Late deliveries
+
+"Late" needs a definition before we can count it. A late delivery is one
+that arrives after it was expected. So we need an expected date for
+every PO.
+
+A real ERP has two places for it. The PO line can carry a **promised
+date**, which the supplier confirms. The item and supplier pair can
+carry a **planned lead time**, which the buyer keeps up to date. Our
+`suppliers` table has neither. The simulation code knows each supplier's
+normal lead time, in `SUPPLIER_PROFILE`, but that is the code, not the
+data. A real analyst would not have it.
+
+So we build the expected lead time from the data itself, as an analyst
+would. We take each supplier's median lead time in 2019, a calm year,
+as its **normal lead time**. A delivery is late when it takes more than
+one and a half times that:
+
+$$
+\text{late}_j =
+\begin{cases}
+1 & \text{if } L_j > 1.5 \times \tilde{L}_{s(j)} \\
+0 & \text{otherwise}
+\end{cases}
+$$
+
+where:
+
+- $\text{late}_j$ is 1 if PO $j$ was late and 0 if it was on time.
+- $L_j$ is the lead time of PO $j$: days from the PO date to the first
+  receipt.
+- $s(j)$ is the supplier of PO $j$.
+- $\tilde{L}_{s}$ is the normal lead time of supplier $s$: the median of
+  its 2019 lead times.
+- 1.5 is the **tolerance**: how much slower than normal we accept before
+  we call a delivery late.
+
+Why 1.5 and not 1.0? Half of all deliveries are slower than the median,
+by definition. With a tolerance of 1.0, half of all POs would be late
+even in a perfect year, and the word would mean nothing. With 1.5,
+about one PO in twenty is late in a calm year. You can see this in the
+output: the 2019 rate is near 5%.
+
+```{python}
+normal = po[po.year == 2019].groupby("supplier_id").lead_days.median().rename("normal_days")
+po["normal_days"] = po.supplier_id.map(normal)
+po["late"] = po.lead_days > 1.5 * po.normal_days
+received = po.dropna(subset=["lead_days"])
+late_rate = received.pivot_table(index="supplier_id", columns="year", values="late",
+                                 aggfunc="mean")
+print(normal.to_dict())
+print(f"Late rate, all suppliers: {received.groupby('year').late.mean().round(3).to_dict()}")
+```
+
+The normal lead times match the profile values from the simulation,
+except Tri-County, which comes out at 22 days instead of 21. So the
+rule rebuilt the truth from the data alone. Across all suppliers, 4.7%
+of POs were late in 2019, 29.7% in 2020, 24.0% in 2021 and 12.7% in
+2022.
+
+```{python}
+#| label: fig-late-rate
+#| fig-cap: "Share of POs whose first delivery took more than 1.5 times the supplier's normal (2019 median) lead time. In 2019 every supplier is near 5%, as the rule intends. Bluewater PPE Imports is late on most POs in 2020 and 2021."
+fig, ax = plt.subplots(figsize=(8, 3.8))
+im = ax.imshow(late_rate * 100, cmap="Reds", vmin=0, vmax=100, aspect="auto")
+ax.set_xticks(range(len(late_rate.columns)), late_rate.columns)
+ax.set_yticks(range(len(late_rate)), [f"{s} {names[s]}" for s in late_rate.index], fontsize=8)
+for i in range(late_rate.shape[0]):
+    for j in range(late_rate.shape[1]):
+        v = late_rate.iloc[i, j] * 100
+        ax.text(j, i, f"{v:.0f}%", ha="center", va="center",
+                color="white" if v > 50 else NAVY, fontsize=9)
+ax.grid(False)
+ax.set_title("Late first deliveries by supplier and year")
+plt.tight_layout()
+plt.show()
+```
+
+The heat map ranks the suppliers by how much the pandemic hurt them.
+Bluewater PPE Imports was late on 75% of its POs in 2020 and 86% in
+2021. Granite State Respiratory was late on 59% in 2020. Clearbrook
+Cleaning Products and Tri-County Biomedical were late on 44% in 2020.
+The two local medical and pharmacy distributors stayed close to their
+2019 rates. By 2022 every supplier was better, but none was back to 2019.
+
+A late rate like this is the heart of a **supplier scorecard**: a short
+report card that a purchasing team reviews with each supplier every
+quarter. In chapter 25 we turn the same `late` column into the target of
+a prediction model.
+
+### Partial receipts and rejections
+
+Late is one way to fail. Short is another. A supplier can deliver on
+time but only part of the order. The rest comes in a second receipt, or
+never. And some of what arrives can be refused at the dock because the
+cartons are damaged. The receiving clerk records the refused quantity
+in `qty_rejected` on the receipt line (@sec-ch10).
+
+```{python}
+n_rcv = rcv.groupby("po_id").size()
+po["receipts"] = po.po_id.map(n_rcv).fillna(0).astype(int)
+po["short"] = po.qty_received < po.qty
+rej = rcv.assign(year=rcv.receipt_date.dt.year, rejected=rcv.qty_rejected > 0)
+pd.DataFrame({
+    "POs": po.groupby("year").size(),
+    "two receipts": po.groupby("year").receipts.apply(lambda s: (s == 2).mean()),
+    "received short": po.groupby("year").short.mean(),
+    "receipts with rejects": rej[rej.year <= 2022].groupby("year").rejected.mean(),
+    "units rejected": rej[rej.year <= 2022].groupby("year").qty_rejected.sum(),
+}).round(3)
+```
+
+In 2019, 0.5% of POs came in two receipts. In 2020 it was 58.1%, and in
+2021 it was 50.7%. The share of POs that never got their full quantity
+went from 2.3% in 2019 to 28.3% in 2020. Rejections stay small and
+steady, between 1.5% and 2.5% of receipts every year. Damaged cartons
+happen in every year. They are a quality problem, not a pandemic
+problem.
+
+A partial receipt is easy to miss in a lead time report. The first
+receipt makes the PO look delivered on time. The second part may come
+weeks later or never. So a good report looks at both: the lead time to
+the first receipt, and the share of the quantity that arrived.
+
+## Backlogs
+
+A delay is about one document. A **backlog** is about all of them at
+once: the documents that entered a step and have not left it yet. Open
+purchase orders are a backlog. Short MSR lines are a backlog. Vouchers
+waiting for a match are a backlog. A backlog is what you would see if
+you froze the pipeline and counted what is inside.
+
+### The open purchase order backlog
+
+How much was on order at Cedar Valley Health, week by week? Our
+database has no table that answers this directly. The `po_header`
+table has a `status` column, but it holds only the status at the end of
+2022. To see the past, we rebuild the backlog from events, a method
+that works on any ERP.
+
+Each PO creates three kinds of events.
+
+- The **order** adds the PO amount to the backlog on the PO date.
+- Each **receipt** takes its value out of the backlog on the receipt
+  date.
+- On the date of the last receipt, the PO **closes**. Whatever is still
+  open drops out of the backlog. This is the part that never arrived, or
+  was rejected. In an ERP, a buyer short-closes such a line
+  (@sec-ch09).
+
+We add up all events per day, take a running total, and read it at the
+end of each week.
+
+```{python}
+order_ev = po[["po_date", "amount"]].set_axis(["date", "value"], axis=1).assign(count=1)
+rcv_ev = rcv[["receipt_date", "value"]].set_axis(["date", "value"], axis=1)
+rcv_ev = rcv_ev.assign(value=-rcv_ev.value, count=0)
+left_open = po.set_index("po_id").amount - rcv.groupby("po_id").value.sum()
+close_ev = pd.DataFrame({"date": po.set_index("po_id").last_receipt,
+                         "value": -left_open, "count": -1}).dropna()
+events = pd.concat([order_ev, rcv_ev, close_ev])
+daily = events.groupby("date")[["value", "count"]].sum().sort_index().cumsum()
+days = pd.date_range("2019-01-01", "2022-12-31", freq="D")
+backlog = daily.reindex(days, method="ffill").fillna(0)
+weekly_backlog = backlog.resample("W-SUN").last()
+print("2019 average at week end:", weekly_backlog.loc["2019"].mean().round(0).to_dict())
+```
+
+The `count` column counts open POs: plus one when ordered, minus one
+when closed. A **running total** (`cumsum`) of the events gives the level
+of the backlog on every day. This trick turns a list of things that
+happened into a picture of what was open at any moment.
+
+```{python}
+#| label: fig-po-backlog
+#| fig-cap: "Open purchase orders at the end of each week: value (top) and number of POs (bottom). The dashed line is the 2019 average. The open value peaks in May 2020, at many times its 2019 level. The number of open POs rises in all three big waves. The jump in the last week comes from POs placed at the very end of the data."
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 5), sharex=True)
+ax1.plot(weekly_backlog.index, weekly_backlog.value, color=BLUE, lw=1.6)
+ax1.axhline(weekly_backlog.loc["2019"].value.mean(), color=GREY, ls="--")
+money_axis(ax1)
+ax1.set_title("Open purchase order backlog")
+ax1.set_ylabel("Open value")
+ax2.plot(weekly_backlog.index, weekly_backlog["count"], color=TEAL, lw=1.6)
+ax2.axhline(weekly_backlog.loc["2019"]["count"].mean(), color=GREY, ls="--")
+ax2.set_ylabel("Open POs")
+plt.show()
+peak = weekly_backlog.value.idxmax()
+print(f"Peak open value ${weekly_backlog.value.max():,.0f} in week ending {peak:%Y-%m-%d}")
+print(f"Peak open POs {weekly_backlog['count'].max():.0f} "
+      f"in week ending {weekly_backlog['count'].idxmax():%Y-%m-%d}")
+```
+
+In 2019, at the end of a normal week, about 13 POs were open, worth
+about $84,000. In the week ending 10 May 2020, the open value peaked at
+about $6.2 million. Two things pushed it up at the same time. DC1
+ordered far more in the panic (@sec-ch16), and every order stayed open
+longer because suppliers were slow. Higher PPE prices made each order
+worth more as well.
+
+The number of open POs tells a slightly different story. It rises in
+all three big waves to a similar height, while the open value is
+highest in the first wave. In later waves about as many POs were open,
+but together they were worth much less. Each open PO held less money
+than in the panic of spring 2020.
+
+A rising backlog is a warning. In @fig-po-backlog the count of open POs
+starts to climb in early 2020, before the big shortages of March and
+April. A purchasing manager who watches this chart every week sees the
+pipeline fill up before the phone starts ringing.
+
+### MSR backorders
+
+On the demand side, the backlog is the MSR lines DC1 could not fill. In
+@sec-ch17 we saw how DC1 issues each week's requests from stock, first
+come, first served. If an item runs out, a line gets only part of its
+quantity, and the MSR gets the status **backordered**. The short
+quantity is the line's `qty` minus its `qty_issued`.
+
+```{python}
+msr = sql("""
+    SELECT h.msr_id, h.msr_date, h.department, h.to_location, h.status,
+           l.item_id, l.qty, l.qty_issued
+      FROM msr_header h
+      JOIN msr_line l ON l.msr_id = h.msr_id
+""")
+msr["short"] = msr.qty - msr.qty_issued
+msr["year"] = msr.msr_date.dt.year
+msr["week"] = msr.msr_date.dt.to_period("W-SUN").dt.start_time
+print(sql("SELECT status, COUNT(*) AS msrs FROM msr_header GROUP BY status ORDER BY status"))
+msr.groupby("year").agg(lines=("short", "size"),
+                        short_lines=("short", lambda s: (s > 0).sum()),
+                        units_short=("short", "sum"))
+```
+
+Of all MSRs, 284 were backordered and 3,044 were filled in full. In
+2019, only 12 MSR lines out of 9,825 were short. In 2020 it was 480
+lines, and 153,293 units were asked for and not issued. That is the
+shortage the phone calls were about.
+
+How long did a backorder last? Here we must be honest about our sample
+data. In the simulation, DC1 does not keep a short line open. The
+department asks again in next week's MSR. Many real ERPs work
+differently: a backordered line stays open, and the warehouse fills it
+when stock arrives. So we cannot measure the age of one backordered
+line. We measure the next best thing: a **shortage episode**, a run of
+weeks in a row in which an item had at least one short line.
+
+```{python}
+items = sql("SELECT item_id, description FROM items").set_index("item_id").description
+weekly_short = msr.groupby(["week", "item_id"]).short.sum().unstack(fill_value=0)
+episodes = []
+for item_id in weekly_short.columns:
+    run = 0
+    for week, is_short in (weekly_short[item_id] > 0).items():
+        if is_short:
+            run += 1
+        elif run:
+            episodes.append({"item_id": item_id, "weeks": run, "ended": week})
+            run = 0
+episodes = pd.DataFrame(episodes)
+print(f"{len(episodes)} shortage episodes, median {episodes.weeks.median()} weeks, "
+      f"longest {episodes.weeks.max()} weeks")
+(episodes.sort_values("weeks", ascending=False).head(6)
+ .assign(description=lambda d: d.item_id.map(items)))
+```
+
+The loop walks through each item's weeks in order. It counts how many
+short weeks come in a row and writes down each run when it ends. There
+were 72 episodes. The median lasted 1.5 weeks, so most shortages were
+short. The longest lasted nine weeks, and three items share it: large
+exam gloves, N95 respirators and surgical masks, all ending in April
+2020. Every long episode in the top six is PPE or disinfectant, and every
+one sits in the first wave.
+
+```{python}
+#| label: fig-backorders
+#| fig-cap: "Left: units DC1 could not issue each week, for the four items short most often, 2020 to 2021. Right: share of asked units that DC1 issued in 2020, by site. Fresno gets the most, because the simulation issues Fresno's requests first each week."
+top = (weekly_short > 0).sum().sort_values(ascending=False).head(4).index
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.6), gridspec_kw={"width_ratios": [1.6, 1]})
+window = weekly_short.loc["2020-01-01":"2021-12-31", top]
+for item_id, color in zip(top, [BLUE, RED, TEAL, AMBER]):
+    ax1.plot(window.index, window[item_id], color=color, lw=1.5, label=items[item_id][:28])
+ax1.set_title("Units short per week")
+ax1.set_ylabel("Units not issued")
+ax1.legend(fontsize=7)
+ax1.tick_params(axis="x", rotation=45)
+fill = msr.groupby(["year", "to_location"])[["qty", "qty_issued"]].sum()
+fill = (fill.qty_issued / fill.qty).unstack().loc[2020].sort_values(ascending=False) * 100
+ax2.bar(fill.index, fill, color=[NAVY, BLUE, TEAL, GREY])
+ax2.set_ylim(50, 100)
+ax2.set_title("Fill rate by site, 2020")
+ax2.set_ylabel("Percent of asked units issued")
+plt.tight_layout()
+plt.show()
+```
+
+The left panel shows three bursts of shortage: spring 2020, a short one
+in early 2021, and another in the shipping crisis of autumn 2021. The
+first burst is by far the largest.
+
+### Who waited most
+
+Which sites and departments carried the shortage? We add up the asked
+and the short units for 2020.
+
+```{python}
+y2020 = msr[msr.year == 2020]
+by_site = y2020.groupby("to_location")[["qty", "short"]].sum()
+by_site["short_share"] = by_site.short / by_site.qty
+by_dept = y2020.groupby("department")[["qty", "short"]].sum()
+by_dept["short_share"] = by_dept.short / by_dept.qty
+print(by_site.round(3))
+by_dept.sort_values("short_share", ascending=False).round(3)
+```
+
+Fresno went short on 11.9% of the units it asked for in 2020.
+Sacramento went short on 21.1%, Bakersfield on 26.2% and Modesto on
+27.8%. The clinics waited more than twice as often as Fresno.
+
+This is not a policy that anyone at Cedar Valley Health chose. It is a
+quirk of the simulation, and we should say so plainly. Each week the
+simulation issues requests in a fixed order: Fresno first, then
+Sacramento, Bakersfield and Modesto. When an item runs short, the sites
+at the end of the list get what is left. The department table shows the
+same effect. Outpatient Clinics (D150) went short on 34.4% of their
+units, the most of any department, because D150 exists only at the two
+clinics. Surgery (D120) and Pharmacy (D210) hardly went short, because
+their items came from suppliers that kept up.
+
+The quirk is still a useful lesson. Many ERPs fill orders **first come,
+first served**, and in practice that order often favours the biggest
+site or the one next to the warehouse. In @sec-ch16 we built a fair
+share rule that splits short stock in proportion to need. A query like
+the one above is how you check whether your allocation is fair.
+
+## Little's law
+
+There is a simple rule that ties a backlog to a waiting time. It is
+called **Little's law**, after John Little, who proved it in 1961. In
+words: the number of things waiting in a system equals the rate at which
+they arrive, times how long each one stays.
+
+$$
+L = \lambda \times W
+$$
+
+where:
+
+- $L$ is the average number of items in the system: here, the average
+  number of open POs.
+- $\lambda$ (the Greek letter lambda) is the **arrival rate**: how many
+  new items enter per unit of time. Here, new POs per day.
+- $W$ is the average **time in system**: how long each item stays. Here,
+  the days from the PO date until the PO closes at its last receipt.
+
+The law works for almost any system that is stable over a long period:
+a queue at a bank, patients in an emergency room, POs at a supplier. It
+does not care about the order of service or the shape of the waits.
+
+Think about it with numbers. If DC1 places 4 POs a day and each stays
+open 6 days, then on an average day about $4 \times 6 = 24$ POs are open.
+If suppliers slow down and each PO stays open 15 days, the backlog grows
+to about 60, even if DC1 orders nothing extra. A longer wait makes a
+bigger backlog on its own.
+
+We check the law on our data, one year at a time. The arrival rate is
+the number of POs placed in the year divided by 365. The time in system
+is the mean days from PO to last receipt. The measured backlog is the
+average of the daily open-PO count from the events table.
+
+```{python}
+little = []
+for year in [2019, 2020, 2021]:
+    in_year = backlog.loc[str(year), "count"]
+    placed = po[(po.year == year) & po.last_receipt.notna()]
+    rate = len(placed) / 365
+    time_in = (placed.last_receipt - placed.po_date).dt.days.mean()
+    little.append({"year": year, "arrival rate (POs/day)": rate,
+                   "time in system (days)": time_in, "rate x time": rate * time_in,
+                   "measured open POs": in_year.mean()})
+pd.DataFrame(little).round(2)
+```
+
+In 2019, DC1 placed 3.98 POs a day, and each stayed open 6.00 days on
+average. Little's law predicts $3.98 \times 6.00 \approx 23.9$ open POs.
+The measured average is 23.31. In 2021 the law predicts 52.01, and we
+measured 51.82. The match is not perfect, because POs placed in late
+December close in the next year, and the year is not perfectly stable.
+But it is close.
+
+Look at what changed. The arrival rate went *down* in 2020, from 3.98 to
+3.16 POs a day. Yet the backlog doubled, because the time in system went
+from 6.00 to 15.44 days. Little's law tells a buyer where to look. When
+the backlog grows and the order rate does not, the cause is waiting time.
+
+## The bullwhip effect in the pipeline
+
+The pipeline has one more property that we have seen before: it
+amplifies swings. In @sec-ch01 we met the **bullwhip effect**: a small
+change in real use becomes a bigger change in orders, and a bigger one
+again at each link up the chain. In @sec-ch02 we drew the supply chain as
+a graph of links. In @sec-ch16 we watched DC1's order-up-to rule turn the
+panic of March 2020 into huge orders. Now we measure the effect stage by
+stage, from the database, for two items: N95 respirators and toilet
+tissue.
+
+The three stages are:
+
+| Stage | Table | What it measures |
+|---|---|---|
+| True use | `usage` | What departments really used each week |
+| Asked | `msr_line` | What departments asked DC1 for |
+| Ordered | `po_line` | What DC1 ordered from the supplier |
+
+True use is a gift of the simulation. A real ERP does not have it. It
+has issues and requests. Here we can compare every stage with the truth.
+
+```{python}
+usage = sql("""
+    SELECT week, item_id, SUM(used) AS used
+      FROM usage WHERE item_id IN ('ITM-20005', 'ITM-10001')
+     GROUP BY week, item_id
+""")
+po["week"] = po.po_date.dt.to_period("W-SUN").dt.start_time
+stages3 = {}
+for item_id in ["ITM-20005", "ITM-10001"]:
+    used = usage[usage.item_id == item_id].set_index("week").used.sort_index()
+    asked = msr[msr.item_id == item_id].groupby("week").qty.sum().reindex(used.index, fill_value=0)
+    ordered = (po[(po.item_id == item_id) & (po.buyer == "buyer-dc")]
+               .groupby("week").qty.sum().reindex(used.index, fill_value=0))
+    stages3[item_id] = pd.DataFrame({"used": used, "asked": asked, "ordered": ordered})
+stages3["ITM-20005"].loc["2020-03"]
+```
+
+Each stage is put on the same Monday weeks. MSRs are dated Monday to
+Wednesday and POs on Tuesday, so `to_period("W-SUN")` moves every date
+back to the Monday of its week. In the week of 16 March 2020, the
+departments used 894 boxes of N95s. They asked DC1 for 2,702. DC1
+ordered 3,552 from Bluewater.
+
+```{python}
+#| label: fig-bullwhip
+#| fig-cap: "N95 respirators, week by week: true use by the departments, quantity asked on MSRs, and quantity DC1 ordered from Bluewater PPE Imports. Requests run ahead of use in spring 2020. DC1's orders swing far more than both, with spikes in each wave and long weeks of no orders at all in between."
+d = stages3["ITM-20005"]
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(d.index, d.ordered, color=RED, lw=1.2, label="Ordered by DC1 (PO)")
+ax.plot(d.index, d.asked, color=AMBER, lw=1.6, label="Asked by departments (MSR)")
+ax.plot(d.index, d.used, color=TEAL, lw=2, label="True use")
+ax.set_ylabel("Boxes per week")
+ax.set_title("N95 respirators: use, requests and orders")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+The teal and amber lines lie almost on top of each other, except in
+spring 2020, when requests ran far ahead of use. The red line is a
+different animal. In every wave it shoots up, and after each wave it
+drops to zero for weeks, because DC1 is full of stock that arrived late.
+Bluewater sees a customer that orders thousands of boxes one week and
+nothing for months.
+
+We put one number on each link. The **variance ratio** of a link is the
+variance of the stage after it divided by the variance of the stage
+before it:
+
+$$
+R_{a \to b} = \frac{\operatorname{Var}(x_b)}{\operatorname{Var}(x_a)}
+\qquad\text{and}\qquad
+R_{\text{used} \to \text{ordered}} = R_{\text{used} \to \text{asked}} \times R_{\text{asked} \to \text{ordered}}
+$$
+
+where:
+
+- $x_a$ and $x_b$ are the weekly quantities at stage $a$ and at the next
+  stage $b$.
+- $\operatorname{Var}$ is the variance: the average squared distance from
+  the mean. It measures how much a series swings.
+- $R_{a \to b}$ is the variance ratio of the link from $a$ to $b$. It is 1
+  when $b$ swings exactly as much as $a$, and more than 1 when the link
+  amplifies.
+- The second formula says the ratios multiply. The variances of the
+  middle stage cancel out. So the whole chain amplifies by the product of
+  its links.
+
+$R_{\text{used} \to \text{ordered}}$ is the bullwhip ratio of @sec-ch01
+and @sec-ch16. The new part is that we split it into its links.
+
+```{python}
+def var_ratio(after, before):
+    return np.var(after, ddof=1) / np.var(before, ddof=1)
+
+ratios = []
+for item_id, d in stages3.items():
+    for period, part in [("2019", d.loc["2019"]), ("2019-2022", d)]:
+        ratios.append({"item": items[item_id][:30], "period": period,
+                       "asked / used": var_ratio(part.asked, part.used),
+                       "ordered / asked": var_ratio(part.ordered, part.asked),
+                       "ordered / used": var_ratio(part.ordered, part.used)})
+pd.DataFrame(ratios).round(1)
+```
+
+Read the table one row at a time.
+
+- **N95, 2019.** Requests swing 1.4 times as much as use: a little noise
+  in each nurse manager's request. DC1's orders swing 7.6 times as much
+  as the requests. Even in a calm year, the order-up-to rule amplifies.
+  Each week it re-estimates the forecast, the safety stock and the lead
+  time, and every change goes straight into the order.
+- **N95, four years.** The first link amplifies more (2.9), because of
+  the panic. The second link amplifies less than in 2019 (3.0), because
+  the waves themselves now make the requests swing, so the order swings
+  look smaller next to them. The product is 8.7.
+- **Toilet tissue, four years.** True use barely moves. Requests jump
+  far above use in March 2020 (@sec-ch17). So the first link has a ratio of 44.6, and
+  the whole chain 227.5. This is the "billion dollar toilet paper" of
+  @sec-ch01 as one number.
+
+The split tells you where to act. If the first link is large, the
+problem is in how departments ask: panic, hoarding, or a par level set
+too high. Better communication and allocation rules help there. If the
+second link is large, the problem is in the replenishment rule. A
+smoother forecast or a cap on order changes helps there. In chapter 23
+we try a forecast that reads use, not requests.
+
+## The accounts payable end of the pipeline
+
+The pipeline does not end at the dock. After the goods arrive, the
+supplier sends an invoice, AP enters it as a **voucher**, the voucher
+must pass the three-way match (@sec-ch12), and then the payment run pays
+it (@sec-ch13). Delays here do not empty shelves, but they cost money and
+goodwill. A supplier that waits too long for its money may put Cedar
+Valley Health on credit hold, and stop shipping at the worst moment.
+
+Two numbers describe this end of the pipeline: how long a voucher waits
+to post, and how long until it is paid. We split vouchers by
+`match_exception`, the flag that says the invoice price did not match the
+PO price within tolerance.
+
+```{python}
+vch["year"] = vch.invoice_date.dt.year
+vch["hold_days"] = (vch.posted_date - vch.invoice_date).dt.days
+vch["pay_days"] = (vch.payment_date - vch.invoice_date).dt.days
+ap = vch[vch.year <= 2022]
+ap.groupby("match_exception").agg(
+    vouchers=("voucher_id", "count"), median_hold=("hold_days", "median"),
+    p90_hold=("hold_days", lambda s: s.quantile(0.9)), max_hold=("hold_days", "max"),
+    median_pay=("pay_days", "median"), p90_pay=("pay_days", lambda s: s.quantile(0.9)))
+```
+
+Of the vouchers from 2019 to 2022, 6,224 matched cleanly and 278 had a
+match exception. A clean voucher usually posts on its invoice date. A
+few wait up to five days: those are invoices dated before the goods
+arrived, and a voucher cannot post before its receipt. An exception
+waits a median of 10 days, and up to 14, while AP and the buyer sort out
+the price with the supplier.
+
+```{python}
+#| label: fig-ap-days
+#| fig-cap: "Left: days from invoice date to posting. Most clean vouchers post the same day; a few wait for their receipt. Vouchers with a match exception wait one to two weeks. Right: days from invoice date to payment. Both groups are paid about four weeks after the invoice, because the payment run aims at the due date."
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3.4))
+clean, held = ap[ap.match_exception == 0], ap[ap.match_exception == 1]
+ax1.hist([clean.hold_days, held.hold_days], bins=np.arange(-0.5, 20), color=[TEAL, RED],
+         label=["clean", "match exception"], log=True)
+ax1.set_ylim(bottom=0.8)
+ax1.set_title("Invoice to posted")
+ax1.set_xlabel("Days")
+ax1.set_ylabel("Vouchers (log scale)")
+ax1.legend(fontsize=8)
+ax2.hist([clean.pay_days.dropna(), held.pay_days.dropna()], bins=np.arange(-0.5, 70, 3),
+         color=[TEAL, RED], density=True)
+ax2.set_title("Invoice to paid")
+ax2.set_xlabel("Days")
+ax2.set_ylabel("Share of vouchers")
+plt.tight_layout()
+plt.show()
+```
+
+The surprise is on the right. Clean vouchers and exceptions are paid at
+the same median, 28 days after the invoice. The 90th percentile is 44
+days for clean vouchers and 45 for exceptions. Each supplier gives 30
+to 60 days to pay (its `terms_days`, printed below). The payment run
+pays a voucher in the week before it is due. A ten-day hold early in that window does not change the
+payment date, because the voucher would have waited anyway.
+
+So where does an exception cost money? With the suppliers that offer an
+**early payment discount**: a small price cut for paying within a few
+days. The `suppliers` table shows two such suppliers: Harborview
+Surgical Supply (`SUP-0103`), with 10 days, and Meridian Pharma
+Wholesale (`SUP-0106`), with 15. A voucher stuck in the exception queue for ten days misses that window.
+
+```{python}
+terms = sql("SELECT supplier_id, terms_days, discount_days, discount_pct FROM suppliers")
+print(terms.to_string(index=False))
+disc = ap.merge(terms, on="supplier_id").query("discount_days > 0")
+disc = disc.assign(took=disc.discount > 0)
+print(disc.groupby(["supplier_id", "match_exception"]).took.agg(["count", "mean"]).round(2))
+missed = disc[~disc.took]
+print(f"Discount missed on {len(missed)} vouchers worth ${missed.total.sum():,.0f}; "
+      f"about ${(missed.total * missed.discount_pct).sum():,.0f} of discount lost")
+```
+
+For Harborview, AP took the discount on 72% of clean vouchers but only
+36% of exceptions. For Meridian, 73% against 58%. Even clean vouchers
+miss about one discount in four. The cause is the calendar: the payment
+run happens only on Fridays, and sometimes the Friday falls a day or two
+after the window has closed. Together, 423 vouchers missed a discount,
+and about $22,532 of discount was lost. A daily payment run for discount
+suppliers, or a faster exception queue, would win most of it back.
+
+How big is the exception queue? We count, at the end of each week, the
+exceptions that have arrived and are not posted yet. And we check
+Little's law on this second queue.
+
+```{python}
+open_exc = []
+for week in pd.date_range("2019-01-06", "2022-12-25", freq="W-SUN"):
+    held_now = ap[(ap.match_exception == 1) & (ap.invoice_date <= week) & (ap.posted_date > week)]
+    open_exc.append({"week": week, "waiting": len(held_now), "value": held_now.total.sum()})
+open_exc = pd.DataFrame(open_exc).set_index("week")
+print(f"Vouchers waiting in the exception queue: average {open_exc.waiting.mean():.1f}, "
+      f"max {open_exc.waiting.max()}")
+rate = held.groupby("year").size() / 52
+wait = held.groupby("year").hold_days.mean()
+print("Little's law, exceptions per week x weeks waiting:", (rate * wait / 7).round(1).to_dict())
+print("Measured average waiting:", open_exc.groupby(open_exc.index.year).waiting.mean().round(1).to_dict())
+```
+
+On an average week end, 1.8 vouchers wait in the exception queue, and
+never more than 6. Little's law predicts the same averages from the
+arrival rate and the waiting time, year by year, to one decimal place
+in three of the four years. At Cedar Valley Health the queue is small. In
+a large company with thousands of invoices a week, the same arithmetic
+tells the AP manager how many clerks the queue needs. To halve the
+queue, either halve the number of exceptions or halve the time each one
+waits.
+
+## What a buyer does with this
+
+Charts explain the past. A buyer needs a list for today. The most common
+list in purchasing is the **expediting list**. To **expedite** means to
+chase a supplier to ship a late order faster. The list shows open PO
+lines that are past their expected date, with the biggest value at risk
+on top, so the buyer calls the most important supplier first.
+
+We build it for Monday, 15 November 2021, in the middle of the shipping
+crisis. The query finds every PO line placed on or before that date
+whose received quantity, counting only receipts up to that date, is less
+than the ordered quantity. The receipts sit in a subquery, so each PO
+line gets one row with its total received.
+
+```{python}
+expedite_sql = """
+    SELECT h.po_id, h.po_date, h.supplier_id, l.item_id, l.qty, l.unit_price,
+           COALESCE(r.received, 0) AS received
+      FROM po_header h
+      JOIN po_line l ON l.po_id = h.po_id
+      LEFT JOIN (SELECT rl.po_id, rl.po_line, SUM(rl.qty) AS received
+                   FROM receipt_line rl
+                   JOIN receipt_header rh ON rh.receipt_id = rl.receipt_id
+                  WHERE substr(CAST(rh.receipt_date AS TEXT), 1, 10) <= :as_of
+                  GROUP BY rl.po_id, rl.po_line) r
+             ON r.po_id = l.po_id AND r.po_line = l.line_no
+     WHERE substr(CAST(h.po_date AS TEXT), 1, 10) <= :as_of
+       AND l.qty > COALESCE(r.received, 0)
+"""
+as_of = "2021-11-15"
+open_lines = sql(expedite_sql, as_of=as_of)
+print(len(open_lines), "open PO lines on", as_of)
+```
+
+Three details make the query portable and correct.
+
+- `:as_of` is a **parameter**. We pass the date from Python, and the
+  database driver puts it in safely. Never paste a value into SQL text
+  with an f-string.
+- `substr(CAST(... AS TEXT), 1, 10)` turns a date into the text
+  `YYYY-MM-DD` on both databases. Text in that form sorts in date order,
+  so `<=` works.
+- `COALESCE(r.received, 0)` turns "no receipt yet" into zero, so a PO
+  with no receipt at all is still on the list.
+
+Now pandas adds the expected date: the PO date plus the supplier's
+normal lead time. The list uses the plain normal lead time, without the
+1.5 tolerance, because a buyer wants to call before a delivery becomes
+late, not after. Then it computes the days late, the open quantity and
+the value at risk, which is the open quantity times the unit price.
+
+```{python}
+def expediting_list(open_lines, as_of, normal):
+    df = open_lines.copy()
+    df["expected"] = df.po_date + pd.to_timedelta(df.supplier_id.map(normal), unit="D")
+    df["days_late"] = (pd.Timestamp(as_of) - df.expected).dt.days
+    df["po_age"] = (pd.Timestamp(as_of) - df.po_date).dt.days
+    df["open_qty"] = df.qty - df.received
+    df["value_at_risk"] = (df.open_qty * df.unit_price).round(2)
+    df["description"] = df.item_id.map(items).str[:26]
+    return df[df.days_late > 0].sort_values("value_at_risk", ascending=False)
+
+late_lines = expediting_list(open_lines, as_of, normal)
+stale = late_lines[late_lines.po_age > 90]
+chase = late_lines[late_lines.po_age <= 90]
+print(f"Past expected date: {len(late_lines)} lines, ${late_lines.value_at_risk.sum():,.0f}")
+print(f"  older than 90 days (close short?): {len(stale)} lines, ${stale.value_at_risk.sum():,.0f}")
+print(f"  90 days or newer (chase):          {len(chase)} lines, ${chase.value_at_risk.sum():,.0f}")
+```
+
+The first list has a surprise: 652 lines past their expected date, worth
+about $4.2 million. That is far more than the open backlog in our chart.
+The reason is that 512 of these lines are older than 90 days, most of
+them from 2020. Some are the second halves of split deliveries that
+never came. Many are small remainders: the few units rejected at the
+dock, which the supplier never replaced. Nobody closed them. On paper,
+they are still open.
+
+In the backlog chart we closed every PO at its last receipt, with
+hindsight. A real ERP has no hindsight. A line stays open until a buyer
+closes it short, and in a crisis nobody has time for that. These
+**stale POs** do real harm. The order-up-to rule counts them as stock on
+the way, so it orders too little. GR/IR and commitment reports look
+wrong. And a buyer who sorts the expediting list by value calls about
+an order from April 2020 first.
+
+So we split the list. Lines older than 90 days go to a clean-up list:
+ask the supplier once, then close them short. Lines from the last 90
+days are the real chase list.
+
+```{python}
+cols = ["po_id", "po_date", "supplier_id", "description", "open_qty", "days_late", "value_at_risk"]
+(chase[cols].head(10).style.hide(axis="index")
+ .format({"po_date": "{:%Y-%m-%d}", "open_qty": "{:,.0f}", "value_at_risk": "${:,.0f}"}))
+```
+
+The chase list has 140 lines worth about $591,000. At the top is an
+order for three transport ventilators from Tri-County Biomedical, 14
+days past its expected date. Below it are many Bluewater orders for exam
+gloves and isolation gowns from August to October 2021, each partly
+delivered, with the rest weeks overdue. That is the shipping crisis, as
+a to-do list. The buyer's Monday plan writes itself: call Tri-County
+about the ventilators, then call Bluewater once about all its open
+lines.
+
+::: {.callout-warning title="Common mistakes"}
+- **Using the mean lead time to plan.** It hides the slow deliveries.
+  Plan with a high percentile, and watch it by supplier.
+- **Calling a delivery late without a definition.** Write the rule down
+  (promised date, planned lead time, or a tolerance on a normal lead
+  time) and use the same rule in every report.
+- **Counting the first receipt as the whole delivery.** A partial
+  receipt makes a PO look on time. Check the received quantity too.
+- **Leaving stale POs open.** They inflate the backlog, fool the
+  replenishment rule and bury the real chase list. Close them short.
+- **Measuring a backlog from today's status.** `status` tells you about
+  now, not about last March. Rebuild the past from dated events.
+- **Doing date arithmetic in SQL.** Every database does it differently.
+  Fetch the dates and subtract in pandas, or keep a separate query per
+  database.
+:::
+
+## Summary
+
+- A purchase moves through a **pipeline**: requisition, PO, receipt,
+  voucher, payment. On the demand side, MSRs ask DC1 for stock. The
+  documents carry the dates, and a few joins give the days in each step.
+- The median days per step hardly changed in the pandemic. The 90th
+  percentile of the lead time grew by about half. **A delay lives in the
+  tail.**
+- Lead times are skewed, so the mean misleads. Use the median for the
+  typical PO, a high percentile for the slow ones, and look by supplier.
+- A **late** delivery needs a written rule. We used 1.5 times each
+  supplier's 2019 median, which marks about 5% of POs late in a calm
+  year. Partial receipts and rejections are separate measures.
+- A **backlog** is what is inside a step right now. We rebuilt the open
+  PO backlog from dated events with a running total. MSR shortages came
+  in short episodes, and the clinics waited most because the simulation
+  serves Fresno first.
+- **Little's law**, $L = \lambda W$, ties a backlog to its arrival rate
+  and waiting time. It matched our PO backlog and our AP exception queue.
+- The bullwhip effect splits into links whose variance ratios multiply,
+  which shows where to act.
+- Match exceptions wait about ten days. They rarely delay payment, but
+  they cost early payment discounts.
+- An **expediting list** turns all of this into action: close stale POs
+  short, chase recent late POs, biggest value at risk first.
+
+## Try it yourself
+
+1. Change the late tolerance from 1.5 to 1.25 and to 2.0. What is the
+   late rate in 2019 for each? Which tolerance would you put in a
+   supplier contract, and why?
+2. Build the expediting list for 1 April 2020 and for 1 March 2022.
+   Which supplier tops the chase list each time? How many stale lines
+   are there on each date?
+3. Rebuild the open PO backlog with a different closing rule: a PO stays
+   open until it is fully received or 90 days old, whichever comes
+   first. Draw it next to @fig-po-backlog. Where do the two lines differ
+   most, and why?
+4. Compute the variance ratios of the bullwhip table for exam gloves
+   (`ITM-20001`) and for hospital disinfectant (`ITM-10005`). Which link
+   amplifies more for each item?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Pipeline | The chain of steps every purchase passes through, in order |
+| Flow | How many documents pass a point in a period |
+| Lead time | Days from the PO date to the first receipt |
+| Median | The middle value: half are smaller, half are larger |
+| Percentile | The value that a given share of the data is at or below; the 90th percentile is beaten by nine in ten |
+| Tail | The slow end of the data, far from the middle |
+| Skewed | Piled up on one side and stretched out on the other |
+| Normal lead time | A supplier's typical lead time; here, its 2019 median |
+| Tolerance | How much slower than normal we accept before we call a delivery late |
+| Partial receipt | A delivery of only part of the ordered quantity |
+| Backlog | Documents that entered a step and have not left it yet |
+| Shortage episode | A run of weeks in a row in which an item was short |
+| Running total | A sum that adds each new event to everything before it |
+| Little's law | Average backlog equals arrival rate times average time in system |
+| Arrival rate | How many new items enter a system per unit of time |
+| Variance ratio | Variance of one stage divided by the variance of the stage before it |
+| Early payment discount | A small price cut for paying within a few days |
+| Expedite | Chase a supplier to ship a late order faster |
+| Stale PO | An open PO line that will never be delivered but was never closed |

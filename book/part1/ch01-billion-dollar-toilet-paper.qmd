@@ -1,0 +1,521 @@
+# The billion dollar toilet paper {#sec-ch01}
+
+In this chapter you will learn:
+
+- why masks, disinfectant and toilet paper ran out in the spring of 2020,
+- the difference between what people **use** and what people **order**,
+- the **bullwhip effect**, and how to measure it with one number,
+- the questions this book answers, and which chapter answers each one.
+
+## Remember March 2020
+
+Think back to March 2020. Store shelves were empty. There was no hand
+sanitizer, no disinfecting wipes and no bleach. Many stores limited how
+many packs of toilet paper each customer could buy. Some people resold toilet paper
+online at many times its normal price. For a few weeks, toilet paper was
+sold almost like gold.
+
+Hospitals had the same problem, but with higher stakes. They ran short of
+masks, gowns, gloves and disinfectant. Some reused masks that were made
+for one use only. Planned surgeries were cancelled.
+
+None of these items was new or rare. A hospital buys gloves and toilet
+paper every week of every year. Its **ERP** (Enterprise Resource
+Planning) system keeps a record of every order, every delivery and every
+invoice. The data was there. The tools to learn from data were there
+too.
+
+This book starts with one simple question:
+
+> If we had the data and the technology, why did the shelves go empty?
+
+Toilet paper is not the most important item in a hospital. Ventilators,
+oxygen and medicines matter far more for survival. But toilet paper is
+the item everybody remembers. It is a symbol of basic cleanliness, and
+it is a good place to start.
+
+## From the first edition
+
+The first edition of this book was written in Julia in 2022. It opened
+with a real story from its author, a healthcare supply chain consultant.
+We keep the story here in the author's own words.
+
+::: {.callout-tip appearance="simple" icon="false" title="From the first edition (2022)"}
+**January 1, 2020**
+
+Search engines, GPS location and cookies are heavenly technologies.
+
+Jan 1, 2020, 6:00 am. After 200 meters of running, my new year's
+resolution came to an end with one conclusion: I need a new pair of
+shoes.
+
+Later, I googled it, then decided to visit the outlet mall to look at
+the latest Nike and Adidas shoes. My family took this opportunity to
+visit Michael Kors, Coach and Hugo Boss. There was a huge rush in the
+mall, so I couldn't decide on any brand.
+
+By the time I reached home, finding a pair of shoes had been declared a
+national emergency on my phone, and heavenly technologies came to my
+rescue. All my social media accounts were flooded with ads from Michael
+Kors, Coach, Nike and Adidas. And here came New Balance, NOBULL and
+Salomon shoes.
+
+I finally ordered a new pair of running shoes and a Coach purse. All
+items came by express shipping in 3 days, and so did **COVID...**
+
+In January 2020, I learned that a vaccine was coming soon. Washing hands
+often, using hand sanitizer, keeping 6 feet of physical distance and
+quarantine were the only treatments available.
+
+Being a healthcare worker myself, I didn't panic. At home, I took my
+research to Google again. I searched everything about the use of
+azithromycin, dextrorphan, levorphanol, DXM, remdesivir and
+hydroxychloroquine, the virus DNA, and the impact of the virus on people
+with pre-diabetic and other pre-existing conditions.
+
+Meanwhile, most of the hospitals I serve ran out of surgical gloves, hand
+sanitizer and face coverings. Cleaning supplies, chlorine, peroxide and
+bleach disappeared from shelves, and toilet paper was sold as gold.
+Patient visits, health checkups and procedures were cancelled.
+
+But the technologies on my phone figured out that I had already bought
+shoes and a purse, and now I needed joggers.
+
+On the other hand, I was sitting clueless on 35 TB of Rx supply chain
+data covering a decade.
+
+- Did we not know already that cleaning supplies like toilet paper and
+  hand sanitizer are essentials?
+- Why did the entire supply chain inventory replenishment process
+  collapse?
+- What will a doctor need in her cart before walking into the operating
+  room?
+- Why didn't we set up an auto-replenishment process based on
+  prediction?
+- How can one stop black marketing and overstocking, especially of
+  life-saving essentials?
+- Where are my low-inventory items in shipment?
+
+I spent the last few years figuring out how to bring predictive analytics
+to the Rx supply chain.
+:::
+
+The point of the story is the contrast. The same technology that knew,
+within hours, that a runner needed new shoes could not tell a hospital
+that it would need ten times more masks next month. The first edition
+argued that this was not a problem of ability. Retailers already used
+prediction to sell shoes, because it paid well. Hospitals and their
+suppliers had not used the same tools for essentials, because the
+return on that investment looked small until the crisis came.
+
+## The questions this book answers
+
+Each question in the story becomes part of this book. We build the
+system that holds the data, and then we use the data to answer the
+question.
+
+| Question from the first edition | Where we answer it |
+|---|---|
+| Did we know that cleaning supplies are essentials? | @sec-ch06 (item master, essential and critical flags) |
+| Why did the replenishment process collapse? | This chapter (the bullwhip effect), chapters 15 and 16 |
+| What will a doctor need on the cart before surgery? | Chapter 15 (par levels and doctor carts), chapter 24 (items bought together) |
+| Why was there no auto-replenishment based on prediction? | Chapter 16 (auto-replenishment), chapter 23 (predicting surges) |
+| How can we stop overstocking and black marketing of essentials? | Chapters 8 and 19 (approvals, spend analytics), chapter 29 (duplicate invoices) |
+| Where are my low-inventory items in shipment? | Chapter 20 (delays and the procurement pipeline), chapters 25 and 27 (late deliveries, lead times) |
+
+## Why the shelves went empty
+
+Many things went wrong at the same time. Here are the main ones, in
+plain words.
+
+1. **Demand moved.** People stayed home. Offices, schools and
+   restaurants used less toilet paper. Homes used much more. Factories
+   that made large rolls for offices could not quickly switch to small
+   rolls for homes. The total need changed a little. *Where* it was
+   needed changed a lot.
+2. **Usage really went up for some items.** Hospitals truly needed many
+   more masks, gowns, gloves and disinfectant. A nurse who used one mask
+   a day now used several.
+3. **People ordered more than they used.** When people fear a shortage,
+   they buy extra "just in case". This is called **panic buying** or
+   **hoarding**. Departments inside a hospital did the same thing with
+   their storerooms.
+4. **Small stocks.** Many organizations kept very little stock to save
+   money. This is called **just-in-time** inventory. It works well when
+   nothing changes. It fails fast when demand jumps.
+5. **One supplier, far away.** Many items came from one supplier, often
+   in another country. When that supplier or its port stopped, there was
+   no second source.
+6. **Poor visibility.** The same item often had several item numbers in
+   the ERP. Nobody could see the total demand for "exam gloves" across
+   all hospitals and clinics.
+
+Points 2 and 3 look the same in a report, because both show up as more
+orders. But they are very different. Point 2 is real need. Point 3 is
+fear. To manage a shortage, you must tell them apart. That is our first
+piece of code.
+
+## Usage and orders at Cedar Valley Health
+
+Our sample company is **Cedar Valley Health**, a hospital network in
+California's Central Valley. It has two hospitals, two outpatient
+clinics and one central distribution center.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health is not a real organization. We generate its weekly
+numbers with Python so they look like the supply data of a real hospital
+group from 2019 to 2022. Usage is a little higher in winter. It jumps
+during each COVID-19 wave: a lot for masks and disinfectant, only a
+little for toilet paper. Orders follow usage, plus a short burst of
+panic buying in March 2020. Real ERP data has the same shape, so the
+same code works on real data.
+:::
+
+The function `weekly_usage_and_orders()` returns, for one item, the
+units used and the units ordered in every week. Let us look at toilet
+tissue, item `ITM-10001`. Cedar Valley Health uses about 420 cases in a
+normal week.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+from erp_p2p.sample_data import weekly_usage_and_orders, item_master
+
+use_book_style()
+
+tp = weekly_usage_and_orders("ITM-10001", base_per_week=420)
+tp.head()
+```
+
+Each row is one week. `used` is the number of cases taken from the
+storerooms and put in bathrooms. `ordered` is the number of cases the
+departments asked for. In a normal week the two numbers are close.
+
+```{python}
+#| label: fig-tp-used-ordered
+#| fig-cap: "Toilet tissue at Cedar Valley Health: cases used and cases ordered each week (sample data)."
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(tp.week, tp.ordered, color=AMBER, lw=1.6, label="Cases ordered")
+ax.plot(tp.week, tp.used, color=BLUE, lw=1.8, label="Cases used")
+ax.axvspan(pd.Timestamp("2020-03-02"), pd.Timestamp("2020-04-13"), color=RED, alpha=0.08)
+ax.annotate("Panic buying,\nMarch 2020", xy=(pd.Timestamp("2020-03-16"), tp.ordered.max()),
+            xytext=(pd.Timestamp("2020-09-01"), tp.ordered.max() * 0.95),
+            arrowprops=dict(arrowstyle="->", color=GREY), color=NAVY)
+ax.set_title("Toilet tissue: used vs ordered")
+ax.set_xlabel("Week")
+ax.set_ylabel("Cases per week")
+ax.legend(loc="upper right")
+plt.show()
+```
+
+The blue line, real usage, hardly moves. The amber line, orders, more
+than doubles for a few weeks in March 2020. The hospital did not use more
+toilet paper. It *ordered* more toilet paper.
+
+Let us put numbers on it. We compare the four peak weeks with the same
+four weeks one year earlier.
+
+```{python}
+tp_w = tp.set_index("week")
+peak = tp_w.loc["2020-03-02":"2020-03-30", ["used", "ordered"]].sum()
+year_before = tp_w.loc["2019-03-04":"2019-04-01", ["used", "ordered"]].sum()
+
+compare = pd.DataFrame({"March 2019": year_before, "March 2020": peak})
+compare["change %"] = (compare["March 2020"] / compare["March 2019"] - 1) * 100
+compare.round(1)
+```
+
+Usage went up by a few percent. Orders went up by much more. The
+difference between the two is the panic.
+
+## Not every item behaves the same
+
+Toilet paper is the famous example, but it is not the item with the
+biggest real jump. Let us look at one item from each category. The
+second argument is the normal weekly usage.
+
+```{python}
+watch = {
+    "ITM-10001": 420,    # toilet tissue, cases
+    "ITM-10008": 900,    # hand sanitizer, 1 liter
+    "ITM-20005": 300,    # N95 respirators, boxes of 20
+    "ITM-20001": 2500,   # exam gloves, boxes of 100
+    "ITM-30001": 400,    # syringes, boxes of 100
+    "ITM-40001": 80,     # oxygen masks, cases
+    "ITM-60003": 40,     # dexamethasone, boxes
+}
+names = {it.item_id: it.description for it in item_master()}
+category = {it.item_id: it.category for it in item_master()}
+
+rows = []
+for item_id, base in watch.items():
+    w = weekly_usage_and_orders(item_id, base).set_index("week")
+    y2019 = w.loc["2019"].sum()
+    y2020 = w.loc["2020"].sum()
+    rows.append({"item": names[item_id], "category": category[item_id],
+                 "used %": (y2020.used / y2019.used - 1) * 100,
+                 "ordered %": (y2020.ordered / y2019.ordered - 1) * 100})
+change = pd.DataFrame(rows).set_index("item").round(1)
+change
+```
+
+```{python}
+#| label: fig-category-change
+#| fig-cap: "Change from 2019 to 2020 in units used and units ordered, one item per category (sample data)."
+fig, ax = plt.subplots(figsize=(8, 4.2))
+y = np.arange(len(change))
+ax.barh(y + 0.2, change["used %"], height=0.4, color=BLUE, label="Used")
+ax.barh(y - 0.2, change["ordered %"], height=0.4, color=AMBER, label="Ordered")
+ax.set_yticks(y, [n[:32] for n in change.index])
+ax.invert_yaxis()
+ax.set_xlabel("Change from 2019 to 2020 (%)")
+ax.set_title("Real need vs fear, by item")
+ax.legend(loc="lower right")
+plt.show()
+```
+
+Three patterns appear:
+
+- **N95 respirators and hand sanitizer:** both usage and orders went up
+  a lot. This was real need. A good system should have seen the waves
+  coming and bought early.
+- **Toilet tissue:** usage barely changed, but orders jumped. This was
+  fear. A good system should have *limited* orders, not followed them.
+- **Syringes:** small changes. Business as usual, until the vaccines
+  arrived in 2021.
+
+A buyer who only looks at orders cannot tell these patterns apart. A
+buyer who also looks at usage can. This is why, in this book, we keep
+both: what was asked for and what was really used.
+
+## The bullwhip effect
+
+There is one more reason why orders swing more than usage. It happens
+even when nobody panics.
+
+Picture a chain of five links:
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    P["Patients and staff use supplies"] --> W["Ward storeroom orders"]
+    W --> D["Distribution center orders"]
+    D --> S["Distributor orders"]
+    S --> M["Manufacturer plans production"]
+```
+
+Each link sees only the orders of the link before it. When the ward uses
+a little more one week, it orders a little more, plus some extra to
+refill its safety stock. The distribution center sees that bigger order.
+It thinks demand is growing, so it orders even more, plus its own safety
+stock. Each link makes the swing bigger. By the time the order reaches
+the manufacturer, a small change in real use looks like a huge change.
+
+This is called the **bullwhip effect**. When you flick a whip, a small
+move of your hand becomes a big move at the far end.
+
+### Measuring the bullwhip
+
+We measure the bullwhip with one number: how much more the orders vary
+than the real demand.
+
+$$
+\text{BWE} = \frac{\operatorname{Var}(q)}{\operatorname{Var}(d)}
+$$
+
+where:
+
+- $q$ is the number of units ordered in each period,
+- $d$ is the number of units really used (demand) in each period,
+- $\operatorname{Var}$ is the **variance**: the average squared distance
+  from the mean. A bigger variance means bigger swings.
+
+If $\text{BWE} = 1$, orders swing exactly as much as use. If
+$\text{BWE} > 1$, the link makes the swings bigger. Here is the same
+formula in Python:
+
+```{python}
+def bullwhip(ordered, used):
+    """Bullwhip ratio: variance of orders divided by variance of real use."""
+    return np.var(ordered, ddof=1) / np.var(used, ddof=1)
+
+print(f"Toilet tissue, all weeks:     {bullwhip(tp.ordered, tp.used):.2f}")
+spring = tp_w.loc["2020-02-01":"2020-06-30"]
+print(f"Toilet tissue, spring 2020:   {bullwhip(spring.ordered, spring.used):.2f}")
+```
+
+Over four years the ratio for toilet tissue is above 1, and in the
+spring of 2020 it is much higher.
+
+### Why it grows link by link
+
+Researchers have shown how big the effect must be, even for a careful
+link with no panic. Suppose every link forecasts demand with a
+**moving average** of the last $p$ weeks, and waits $L$ weeks for each
+delivery (the **lead time**). Then, at each link,
+
+$$
+\frac{\operatorname{Var}(q)}{\operatorname{Var}(d)} \ \ge\ 1 + \frac{2L}{p} + \frac{2L^2}{p^2}
+$$
+
+where:
+
+- $L$ is the lead time in weeks,
+- $p$ is the number of past weeks in the moving average.
+
+This result comes from a well-known 2000 study by Chen, Drezner, Ryan and
+Simchi-Levi. Two lessons follow:
+
+- **Longer lead times make the whip worse.** Supplies shipped from far
+  away have long lead times.
+- **Short memories make the whip worse.** A forecast that looks at only
+  the last two weeks reacts to every bump.
+
+```{python}
+def bullwhip_lower_bound(L, p):
+    return 1 + 2 * L / p + 2 * L**2 / p**2
+
+for L in (1, 2, 4, 8):
+    print(f"lead time {L} weeks, 4-week average: ratio >= {bullwhip_lower_bound(L, 4):.2f}")
+```
+
+### A small simulation
+
+Let us watch the whip in action. We take the real weekly usage of toilet
+tissue and pass it up a chain of four links. Each link uses the same
+simple rule: order what was just asked for, plus enough to cover the
+change in the forecast over the lead time. This rule is called an
+**order-up-to policy**.
+
+$$
+q_t = d_t + (L + 1)\,\big(F_t - F_{t-1}\big)
+$$
+
+where:
+
+- $q_t$ is what the link orders in week $t$,
+- $d_t$ is what the link was asked for in week $t$,
+- $F_t$ is the link's forecast in week $t$ (a moving average of the last
+  $p$ weeks of $d$),
+- $L$ is the lead time in weeks.
+
+```{python}
+def pass_up(demand, L=2, p=4):
+    """One link of the chain: turn the demand it sees into the orders it places."""
+    d = pd.Series(demand, dtype=float)
+    forecast = d.rolling(p, min_periods=1).mean()
+    orders = d + (L + 1) * forecast.diff().fillna(0)
+    return orders.clip(lower=0)     # nobody can order less than zero
+
+chain = {"Patients use": tp.used.astype(float)}
+links = ["Ward orders", "Distribution center orders", "Distributor orders", "Manufacturer sees"]
+current = tp.used.astype(float)
+for name in links:
+    current = pass_up(current)
+    chain[name] = current
+
+ratios = {name: bullwhip(series, tp.used) for name, series in chain.items()}
+pd.Series(ratios, name="bullwhip ratio").round(2)
+```
+
+The ratio grows at every link, even though nobody panics in this
+simulation. Real use is the same in every row. Only the rule for placing
+orders creates the swings.
+
+```{python}
+#| label: fig-bullwhip-chain
+#| fig-cap: "The bullwhip effect: the same toilet tissue usage, passed up four links of the supply chain, March to September 2020 (simulation on sample data)."
+fig, ax = plt.subplots(figsize=(8, 4))
+colors = [BLUE, TEAL, AMBER, RED, NAVY]
+window = slice(60, 90)      # 30 weeks, from March 2020
+for (name, series), c in zip(chain.items(), colors):
+    ax.plot(tp.week.iloc[window], series.iloc[window], color=c, lw=1.6, label=name)
+ax.set_title("Each link makes the swing bigger")
+ax.set_xlabel("Week")
+ax.set_ylabel("Cases per week")
+ax.legend(fontsize=9, loc="upper left")
+plt.show()
+```
+
+Now add panic buying on top, a long lead time from a supplier overseas,
+and a factory that cannot switch quickly between roll sizes. That is the
+spring of 2020.
+
+::: {.callout-important title="Common mistakes"}
+- **Planning from orders instead of usage.** Orders include fear and
+  bullwhip. Plan from what was really used.
+- **Reading a shortage as a demand forecast.** When an item is out of
+  stock, recorded sales or issues are low, but the real need is high.
+  The data hides the demand you could not fill.
+- **Treating every item the same.** Toilet paper, masks and ventilators
+  need different rules. @sec-ch06 adds "essential" and "critical" flags
+  to the item master for this reason.
+:::
+
+## What would have helped
+
+Here is what a well-built procure to pay system can do. Each idea is a
+part of this book.
+
+- **One clean item master,** so that total demand for an item is visible
+  across all sites (@sec-ch06).
+- **Usage data next to order data,** so that fear and real need can be
+  told apart (chapters 8 and 15).
+- **Approvals and limits** on unusual orders of essential items
+  (chapter 8).
+- **Par levels and auto-replenishment** that refill storerooms from real
+  usage, not from panic (chapters 15 and 16).
+- **More than one supplier** for critical items, and a map of who
+  supplies what (@sec-ch02, chapter 21).
+- **Predictions** of surges and late deliveries, early enough to act
+  (chapters 23 to 27).
+
+Prediction alone is not enough. A hospital also needs the boring parts:
+correct orders, correct receipts and correct payments, all posted to the
+general ledger. That is why parts 1 and 2 of this book build the
+procure to pay module first, and parts 4 and 5 analyze its data.
+
+## Summary
+
+- In 2020, essentials ran out even though hospitals had years of data
+  about them.
+- **Usage** is what was really used. **Orders** are what was asked for.
+  In a crisis, orders include fear.
+- Toilet tissue usage hardly changed in our sample data, but orders more
+  than doubled for a few weeks. Masks and sanitizer had a real jump in
+  usage.
+- The **bullwhip effect** makes orders swing more and more as they move
+  up the supply chain. We measure it with
+  $\text{BWE} = \operatorname{Var}(q) / \operatorname{Var}(d)$.
+- Long lead times and short forecast windows make the bullwhip worse.
+- The rest of the book builds the system that collects the right data
+  and then uses it to see, predict and prevent shortages.
+
+## Try it yourself
+
+1. Run `weekly_usage_and_orders("ITM-20006", 150)` for isolation gowns.
+   Is the 2020 change mostly real need or mostly fear?
+2. Change the lead time in `pass_up()` from 2 weeks to 6 weeks. How much
+   bigger is the bullwhip ratio at the manufacturer?
+3. Change the moving average window `p` from 4 to 12 weeks. Does a
+   longer memory calm the whip down?
+4. Compute the bullwhip ratio for toilet tissue in 2019 only, then in
+   2020 only. What changed?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| ERP | Enterprise Resource Planning: one system for finance, buying, stock, payroll and more |
+| Usage | Units really used in a period |
+| Orders | Units asked for in a period |
+| Panic buying | Ordering more than you need because you fear a shortage |
+| Just-in-time | Keeping very little stock and receiving supplies just before they are needed |
+| Lead time | The time between placing an order and receiving the goods |
+| Bullwhip effect | Orders swing more and more as they move up the supply chain |
+| Variance | The average squared distance from the mean; a measure of how much numbers swing |
+| Moving average | The average of the last few periods, used as a simple forecast |
+| Order-up-to policy | A rule that orders enough to bring stock back up to a target level |

@@ -1,0 +1,841 @@
+# Three-way match and match exceptions {#sec-ch12}
+
+**In this chapter**
+
+- What two-way, three-way and four-way match mean, and when each one fits.
+- How a **tolerance** decides when a small difference is fine, with the price and quantity checks as formulas.
+- A realistic month of 40 purchase orders at Cedar Valley Health, and its first-pass match rate.
+- The match exception work queue: who must act on each exception, and how to clear it the right way.
+- Why the tolerance setting matters: too tight drowns the team, too loose pays too much.
+
+## A pile of MXP invoices
+
+It is Monday, 20 April 2020. The accounts payable (AP) team at Cedar
+Valley Health opens its work queue. Most weeks it holds a handful of
+invoices. This week it holds sixteen. Each one carries the same status
+code: **MXP**, short for **match exception**. A match exception is an
+invoice that does not agree with its purchase order or its receipt, so
+the ERP refuses to pay it until a person looks at it.
+
+The pandemic spring changed how suppliers behaved. The queue shows
+three kinds of trouble:
+
+1. **Billed before shipping.** A supplier sent the invoice the day it
+   took the order. The goods are still on a truck, or still in a
+   factory overseas. The receiving dock has recorded nothing.
+2. **Prices nobody agreed to.** Prices for gowns, wipes and many other
+   items rose quickly in spring 2020. Some suppliers told the buyer first.
+   Others just printed a higher price on the invoice.
+3. **More units billed than received.** Many suppliers put hospitals
+   "on **allocation**": each customer got only part of each order. Some
+   still billed the full order. A few billed more than was ever ordered.
+
+The AP clerk cannot fix any of these alone. Each one needs a different
+person: the receiving dock, the buyer, or the supplier. In this chapter
+we look at the check that catches these problems, the **three-way
+match**, and at the work queue that holds what it catches. Then we
+simulate one month of Cedar Valley's purchases and clear the queue the
+right way.
+
+We already met the match in @sec-ch03 (one box of N95 respirators,
+matched in one line) and the voucher status in @sec-ch05. Purchase
+orders came in @sec-ch09, receipts and GR/IR in @sec-ch10, and vouchers
+in @sec-ch11. Here we open the match up and look inside.
+
+## Two-way, three-way and four-way match
+
+A **match** compares the supplier's invoice with documents we created
+ourselves. The idea is old. In the days of paper, a clerk stapled the
+invoice to a copy of the purchase order and the receiving slip, and
+checked that all three agreed. The ERP does the same with data. The
+number in the name says how many documents take part.
+
+| Match | Documents compared | Typical use |
+|-------|-------------------|-------------|
+| **Two-way** | Purchase order and invoice | Services and subscriptions with nothing to count at a dock: a cleaning contract, a software licence, equipment maintenance |
+| **Three-way** | Purchase order, receipt and invoice | Physical goods: gloves, masks, toilet tissue, IV bags |
+| **Four-way** | Purchase order, receipt, inspection and invoice | Goods that must pass a check before use: a ventilator that the biomedical engineering team must test, or drugs that pharmacy must check |
+
+In a two-way match, we pay for what we ordered at the price we agreed.
+Nobody confirms that it arrived. That is fine for a monthly service fee,
+but risky for boxes.
+
+In a three-way match, we pay only for what the dock counted. This is
+the default for goods in almost every ERP, and the one our package does.
+
+In a four-way match, counting is not enough. The goods must also pass an
+**inspection**: a quality check after receipt. A new ICU ventilator can
+arrive in a perfect box and still fail its electrical safety test. The
+hospital should not pay until it passes. Our package keeps a light
+version of this idea: a receipt line has a `qty` (accepted) and a
+`qty_rejected` (sent back). Only accepted units count in the match.
+
+Large ERPs let the buyer choose the level per purchase order line. In
+Oracle E-Business Suite, for example, each PO shipment line carries a
+match approval level of 2-way, 3-way or 4-way. In SAP, a flag on the PO
+line controls whether invoice verification is based on the goods
+receipt. The decision looks like this:
+
+```{mermaid}
+%%| label: fig-match-decision
+%%| fig-cap: "How an ERP decides which match to run on an invoice line, and what happens when a check fails."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    A["Invoice line arrives"] --> B{"Points to a PO line?"}
+    B -- "no" --> N["Non-PO invoice: route to the budget owner for approval"]
+    B -- "yes" --> C{"Match level on the PO line"}
+    C -- "two-way" --> W2["Compare with PO: price, and qty ordered"]
+    C -- "three-way" --> W3["Compare with PO and receipt: price, and qty received"]
+    C -- "four-way" --> W4["Compare with PO, receipt and inspection: price, and qty accepted"]
+    W2 --> T{"Inside tolerance?"}
+    W3 --> T
+    W4 --> T
+    T -- "yes" --> M["Matched: post the voucher, schedule the payment"]
+    T -- "no" --> X["Match exception (MXP): park it in the work queue"]
+    X --> R["A person resolves it: wait, approve, or send back"]
+    R --> T
+```
+
+The last arrow matters. An exception is not the end. It goes back
+through the same checks after a person or an event changes something.
+
+## Tolerances
+
+Real invoices are rarely perfect to the cent. A supplier's system may
+round $6.495 up to $6.50. A freight surcharge may be spread over the
+lines. If the ERP stopped every invoice for one cent, the AP team would
+do nothing but approve one-cent differences.
+
+So every match has a **tolerance**: the largest difference the ERP
+accepts without asking a person. Our package keeps it in a small
+dataclass in `erp_p2p.matching`:
+
+```python
+@dataclass(frozen=True)
+class Tolerance:
+    qty_pct: Decimal = Decimal("0.00")      # extra quantity allowed, as a share of received
+    price_pct: Decimal = Decimal("0.02")    # 2% price difference allowed
+    price_amount: Decimal = Decimal("5.00") # but never more than $5 per line
+```
+
+The default says: no extra quantity at all, and a price difference of at
+most 2% of the PO price, but never more than $5 on one invoice line.
+Many hospitals start with numbers like these. Two limits work together:
+a percentage protects cheap items, and a dollar cap protects expensive
+items and large lines.
+
+### The price check
+
+An invoice line passes the price check when both of these are true:
+
+$$
+|p_{\text{inv}} - p_{\text{po}}| \le t_{\text{pct}} \cdot p_{\text{po}}
+\qquad \text{and} \qquad
+|p_{\text{inv}} - p_{\text{po}}| \cdot q \le t_{\text{amt}}
+$$
+
+- $p_{\text{inv}}$ is the unit price on the invoice line.
+- $p_{\text{po}}$ is the unit price on the purchase order line.
+- $|p_{\text{inv}} - p_{\text{po}}|$ is the price difference per unit, always positive.
+- $t_{\text{pct}}$ is `price_pct`, the allowed share of the PO price (0.02 means 2%).
+- $q$ is the quantity on the invoice line.
+- $t_{\text{amt}}$ is `price_amount`, the allowed difference for the whole line in dollars.
+
+The first part looks at one unit. The second part looks at the whole
+line. A $0.10 difference on a $6.50 box of masks is only 1.5%, so the
+first part passes. On 80 boxes it adds up to $8.00, so the second part
+fails.
+
+The bars mean "absolute value", so a price *below* the PO also fails
+when it is far enough off. That surprises people, because paying less
+sounds good. But a much lower price often means a wrong item, a wrong
+unit of measure, or a missing line. Many large ERPs keep separate
+tolerances for over and under, and allow more room under.
+
+### The quantity check
+
+An invoice line passes the quantity check when:
+
+$$
+q_{\text{inv}} \le q_{\text{rec}} \, (1 + t_{\text{qty}}) - q_{\text{billed}}
+$$
+
+- $q_{\text{inv}}$ is the quantity on this invoice line.
+- $q_{\text{rec}}$ is the quantity received (and accepted) on the PO line so far.
+- $t_{\text{qty}}$ is `qty_pct`, the extra quantity allowed as a share of what we received (0 by default).
+- $q_{\text{billed}}$ is the quantity already billed on earlier, posted invoices for the same PO line.
+
+The right side is "what we may still be billed for". The last term is
+important. Without it, a supplier could bill the same 80 boxes twice,
+and each invoice alone would pass. Some hospitals set $t_{\text{qty}}$
+to a few percent for items sold by weight or volume, where the shipped
+amount is never exact. For boxes and cases, zero is normal.
+
+### The checks in Python
+
+Here are both formulas as two small functions. They are a teaching copy
+of what `match_invoice` does inside the package.
+
+```{python}
+from datetime import date, timedelta
+from decimal import Decimal
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_p2p import Receipt, SupplierInvoice, Tolerance, match_invoice
+from erp_p2p.sample_data import new_cedar_valley, preferred_supplier
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+use_book_style()
+
+def price_ok(p_inv, p_po, q, tol=Tolerance()):
+    diff = abs(p_inv - p_po)
+    return diff <= tol.price_pct * p_po and diff * q <= tol.price_amount
+
+def qty_ok(q_inv, q_rec, q_billed, tol=Tolerance()):
+    return q_inv <= q_rec * (1 + tol.qty_pct) - q_billed
+
+D = Decimal
+print("Masks at $6.55 instead of $6.50, 80 boxes:", price_ok(D("6.55"), D("6.50"), 80))
+print("Masks at $6.60 instead of $6.50, 80 boxes:", price_ok(D("6.60"), D("6.50"), 80))
+print("Bill 100 boxes, 80 received, none billed: ", qty_ok(100, 80, 0))
+```
+
+Now the same checks with real documents. On 2 April 2020 the PPE buyer
+orders 100 boxes of surgical masks (`ITM-20004`, $6.50 a box) from
+Bluewater PPE Imports. Only 80 boxes arrive. We write four possible
+invoices for those boxes and ask `match_invoice` about each one. We do
+not enter them yet; `match_invoice` only looks.
+
+```{python}
+gl, p2p = new_cedar_valley()
+mask = p2p.items["ITM-20004"]
+po = p2p.create_po("PO-100801", date(2020, 4, 2), "SUP-0105", buyer="PPE buyer")
+po.add(mask.item_id, 100, mask.standard_cost, p2p.account_for(mask), "D410", "DC1")
+p2p.receive(Receipt("RCV-51801", date(2020, 4, 6), po).add(1, 80))
+
+def draft_invoice(voucher_id, qty, price):
+    inv = SupplierInvoice(voucher_id, f"BP-{voucher_id[-4:]}", date(2020, 4, 7),
+                          po.supplier, po=po)
+    return inv.add(1, qty, price)
+
+cases = {"A: 80 @ 6.55": draft_invoice("VCH-20801", 80, "6.55"),
+         "B: 80 @ 6.60": draft_invoice("VCH-20802", 80, "6.60"),
+         "C: 100 @ 6.50": draft_invoice("VCH-20803", 100, "6.50"),
+         "D: 80 @ 7.15": draft_invoice("VCH-20804", 80, "7.15")}
+pd.concat({name: match_invoice(inv) for name, inv in cases.items()})[["check", "ok", "detail"]]
+```
+
+Invoice A is 5 cents off per box, $4.00 on the line. Both limits hold,
+so it matches. Invoice B is only 10 cents off, but $8.00 on the line
+breaks the $5 cap. Invoice C bills the 20 boxes that are still on
+allocation. Invoice D carries a 10% price increase. Three out of four
+would land in the work queue.
+
+Now we enter invoice A for real. It posts, and the PO line remembers
+that 80 boxes are billed. What if the supplier sends a second invoice
+for 10 more boxes before anything else arrives?
+
+```{python}
+p2p.enter_invoice(cases["A: 80 @ 6.55"])
+extra = draft_invoice("VCH-20805", 10, "6.50")
+line = po.line(1)
+print(f"Received {line.qty_received}, already billed {line.qty_invoiced}")
+match_invoice(extra)[["check", "ok", "detail"]]
+```
+
+The term $q_{\text{billed}}$ did its job. Eighty boxes arrived and eighty
+are already billed, so nothing is left to bill. The second invoice
+fails, even though 10 is far less than 80.
+
+## A month of invoices at Cedar Valley
+
+A tiny example shows how each check works. It does not show what the AP
+team lives with every day: dozens of invoices, several kinds of trouble
+at once, and a queue that grows and shrinks. So we simulate April 2020.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We generate these
+purchase orders, receipts and invoices with Python and a fixed random
+seed. They copy the shape of a real hospital month in spring 2020: most
+orders go to a few preferred suppliers, most invoices match, and the
+rest fail for the reasons AP teams saw that year: partial deliveries on
+allocation, invoices sent before shipping, unannounced price increases
+and over-billing. Real ERP data has the same shape, so everything you
+learn here works on real data too.
+:::
+
+The simulation has three steps, one function each. The first creates
+about 40 purchase orders between 1 and 10 April. Each order goes to the
+preferred supplier of its items (from `preferred_supplier()`) and has
+one to three lines of stocked items at standard cost. We also decide in
+advance what will happen to each order, with fixed shares:
+
+| Scenario | Share | What happens |
+|----------|-------|--------------|
+| `clean` | 62% | Everything arrives and the invoice agrees. Some lines carry a two-cent rounding difference. |
+| `price_up` | 15% | The invoice raises the price of line 1 by 3% to 12%. The buyer agreed to some of these increases, not to others. |
+| `partial_delivery` | 10% | Only half to three quarters of line 1 arrives, but the supplier bills the full order. |
+| `billed_early` | 8% | The supplier bills two days after the order. Nothing has arrived. |
+| `over_billed` | 5% | Everything arrives, but line 1 bills a few units more than we ordered. |
+
+In real life nobody picks a scenario. Suppliers just behave this way,
+at random. Deciding in advance lets us check later that the ERP caught
+exactly the invoices it should.
+
+```{python}
+SCENARIOS = ["clean", "price_up", "partial_delivery", "billed_early", "over_billed"]
+SHARES = [0.62, 0.15, 0.10, 0.08, 0.05]
+
+def make_pos(p2p, rng, n_pos=40):
+    by_sup = {}
+    for item_id, sup in preferred_supplier().items():
+        if p2p.items[item_id].stocked:
+            by_sup.setdefault(sup, []).append(item_id)
+    sups, rows = sorted(by_sup), []
+    for n in range(n_pos):
+        sup = sups[rng.integers(len(sups))]
+        po_date = date(2020, 4, 1) + timedelta(days=int(rng.integers(0, 10)))
+        po = p2p.create_po(f"PO-1012{n:02d}", po_date, sup, buyer="Category buyer")
+        k = int(rng.integers(1, min(3, len(by_sup[sup])) + 1))
+        for item_id in rng.choice(by_sup[sup], size=k, replace=False):
+            item = p2p.items[item_id]
+            qty = int(rng.choice([10, 20, 24, 40, 50, 60, 100]))
+            po.add(item_id, qty, item.standard_cost, p2p.account_for(item), "D410", "DC1")
+        scenario = str(rng.choice(SCENARIOS, p=SHARES))
+        agreed = bool(rng.random() < 0.5) if scenario == "price_up" else None
+        rows.append({"po_id": po.po_id, "supplier": po.supplier.name, "po_date": po_date,
+                     "lines": len(po.lines), "po_total": float(po.total),
+                     "scenario": scenario, "buyer_agreed": agreed})
+    return pd.DataFrame(rows)
+```
+
+The second function is the receiving dock. Goods arrive three to seven
+days after the order. A `partial_delivery` order gets only part of line
+1. A `billed_early` order gets nothing yet.
+
+```{python}
+def receive_first(p2p, plan, rng):
+    rcv_dates = []
+    for n, r in enumerate(plan.itertuples()):
+        po = p2p.pos[r.po_id]
+        if r.scenario == "billed_early":
+            rcv_dates.append(None)            # nothing has arrived yet
+            continue
+        rcv_date = r.po_date + timedelta(days=int(rng.integers(3, 8)))
+        rcv = Receipt(f"RCV-{52000 + n}", rcv_date, po)
+        for l in po.lines:
+            qty = l.qty
+            if r.scenario == "partial_delivery" and l.line_no == 1:
+                share = Decimal(str(rng.choice([0.5, 0.6, 0.75])))
+                qty = (l.qty * share).quantize(Decimal("1"))
+            rcv.add(l.line_no, qty)
+        p2p.receive(rcv)
+        rcv_dates.append(rcv_date)
+    plan["rcv_date"] = rcv_dates
+```
+
+The third function is the supplier's billing department. Each invoice
+arrives one to three days after the goods. Every invoice goes through
+`enter_invoice`, which runs the match. A matched invoice posts at once.
+Any other invoice parks with status `exception`.
+
+```{python}
+def bill(p2p, plan, rng):
+    for n, r in enumerate(plan.itertuples()):
+        po = p2p.pos[r.po_id]
+        if r.scenario == "billed_early":
+            inv_date = r.po_date + timedelta(days=2)
+        else:
+            inv_date = r.rcv_date + timedelta(days=int(rng.integers(1, 4)))
+        prefix = "".join(w[0] for w in po.supplier.name.split()[:2])
+        inv = SupplierInvoice(f"VCH-{21000 + n}", f"{prefix}-{7100 + n}", inv_date,
+                              po.supplier, po=po)
+        for l in po.lines:
+            qty, price = l.qty, l.unit_price
+            if l.line_no == 1 and r.scenario == "price_up":
+                price = (price * Decimal(str(rng.uniform(1.03, 1.12)))).quantize(Decimal("0.01"))
+            elif l.line_no == 1 and r.scenario == "over_billed":
+                qty += int(rng.choice([2, 5, 10]))
+            elif r.scenario == "clean" and rng.random() < 0.2:
+                price += Decimal("0.02")          # the supplier's system rounds up
+            inv.add(l.line_no, qty, price)
+        p2p.enter_invoice(inv)
+    plan["voucher_id"] = [f"VCH-{21000 + n}" for n in range(len(plan))]
+```
+
+Now we run the month with seed 412 and look at the plan.
+
+```{python}
+rng = np.random.default_rng(412)
+gl, p2p = new_cedar_valley()
+plan = make_pos(p2p, rng)
+receive_first(p2p, plan, rng)
+bill(p2p, plan, rng)
+print(f"{len(plan)} purchase orders, {plan.lines.sum()} lines, "
+      f"${plan.po_total.sum():,.2f} ordered")
+plan[["po_id", "supplier", "po_date", "lines", "po_total", "scenario"]].head(8)
+```
+
+```{python}
+plan.groupby("scenario").agg(orders=("po_id", "count"),
+                             value=("po_total", "sum")).sort_values("orders", ascending=False)
+```
+
+The random draw gave more price increases than the 15% in the table,
+and slightly fewer clean orders. That is normal with only 40 orders.
+
+## First-pass match rate
+
+The first number every AP manager asks for is the **first-pass match
+rate**: the share of invoices that matched the moment they were
+entered, with no person touching them.
+
+$$
+\text{first-pass match rate} = \frac{N_{\text{first}}}{N_{\text{all}}}
+$$
+
+- $N_{\text{first}}$ is the number of invoices that matched on the first try and posted at once.
+- $N_{\text{all}}$ is the number of all invoices entered in the period.
+
+Right after `bill`, every invoice that posted did so on its first try,
+because nothing has been resolved yet. So we can count statuses now and
+keep the result.
+
+```{python}
+status = pd.Series({v: inv.status for v, inv in p2p.invoices.items()})
+n_first, n_all = (status == "posted").sum(), len(status)
+first_pass = n_first / n_all
+print(status.value_counts().to_string())
+print(f"First-pass match rate: {n_first} / {n_all} = {first_pass:.0%}")
+```
+
+Many AP teams aim for a first-pass rate of 80% or more in a calm month.
+Cedar Valley's April is far below that. Every `clean` invoice matched,
+even those with a two-cent rounding difference, because the tolerance
+absorbed it. The gap comes from the other scenarios.
+
+## The exception work queue
+
+`p2p.exceptions()` is the **work queue**: one row for every failed check
+on every invoice in exception. The `check` column says which check
+failed: `qty` or `price`.
+
+```{python}
+queue = p2p.exceptions()
+queue[["voucher_id", "supplier", "po_id", "inv_line", "check", "amount"]].head(6)
+```
+
+A clerk needs to know more than "qty failed". A quantity failure can
+mean three quite different things, and each one needs a different
+person. So we add two columns: a plain `reason`, and `waiting_on`, the
+person or team who must act next.
+
+| Reason | How we spot it | Waiting on |
+|--------|---------------|-----------|
+| Billed before receipt | Nothing received on the PO line yet | Receiving: the goods should come |
+| Rest not delivered yet | Some received, and the invoice is within what we ordered | Receiving: the rest should come |
+| Billed more than ordered | The invoice is more than the PO line still allows | AP clerk: call the supplier |
+| Price above PO (or below) | The price check failed | Buyer: did we agree to this price? |
+
+The function below also takes a set of vouchers that AP already sent
+back to the supplier. We use it later in the chapter.
+
+```{python}
+def work_queue(p2p, returned=()):
+    q = p2p.exceptions()
+    reasons, waiting = [], []
+    for r in q.itertuples():
+        inv = p2p.invoices[r.voucher_id]
+        il = inv.lines[r.inv_line - 1]
+        pl = inv.po.line(il.po_line)
+        if r.check == "price":
+            side = "above" if il.unit_price > pl.unit_price else "below"
+            reason, who = f"Price {side} PO", "Buyer"
+        elif pl.qty_received == 0:
+            reason, who = "Billed before receipt", "Receiving"
+        elif il.qty <= pl.qty - pl.qty_invoiced:
+            reason, who = "Rest not delivered yet", "Receiving"
+        else:
+            reason, who = "Billed more than ordered", "AP clerk"
+        reasons.append(reason)
+        waiting.append("Supplier" if r.voucher_id in returned else who)
+    q["reason"], q["waiting_on"] = reasons, waiting
+    return q
+
+queue = work_queue(p2p)
+queue.groupby(["check", "reason"]).agg(lines=("voucher_id", "count"),
+                                       vouchers=("voucher_id", "nunique"))
+```
+
+One detail matters when we add up money. The `amount` column is the
+total of the whole invoice, and an invoice with two failing lines shows
+up twice. So for the **exception value** (the dollars waiting in the
+queue) we count each voucher once.
+
+```{python}
+def exception_value(q):
+    return q.drop_duplicates("voucher_id").amount.sum()
+
+month_value = sum(float(inv.total) for inv in p2p.invoices.values())
+print(f"Exception value: ${exception_value(queue):,.2f} "
+      f"of ${month_value:,.2f} invoiced ({exception_value(queue) / month_value:.0%})")
+```
+
+```{python}
+#| label: fig-exception-queue
+#| fig-cap: "Cedar Valley's match exception queue on 20 April 2020, by reason. Blue bars are quantity checks, amber bars are price checks. Left: number of invoices. Right: invoice value waiting."
+by_reason = (queue.drop_duplicates("voucher_id")
+             .groupby(["reason", "check"])
+             .agg(vouchers=("voucher_id", "count"), value=("amount", "sum"))
+             .reset_index().sort_values("vouchers"))
+colours = [AMBER if c == "price" else BLUE for c in by_reason.check]
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3.6), sharey=True)
+ax1.barh(by_reason.reason, by_reason.vouchers, color=colours)
+ax1.set_xlabel("Invoices in exception")
+ax1.set_title("How many")
+ax2.barh(by_reason.reason, by_reason.value, color=colours)
+ax2.set_xlabel("Invoice value")
+ax2.set_title("How much")
+money_axis(ax2, axis="x")
+ax2.xaxis.set_major_locator(plt.MaxNLocator(4))
+fig.suptitle("Match exceptions by reason, April 2020", color=NAVY, fontweight="bold")
+fig.tight_layout()
+plt.show()
+```
+
+Two things stand out. Price problems are the most common reason. And
+the quantity problems that wait on the receiving dock carry a lot of
+value: whole orders billed before the goods arrived.
+
+## Working the queue
+
+There are only three honest ways to clear a match exception:
+
+1. **Wait** for an event that makes the invoice true, then match again.
+2. **Approve** the difference, when the right person agrees with it.
+3. **Send it back** to the supplier, when the invoice is wrong.
+
+Before we start, we take a snapshot of the queue, so that we can watch
+it shrink. A snapshot counts vouchers (not lines) by who they wait on.
+
+```{python}
+snapshots = []
+returned = {}          # voucher_id -> note to the supplier
+
+WHO = ["Receiving", "Buyer", "AP clerk", "Supplier"]
+
+def snapshot(step):
+    q = work_queue(p2p, returned).drop_duplicates("voucher_id")
+    counts = q.waiting_on.value_counts().to_dict()
+    snapshots.append({"step": step, **counts, "value": round(exception_value(q), 2)})
+
+def snapshot_table():
+    t = pd.DataFrame(snapshots).set_index("step")
+    t[WHO] = t.reindex(columns=WHO).fillna(0).astype(int)
+    return t[WHO + ["value"]]
+
+snapshot("20 Apr: invoices entered")
+snapshot_table()
+```
+
+### Wait: the goods arrive and the match runs again
+
+On Monday 27 April, the trucks catch up. The rest of every partial
+delivery arrives, and so do the orders that were billed early. The dock
+records the receipts. Nobody in AP does anything.
+
+```{python}
+late = plan[plan.scenario.isin(["partial_delivery", "billed_early"])]
+for n, r in enumerate(late.itertuples()):
+    po = p2p.pos[r.po_id]
+    rcv = Receipt(f"RCV-{52100 + n}", date(2020, 4, 27), po)
+    for l in po.lines:
+        if l.open_qty > 0:
+            rcv.add(l.line_no, l.open_qty)
+    p2p.receive(rcv)
+late.assign(status=[p2p.invoices[v].status for v in late.voucher_id])[
+    ["po_id", "supplier", "scenario", "voucher_id", "status"]]
+```
+
+Every one of those vouchers is now `posted`. Inside `receive`, the
+package looks for invoices in exception on the same purchase order and
+calls `rematch` for each one. The quantity check now sees the new
+receipt, passes, and the voucher posts. This is the right outcome. The
+invoice was never wrong. It was only early.
+
+```{python}
+snapshot("27 Apr: late goods arrive")
+snapshot_table()
+```
+
+In a real ERP, the same thing happens in a nightly batch job, often
+called a **rematch** or a matching run. Many hospitals run it every
+night, so an invoice that was early on Monday pays on its normal due
+date without anyone looking at it.
+
+### Approve: a price increase the buyer agreed to
+
+On Tuesday 28 April, the AP clerk sends each price exception to the
+buyer for that category. The buyer checks email and contract notes. For
+some invoices the buyer finds a written price increase from the
+supplier, accepted in early April because the hospital needed the goods.
+For those, the buyer confirms the new price and the AP supervisor
+approves the exception.
+
+`approve_exception(voucher_id, approved_by, reason)` records who
+approved it and why, and then posts the voucher at the invoice price.
+
+```{python}
+agreed = plan[(plan.scenario == "price_up") & (plan.buyer_agreed == True)]
+for v in agreed.voucher_id:
+    p2p.approve_exception(v, approved_by="AP supervisor",
+                          reason="Buyer confirmed the supplier price increase of April 2020")
+pd.DataFrame([{"voucher_id": v, "supplier": p2p.invoices[v].supplier.name,
+               "status": p2p.invoices[v].status, "approved_by": p2p.invoices[v].approved_by,
+               "total": float(p2p.invoices[v].total)} for v in agreed.voucher_id])
+```
+
+The receipt valued the goods at the PO price, and so did the GR/IR
+credit. The invoice is higher. Where does the difference go? It goes to
+**purchase price variance** (PPV), account 6710: an expense that shows
+how much more (or less) we paid than the price on the order. Here is
+the journal entry of the first approved voucher.
+
+```{python}
+v = agreed.voucher_id.iloc[0]
+lines = gl.lines_frame()
+lines[(lines.source == "AP") & (lines.reference == v)][
+    ["reference", "account", "account_name", "debit", "credit"]]
+```
+
+GR/IR is debited at the PO price, which clears exactly what the receipt
+credited. PPV takes the extra. Accounts payable is credited with the
+full invoice, because that is what we now owe. The inventory value does
+not change.
+
+```{python}
+print(f"Purchase price variance (6710) after approvals: ${gl.balance('6710'):,.2f}")
+```
+
+PPV is one of the most watched numbers in hospital supply chain. A
+quiet month shows small amounts in both directions. In spring 2020,
+many hospitals saw PPV jump, and this account is where that jump
+became visible in the ledger. The buyer should also update the contract
+price in the item master or the supplier's price list, so that the next
+purchase order carries the new price and matches the first time.
+
+### Send back: a price nobody agreed to
+
+For the other price exceptions, the buyer finds nothing. No email, no
+new contract, no call. The supplier simply billed more. The buyer does
+not approve them.
+
+The AP clerk now writes to the supplier: "Your invoice shows a price
+above our purchase order. Please send a **credit memo** for the
+difference, or a corrected invoice." A credit memo is a document from
+the supplier that reduces what we owe, like a negative invoice. The
+over-billed invoices get the same note, for the extra units.
+
+In the ERP, the voucher stays in `exception`. It must not post, so it
+cannot be paid. We only record that the next move belongs to the
+supplier.
+
+```{python}
+not_agreed = plan[(plan.scenario == "price_up") & (plan.buyer_agreed == False)]
+for v in not_agreed.voucher_id:
+    returned[v] = "Price not agreed by buyer. Asked for credit memo or corrected invoice."
+for v in plan[plan.scenario == "over_billed"].voucher_id:
+    returned[v] = "Billed more than ordered. Asked for credit memo for the extra units."
+snapshot("28 Apr: buyer decides")
+work_queue(p2p, returned).drop_duplicates("voucher_id")[
+    ["voucher_id", "supplier", "reason", "waiting_on", "amount"]]
+```
+
+Nobody pays these invoices until the supplier answers. The goods are
+already on our shelves, so their value sits in GR/IR: received, not yet
+billed correctly. @sec-ch10 showed how to read that account. The open
+GR/IR lines now point to exactly the vouchers we sent back.
+
+```{python}
+p2p.gr_ir_open()[["po_id", "line_no", "item_id", "supplier", "open_value"]]
+```
+
+When the credit memo arrives, AP matches the invoice and the credit
+memo together, and the pair agrees with the PO. Many ERPs also allow a
+**short pay**: pay only the amount that matches the PO and tell the
+supplier why. Either way, the hospital pays the price it agreed to.
+
+### The queue shrinks
+
+```{python}
+#| label: fig-queue-shrinking
+#| fig-cap: "Match exceptions at Cedar Valley during the last two weeks of April 2020, by who must act next. Receiving clears itself when goods arrive, the buyer clears the price questions, and only the vouchers sent back to suppliers remain."
+snap = snapshot_table()
+who_colours = {"Receiving": TEAL, "Buyer": AMBER, "AP clerk": BLUE, "Supplier": GREY}
+fig, ax = plt.subplots(figsize=(7.5, 3.8))
+bottom = np.zeros(len(snap))
+for who, colour in who_colours.items():
+    ax.bar(snap.index, snap[who], bottom=bottom, color=colour, label=who)
+    bottom += snap[who].to_numpy()
+ax.set_ylabel("Invoices in exception")
+ax.set_title("The match exception queue, April 2020")
+ax.legend(title="Waiting on", loc="upper right")
+plt.show()
+snap
+```
+
+In one week the queue fell from sixteen invoices to five, and the value
+waiting fell even faster. None of it was cleared by changing a number
+to make the match pass. Each voucher left the queue because the facts
+changed (the goods came) or because the right person made a decision.
+
+## Why tolerances matter
+
+The tolerance is a business decision, not a technical one. It trades
+the AP team's time against the risk of paying too much.
+
+- **Too tight**, and every rounding cent becomes an exception. The
+  queue grows, real problems hide among trivial ones, invoices pay
+  late, and the hospital loses early payment discounts. People start
+  approving everything just to keep up.
+- **Too loose**, and the ERP pays price increases nobody agreed to. Each
+  one is small. Over thousands of invoices a year, they add up, and
+  nobody ever looked at them.
+
+We can measure this trade with our own month. The function below
+replays April 2020 with the same seed and a different tolerance. For
+each run it reports the first-pass match rate, and the dollars paid
+above the PO price on invoices that matched automatically, so no person
+ever saw them.
+
+```{python}
+def simulate_month(tol, seed=412):
+    rng = np.random.default_rng(seed)
+    gl, p2p = new_cedar_valley()
+    p2p.tolerance = tol
+    plan = make_pos(p2p, rng)
+    receive_first(p2p, plan, rng)
+    bill(p2p, plan, rng)
+    return p2p
+
+def paid_above_po_unseen(p2p):
+    extra = Decimal("0")
+    for inv in p2p.invoices.values():
+        if inv.status == "posted" and not inv.approved_by:
+            for il in inv.lines:
+                extra += (il.unit_price - inv.po.line(il.po_line).unit_price) * il.qty
+    return float(extra)
+```
+
+```{python}
+rows = []
+for pct in ["0", "0.01", "0.02", "0.05", "0.10"]:
+    row = {"price_pct": f"{float(pct):.0%}"}
+    for cap_name, cap in [("$5 cap", "5"), ("no cap", "1000000")]:
+        sim = simulate_month(Tolerance(price_pct=Decimal(pct), price_amount=Decimal(cap)))
+        posted = sum(inv.status == "posted" for inv in sim.invoices.values())
+        row[f"match rate, {cap_name}"] = f"{posted / len(sim.invoices):.0%}"
+        row[f"paid above PO unseen, {cap_name}"] = f"${paid_above_po_unseen(sim):,.2f}"
+    rows.append(row)
+pd.DataFrame(rows).set_index("price_pct")
+```
+
+Read the table from top to bottom:
+
+- At 0%, even the two-cent rounding differences fail. The match rate
+  drops from 60% to 40%. The AP team handles eight more invoices that
+  carry no real risk at all.
+- At 1% and 2%, the rounding cents pass and every real price increase
+  still stops. $11.20 of rounding is paid without a look, which is the
+  point of a tolerance.
+- At 5%, the small price increases start to slip through. With the $5
+  cap, only one does, worth $3.10. Without the cap, two do, and $231.10
+  above the PO price is paid unseen.
+- At 10% with no cap, the match rate looks much better: 75%. But that
+  "improvement" is real price increases, $421.50 of them, paid without
+  anyone asking whether the hospital agreed. With the $5 cap, the same
+  10% lets nothing more through, because the cap stops every large line.
+
+That is why most ERPs combine a percentage with a dollar cap. Real
+hospitals tune both numbers using exactly this kind of replay on past
+invoices: count the exceptions each setting would create, and the
+money each setting would let through.
+
+::: {.callout-warning title="Common mistakes"}
+- **Approving every exception to clear the queue.** At month end the
+  queue looks bad, so someone approves everything in it. The price
+  increases nobody agreed to now post, and they get paid in the next
+  payment run. The PPV account fills up, and the money is very hard to
+  get back later. Approve only with a reason from the person who owns
+  the decision, which is why `approve_exception` asks for `approved_by`
+  and `reason`.
+- **Changing the PO to match the invoice without the buyer.** The AP
+  clerk edits the PO price so the invoice matches. The match passes, but
+  it now proves nothing: the clerk has approved a price increase without
+  the authority to do so, and the audit trail shows a "clean" match.
+  Only the buyer may change a PO, through a change order with a log
+  (@sec-ch09). Our `change_po` even refuses a price change after goods
+  are received, for this reason.
+- **Approving a quantity exception.** Billed more than received means
+  we would pay for goods we do not have. Wait for the goods, or send the
+  invoice back. Approving it leaves a debit sitting in GR/IR that no
+  receipt will ever clear.
+:::
+
+## Summary
+
+- A **match** compares the supplier's invoice with our own documents
+  before we pay. **Two-way** uses the PO, **three-way** adds the
+  receipt, and **four-way** adds an inspection.
+- A **tolerance** sets the largest difference the ERP accepts on its
+  own. Our default allows 2% on price, capped at $5 per line, and no
+  extra quantity.
+- The price check looks at one unit and at the whole line. The quantity
+  check compares what is billed with what was received minus what was
+  already billed, so the same goods cannot be billed twice.
+- An invoice that fails becomes a **match exception (MXP)** and waits in
+  the work queue. The **first-pass match rate** measures how many
+  invoices need no person at all. Cedar Valley's April 2020 reached
+  only 60%.
+- There are three honest ways out of the queue: wait and rematch (it
+  happens automatically when goods arrive), approve with a reason, or
+  send back and ask for a credit memo.
+- An approved price above the PO posts the difference to **purchase
+  price variance** (6710).
+- Tolerances trade AP workload against overpayment. A percentage plus a
+  dollar cap gives the best of both.
+
+## Try it yourself
+
+1. In the masks example, set `Tolerance(qty_pct=Decimal("0.05"))` and
+   test an invoice for 84 boxes against the 80 received. Does it match?
+   What about 85? Use `match_invoice(inv, tol)`.
+2. Run the month with seed 7 instead of 412. What is the first-pass
+   match rate? Which team does most of the queue wait on? (Hint: build
+   the month with `simulate_month(Tolerance(), seed=7)` and pass the
+   result to `work_queue`.)
+3. Write a function `queue_age(p2p, as_of)` that adds a column
+   `days_waiting` (from the invoice date to `as_of`) to the work queue.
+   Which exceptions are older than 10 days on 30 April 2020?
+4. Change `price_ok` so that a price *below* the PO always passes, while
+   a price above keeps both limits. Why might an auditor still want to
+   see invoices that are far below the PO price?
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Two-way match | Invoice compared with the purchase order only |
+| Three-way match | Invoice compared with the purchase order and the receipt |
+| Four-way match | Three-way match plus an inspection of the goods |
+| Inspection | A quality check after receipt, before the goods may be used |
+| Tolerance | The largest difference the ERP accepts without a person |
+| Match exception (MXP) | An invoice outside tolerance that waits for a person |
+| Work queue | The list of exceptions, with who must act next |
+| First-pass match rate | Share of invoices that matched as soon as they were entered |
+| Rematch | Running the match again after something changed, such as a new receipt |
+| Exception value | The dollars of invoices waiting in the queue |
+| Purchase price variance (PPV) | The difference between the invoice price and the PO price, posted to 6710 |
+| Credit memo | A document from the supplier that reduces what we owe |
+| Short pay | Paying only the part of an invoice that agrees with the PO |
+| Allocation | A supplier ships each customer only part of each order when stock is short |

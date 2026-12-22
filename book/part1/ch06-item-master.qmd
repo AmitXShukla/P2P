@@ -1,0 +1,703 @@
+# The item master: UNSPSC, GTIN, GUDID and GMDN {#sec-ch06}
+
+**In this chapter**
+
+- What an item master is, and what each of its columns means.
+- How UNSPSC sorts every product into a tree with four levels.
+- What a barcode number (GTIN) is, and how its check digit catches typing mistakes.
+- What GUDID, UDI and GMDN are, and which of our items are medical devices.
+- How to find and fix bad item data with pandas, and why one item must have one number.
+
+## Three gloves that were one glove
+
+Picture a hospital network like Cedar Valley Health in March 2020. The
+emergency department, the intensive care unit and the clinics all use the
+same box of nitrile exam gloves. It is the same glove from the same
+factory, with the same barcode on the box.
+
+But in the ERP, the glove has three item numbers:
+
+| Item number | Description | Who set it up |
+|-------------|-------------|---------------|
+| ITM-20001 | Exam gloves, nitrile, medium, 100 | Supply chain team |
+| ITM-29001 | NITRILE GLV EXAM MED BX100 | A clinic, years ago |
+| ITM-29002 | Glove, exam, nitrile, M (ER) | The emergency department |
+
+Each storeroom orders under its own number. On a normal week, nobody
+notices. Then the first COVID wave arrives. Glove use goes up three or
+four times. The buyer looks at a report of the top items by demand. Each
+of the three glove numbers shows a small rise, so none of them reaches
+the top of the list. The real demand, the sum of all three, is hidden.
+
+The supplier sees the same problem from the other side. Three item
+numbers mean three small orders, not one large order. When the supplier
+has to choose which customers get the few boxes left, small orders often
+lose.
+
+Nothing was wrong with the ordering process. Purchase orders went out,
+goods came in, invoices were paid. The problem sat one level lower, in
+the **item master**: the list of everything the hospital buys. If the
+item master is wrong, every report built on it is wrong too.
+
+This chapter is about that list. We look at the columns of an item
+master. Then we look at four public standards that hospitals use to name
+and number what they buy: UNSPSC, GTIN, GUDID and GMDN. At the end we
+build a messy item master on purpose and write checks that find each
+problem, including our three gloves.
+
+## What is an item master?
+
+The **item master** is a table with one row for each thing a company
+buys or keeps in stock. Each row is an **item**. Every other procure to
+pay document points to it. A requisition line says "10 of item
+ITM-20001". So does a purchase order line, a receipt line and an invoice
+line. Item details live in one place, so they stay the same everywhere.
+
+In @sec-ch05 we drew the item table in the data model. Now we look inside
+it. Let us load the item master of Cedar Valley Health.
+
+```{python}
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_p2p import unspsc_levels, gtin_check_digit, is_valid_gtin
+from erp_p2p.sample_data import items_frame, unspsc_codes, weekly_usage_and_orders
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+items = items_frame()
+print(len(items), "items")
+items[["item_id", "description", "uom", "standard_cost", "stocked",
+       "essential", "critical", "supplier_id", "account"]].iloc[[0, 9, 13, 25, 31]]
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We generate the item
+master with Python so it looks like the supply list of a real hospital
+group: paper and cleaning goods, protective equipment, syringes and IV
+sets, respiratory supplies, a few pieces of equipment and a few drugs.
+The UNSPSC codes and titles are real, from the public code list. The
+GTINs are made up and use an internal-use prefix, so they never match a
+real product. Real item masters have the same columns, so everything you
+learn here works on real data too.
+:::
+
+Here is what each column means.
+
+| Column | Meaning |
+|--------|---------|
+| `item_id` | Our own item number, like `ITM-20001`. It never changes. |
+| `description` | A short name that people read on screens and reports. |
+| `uom` | **Unit of measure**: how we count the item. `EA` each, `BX` box, `CS` case, `BT` bottle. |
+| `standard_cost` | The price we expect to pay for one unit. We compare invoices with it. |
+| `stocked` | `True` if we keep it on a storeroom shelf. `False` if we buy it only when someone asks. |
+| `essential` | `True` if the hospital needs it every day to keep patients and staff safe. |
+| `critical` | `True` if running out stops patient care, like ventilators or oxygen masks. |
+| `supplier_id` | The **preferred supplier**: the supplier we normally buy this item from. |
+| `account` | The general ledger account to charge. Blank means "use the normal rule". |
+
+The `account` column needs a short note. In book 1 we built a **chart of
+accounts**, the list of buckets that hold money in the general ledger.
+When we receive an item, the money must go to one of those buckets. The
+normal rule is simple. A stocked item goes to 1220 Inventory - Supplies,
+because it sits on a shelf until a nurse uses it. A non-stocked item goes
+straight to 6750 Supplies Expense. Equipment is different. A ventilator
+lasts many years, so it is an **asset**, something the hospital owns.
+That is why the five equipment items name account 1500 Medical
+Equipment. Medicines are stocked too, but hospitals keep them in their own
+inventory account, so the three pharmacy items name 1230 Inventory -
+Pharmacy.
+
+A second column, `expense_account`, says which expense account an item is
+charged to when a department uses it: 6750 for medical and surgical
+supplies, 6760 for medicines and 6770 for housekeeping and paper. We use
+it in chapter 8, when items leave the storeroom.
+
+Two columns we did not list are `unspsc` and `gtin`. They hold codes from
+public standards. They are the main topic of this chapter.
+
+## UNSPSC: a tree of all products
+
+Every company groups its items. One hospital says "PPE", another says
+"Protective wear", a third says "Infection control". These are our own
+words, so we cannot compare our spend with another hospital or with a
+national report.
+
+The **United Nations Standard Products and Services Code** (UNSPSC)
+solves this. It is a free, public list of codes for products and
+services, owned by the United Nations Development Programme (UNDP).
+Every code has 8 digits, in four pairs. Each pair is one
+level of a tree.
+
+| Digits | Level | Example | Title |
+|--------|-------|---------|-------|
+| 1-2 | **Segment** | 14000000 | Paper Materials and Products |
+| 3-4 | **Family** | 14110000 | Paper products |
+| 5-6 | **Class** | 14111700 | Personal paper products |
+| 7-8 | **Commodity** | 14111704 | Toilet tissue |
+
+A code for a higher level keeps its own digits and fills the rest with
+zeros. So the class of 14111704 is 14111700, and its segment is
+14000000. The commodity is the most exact level. It is the code we put
+on an item.
+
+The function `unspsc_levels()` from `erp_p2p` does this split for us.
+
+```{python}
+unspsc_levels("14111704")
+```
+
+The `erp_p2p` package also ships the real UNSPSC titles for every code
+our items use, at all four levels. The function `unspsc_codes()` returns
+them as a table with the columns `code`, `title` and `level`.
+
+```{python}
+codes = unspsc_codes()
+print(len(codes), "codes")
+print(codes["level"].value_counts().to_dict())
+codes.head(6)
+```
+
+The full public list has tens of thousands of codes. You can download it
+as a spreadsheet from the United Nations Global Marketplace at ungm.org.
+For this book we only need the small part that our items use, so the
+package keeps that part inside.
+
+Here is part of the tree for our items. We show only two branches: paper
+in segment 14 and gloves in segment 42.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  S14["14000000 Paper Materials and Products"] --> F1411["14110000 Paper products"]
+  F1411 --> C141117["14111700 Personal paper products"]
+  C141117 --> K04["14111704 Toilet tissue"]
+  C141117 --> K03["14111703 Paper towels"]
+  C141117 --> K01["14111701 Facial tissues"]
+  S42["42000000 Medical Equipment and Accessories and Supplies"] --> F4213["42130000 Medical apparel and textiles"]
+  F4213 --> C421322["42132200 Medical gloves and accessories"]
+  C421322 --> K203["42132203 Medical exam or non surgical procedure gloves"]
+  C421322 --> K205["42132205 Surgical gloves"]
+```
+
+Now let us put the four titles next to each item. We split each code
+with `unspsc_levels()`, then look up the title of each level in the code
+table. A Python dict from code to title makes the lookup easy.
+
+```{python}
+title = dict(zip(codes["code"], codes["title"]))
+
+def add_unspsc_titles(df):
+    out = df.copy()
+    for level in ["segment", "family", "class", "commodity"]:
+        level_code = out["unspsc"].map(lambda c: unspsc_levels(c)[level])
+        out[level] = level_code.map(title)
+    return out
+
+tree = add_unspsc_titles(items)
+tree[["item_id", "description", "segment", "family", "class", "commodity"]].iloc[[0, 9, 11, 13, 26]]
+```
+
+Look at row ITM-20005, the N95 respirator. Its segment is "Defense and
+Law Enforcement and Security and Safety Equipment and Supplies", not the
+medical segment 42. UNSPSC files a respirator under personal safety,
+because factories and building sites use them too. Our own category says
+"PPE". This is normal. UNSPSC answers "what kind of product is this?".
+Our category answers "which team manages it?". A good item master keeps
+both.
+
+With the segment on every row, we can count items and add up standard
+cost by segment.
+
+```{python}
+#| label: fig-unspsc-segments
+#| fig-cap: "Items and total standard cost by UNSPSC segment. Segment 42 has most items and, because of the ventilators, almost all the cost."
+by_segment = (tree.groupby("segment")
+                  .agg(items=("item_id", "count"), standard_cost=("standard_cost", "sum"))
+                  .sort_values("items"))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
+ax1.barh(by_segment.index, by_segment["items"], color=BLUE)
+ax1.set_title("Number of items")
+ax1.set_xlabel("Items")
+ax2.barh(by_segment.index, by_segment["standard_cost"], color=TEAL)
+ax2.set_title("Sum of standard cost")
+ax2.set_xlabel("Standard cost (USD)")
+money_axis(ax2, axis="x")
+ax1.set_yticks(range(len(by_segment)))
+ax1.set_yticklabels([s[:38] for s in by_segment.index])
+plt.tight_layout()
+plt.show()
+```
+
+Segment 42, medical equipment and supplies, has most of our items. Its
+total standard cost is large because two ventilators and an infusion pump
+sit in it. Remember that this is the sum of unit costs, not spend. A box
+of gloves costs $8.90, but the hospital buys thousands of boxes. In
+chapter 19 we will add up real spend by segment, and the picture will
+change.
+
+::: {.callout-tip title="Why a public code helps in a shortage"}
+In a shortage, governments and group buyers ask hospitals: "How many
+gloves and gowns do you use each week?" A hospital that coded its items with
+UNSPSC can answer with one filter on class 42132200. A hospital that
+only has its own categories must search descriptions by hand.
+:::
+
+## GTIN: the number under the barcode
+
+UNSPSC tells us the *kind* of product. It does not tell us *which*
+product. Two brands of exam gloves share the same UNSPSC code. For the
+exact product we need another number.
+
+A **GTIN** (Global Trade Item Number) is the number printed under a
+barcode. GS1, a global standards body, gives each manufacturer a block of
+numbers. The manufacturer gives one GTIN to each product and each pack
+size. A box of 100 gloves and a case of 10 boxes have different GTINs.
+
+GTINs come in four lengths.
+
+| Name | Digits | Where you see it |
+|------|--------|------------------|
+| GTIN-8 | 8 | Very small packs |
+| GTIN-12 | 12 | UPC barcodes in North America |
+| GTIN-13 | 13 | EAN barcodes in most other countries |
+| GTIN-14 | 14 | Cases and cartons in a warehouse |
+
+A database usually stores every GTIN as 14 digits. A shorter GTIN gets
+zeros on the left. This makes all GTINs the same length, so they are easy
+to compare. Our sample data does the same.
+
+### The check digit
+
+People type GTINs by hand when a barcode is torn. Scanners misread them
+too. So the last digit of every GTIN is a **check digit**. It is
+computed from the other digits. If one digit is wrong, the check digit
+almost always stops matching, and the system knows.
+
+Here is the rule. Take all digits except the last one. We call this the
+**body**. Start from the right end of the body. Multiply the first digit
+by 3, the next by 1, the next by 3, and so on. Add up the results. The
+check digit is the number you add to that sum to reach the next multiple
+of 10.
+
+In a formula, number the digits of the body from the right, starting at 1:
+
+$$
+S = \sum_{i=1}^{n} w_i \, d_i,
+\qquad
+w_i =
+\begin{cases}
+3 & \text{if } i \text{ is odd} \\
+1 & \text{if } i \text{ is even}
+\end{cases}
+$$
+
+$$
+c = (10 - S \bmod 10) \bmod 10
+$$
+
+- $d_i$ is the digit in position $i$ of the body, counted from the right.
+- $n$ is the number of digits in the body (13 for a GTIN-14).
+- $w_i$ is the weight of position $i$: 3 for positions 1, 3, 5, and 1 for positions 2, 4, 6.
+- $S$ is the weighted sum of all digits.
+- $S \bmod 10$ is the remainder when we divide $S$ by 10, which is the last digit of $S$.
+- $c$ is the check digit. The outer $\bmod 10$ turns a result of 10 into 0.
+
+Because the weights start from the right, the same rule works for all
+four lengths. Zeros added on the left do not change the sum.
+
+Let us compute it by hand for the exam glove, ITM-20001. Its GTIN is
+`02000000010106`. The body is the first 13 digits, and the check digit
+should be 6.
+
+```{python}
+gtin = items.loc[items["item_id"] == "ITM-20001", "gtin"].iloc[0]
+body, given = gtin[:-1], int(gtin[-1])
+
+rows = []
+for i, ch in enumerate(reversed(body), start=1):
+    w = 3 if i % 2 == 1 else 1
+    rows.append({"position": i, "digit": int(ch), "weight": w, "product": int(ch) * w})
+steps = pd.DataFrame(rows)
+S = steps["product"].sum()
+c = (10 - S % 10) % 10
+print(f"GTIN {gtin}: S = {S}, check digit = {c}, printed digit = {given}")
+steps[steps["digit"] > 0]
+```
+
+Most digits of this sample number are zero, so only three positions add
+anything: 1 + 1 + 2 = 4. The next multiple of 10 is 10, so the check
+digit is 10 - 4 = 6. It matches the last digit of the GTIN.
+
+The `erp_p2p` package has the same rule in `gtin_check_digit()`, and
+`is_valid_gtin()` checks the length and the check digit of a whole GTIN.
+
+```{python}
+print(gtin_check_digit(body))
+print(is_valid_gtin(gtin))
+print(is_valid_gtin("02000000010107"))   # last digit changed by one
+print(items["gtin"].map(is_valid_gtin).all())
+```
+
+All 33 GTINs in our item master pass. The changed number fails.
+
+::: {.callout-note title="Why our GTINs never match a real product"}
+Every sample GTIN starts with `02`. Drop the zero that pads it to 14
+digits and you get a 13-digit number that starts with `2`. GS1 keeps
+numbers that start with `2` for **restricted circulation**: numbers used
+only inside one store, one company or one region, for example for goods
+weighed at the counter. No product in world trade carries such a number.
+So you can scan any real box in your kitchen, and it will never match
+Cedar Valley Health's data.
+:::
+
+## GUDID and the UDI: an ID card for each medical device
+
+Hospitals buy many **medical devices**. A medical device is a product
+used to diagnose or treat patients that is not a drug. Ventilators and
+infusion pumps are devices. So are syringes, IV sets, exam gloves and
+surgical masks.
+
+When a device has a fault, the manufacturer must find every hospital
+that has it, a process called a **recall**. For this, the United States
+Food and Drug Administration (FDA) requires most devices to carry a
+**Unique Device Identifier** (UDI) on the label and the package.
+
+A UDI has two parts:
+
+| Part | What it holds | Does it change? |
+|------|---------------|-----------------|
+| **Device identifier** (DI) | Which model and pack size this is. Often a GTIN. | No. Same for every unit of this model. |
+| **Production identifier** (PI) | The lot or batch, the serial number, the expiry date, the date made. | Yes. Different for each lot or unit. |
+
+The DI is like an item number that the whole world shares. The PI tells
+you which batch a unit came from. In a recall, the manufacturer says
+"lots 4471 to 4480 are affected". A hospital that recorded the PI on its
+receipts can find those units at once.
+
+The FDA keeps the DIs in the **Global Unique Device Identification
+Database** (GUDID). The manufacturer sends one record for each DI: brand
+name, company, model, size, whether it contains latex, whether it is
+sterile, and more. The public can search GUDID through AccessGUDID,
+a site run by the National Library of Medicine at
+accessgudid.nlm.nih.gov. The site also offers the full database as
+large text files. The first edition of this book downloaded those
+files. Here we only need the idea, so we do not download anything.
+
+Many devices use GS1 barcodes for the UDI. Then each part has a short
+code in brackets, called an **application identifier**: `(01)` for the
+GTIN, `(17)` for the expiry date as YYMMDD, `(11)` for the date made, `(10)`
+for the lot and `(21)` for the serial number. Here is a made-up UDI for one of our intensive
+care ventilators, and a small function that splits it.
+
+```{python}
+import re
+
+def parse_udi(udi):
+    names = {"01": "di_gtin", "17": "expiry", "10": "lot", "21": "serial", "11": "made"}
+    parts = re.findall(r"\((\d\d)\)([^(]+)", udi)
+    return {names.get(ai, ai): value for ai, value in parts}
+
+vent_gtin = items.loc[items["item_id"] == "ITM-50001", "gtin"].iloc[0]
+udi = f"(01){vent_gtin}(11)240115(21)SN-000128"
+print(udi)
+parse_udi(udi)
+```
+
+Which of our 33 items are medical devices? A first guess is "everything
+in UNSPSC segment 42, plus the N95 respirator". That guess is close but
+not exact. The IV bag of saline sits in segment 42, but the saline inside
+is a drug. Drugs have their own number, the National Drug Code, not a
+UDI. So we take it out.
+
+```{python}
+seg = items["unspsc"].str[:2]
+device = (seg == "42") | (items["item_id"] == "ITM-20005")
+device &= items["item_id"] != "ITM-30004"          # saline is a drug
+items["is_device"] = device
+items.groupby("category")["is_device"].agg(["sum", "count"]).rename(
+    columns={"sum": "devices", "count": "items"})
+```
+
+All equipment, respiratory and PPE items are devices, and five of the six
+medical-surgical items. Paper, cleaning goods and pharmacy items are not. In
+a real ERP, the safer test is to look up each item's GTIN in GUDID. If
+the manufacturer has a GUDID record for it, it is a device.
+
+## GMDN: one generic name for each kind of device
+
+Brand names are a problem for reports. One maker calls its pump
+"FlowMax 3", another calls its pump "InfuSure". Both are general use
+infusion pumps.
+
+The **Global Medical Device Nomenclature** (GMDN) gives every kind of
+device a generic name, a definition and a five-digit code. It also puts
+the names in groups, so you can ask for "all infusion pumps" or "all
+examination gloves". The GMDN Agency, a non-profit organization, keeps
+the list. Each GUDID record carries the GMDN name of its device.
+
+| Standard | Question it answers | Example level of detail |
+|----------|---------------------|-------------------------|
+| UNSPSC | What kind of product is it, for buying and spend? | Exam gloves, any brand |
+| GMDN | What kind of medical device is it, for clinical use? | Nitrile exam glove, powder-free, any brand |
+| GTIN / DI | Which exact product and pack size? | One maker's box of 100, size M |
+| PI | Which batch or unit? | Lot 4471, expires June 2027 |
+
+You need an account with the GMDN Agency to use the full list, so we do
+not load it in this book. When you look up a device in AccessGUDID, you
+see its GMDN name there, which is enough for most work.
+
+## Bad item data: build it, then catch it
+
+Our sample item master is clean. Real ones are not. Item masters grow
+for twenty years. Many people add items, under time pressure, with no
+checks. Let us make a messy copy with four common problems:
+
+1. The glove from our story, added twice more under new item numbers,
+   with different descriptions but the same GTIN.
+2. A UNSPSC code with only 7 digits, because a spreadsheet dropped a digit.
+3. A GTIN with a wrong check digit, from a typing mistake.
+4. A missing unit of measure.
+
+```{python}
+messy = items_frame()
+glove = messy[messy["item_id"] == "ITM-20001"].iloc[0]
+dupes = pd.DataFrame([
+    {**glove, "item_id": "ITM-29001", "description": "NITRILE GLV EXAM MED BX100"},
+    {**glove, "item_id": "ITM-29002", "description": "Glove, exam, nitrile, M (ER)"},
+])
+messy = pd.concat([messy, dupes], ignore_index=True)
+
+messy.loc[messy["item_id"] == "ITM-10004", "unspsc"] = "4712170"         # 7 digits
+messy.loc[messy["item_id"] == "ITM-30005", "gtin"] = "02000000010220"    # last digit 9 -> 0
+messy.loc[messy["item_id"] == "ITM-40001", "uom"] = None                 # no unit
+print(len(messy), "rows")
+```
+
+Notice that we cannot even build an `Item` object from the bad UNSPSC
+code. The `Item` class calls `unspsc_levels()` when it is created, and
+that function raises an error for a code that does not have 8 digits.
+That is good design: the package refuses bad data at the door. But a
+loaded spreadsheet or an old database table has no such door, so we need
+checks that run on a whole table.
+
+Each check returns the rows that fail it, with a short reason. We put all
+the results into one **exception report**: a list of problems for a
+person to fix.
+
+```{python}
+VALID_UOM = {"EA", "BX", "CS", "BT", "PK"}
+known_codes = set(codes["code"])
+
+def check_item_master(df):
+    checks = {
+        "UNSPSC is not 8 digits": ~df["unspsc"].str.fullmatch(r"\d{8}"),
+        "UNSPSC not in code list": ~df["unspsc"].isin(known_codes),
+        "GTIN check digit is wrong": ~df["gtin"].map(is_valid_gtin),
+        "unit of measure missing or unknown": ~df["uom"].isin(VALID_UOM),
+        "GTIN used by another item": df["gtin"].duplicated(keep=False),
+    }
+    found = [df.loc[bad, ["item_id", "description"]].assign(problem=reason)
+             for reason, bad in checks.items()]
+    return pd.concat(found, ignore_index=True)
+
+issues = check_item_master(messy)
+issues
+```
+
+Every problem we planted shows up. The 7-digit code fails two checks:
+it has the wrong length, and it is not in the code list. The glove shows
+three times, once for each item number that shares the GTIN. On our
+clean item master the same function finds nothing:
+
+```{python}
+len(check_item_master(items_frame()))
+```
+
+### Merging duplicates by GTIN
+
+Three of the problems need a person to look up the right value. The
+duplicate gloves we can fix with code, because the GTIN tells us they are
+the same product.
+
+The usual way is to pick one **surviving item**, keep it, and turn the
+others into pointers to it. We keep the lowest item number as the
+survivor, because it is usually the oldest and has the longest history.
+We do not delete the other numbers. Old purchase orders and receipts
+still point to them. Instead we build a **cross-reference**: a small
+table from each old number to the surviving number.
+
+```{python}
+messy["survivor"] = messy.groupby("gtin")["item_id"].transform("min")
+xref = messy.loc[messy["item_id"] != messy["survivor"], ["item_id", "survivor", "description"]]
+xref
+```
+
+Now we can see why this matters. We take the weekly glove use for spring
+2020 from the sample data. Then we split it across the three item numbers,
+the way three storerooms would have ordered. Each number alone looks
+modest. Mapped to the survivor, the real surge appears.
+
+```{python}
+#| label: fig-glove-merge
+#| fig-cap: "Weekly use of one exam glove, recorded under three item numbers. Each number alone hides the surge. Merged by GTIN, the real demand is clear."
+usage = weekly_usage_and_orders("ITM-20001", base_per_week=900)
+usage = usage[(usage["week"] >= "2020-01-06") & (usage["week"] <= "2020-06-29")]
+shares = {"ITM-20001": 0.40, "ITM-29001": 0.25, "ITM-29002": 0.35}
+split = pd.concat([usage.assign(item_id=k, used=(usage["used"] * s).round())
+                   for k, s in shares.items()])
+split["survivor"] = split["item_id"].map(messy.set_index("item_id")["survivor"])
+merged = split.groupby("week")["used"].sum()
+
+fig, ax = plt.subplots()
+for (k, g), color in zip(split.groupby("item_id"), [BLUE, TEAL, AMBER]):
+    ax.plot(g["week"], g["used"], color=color, label=k)
+ax.plot(merged.index, merged.values, color=NAVY, linewidth=2.5, label="Merged by GTIN")
+ax.set_title("Exam glove use, spring 2020")
+ax.set_ylabel("Boxes used per week")
+ax.legend()
+plt.show()
+```
+
+The three thin lines stay low. The thick line, the sum, climbs to about
+four times its January level. This is the number the buyer needed to see
+in March, and the number the supplier needed in one order.
+
+After the merge, we stop new orders on the old numbers. In a large ERP
+you set the old item to **inactive** and keep the cross-reference so
+reports can roll its history up to the survivor. Our `Item` class has an
+`active` flag for this.
+
+::: {.callout-warning title="Common mistakes"}
+- **Merging by description.** "NITRILE GLV EXAM MED" and "Exam gloves,
+  nitrile, medium" look different to a computer. Use the GTIN when you
+  have it. Text matching is a last resort, and a person must review it.
+- **Merging different pack sizes.** A box of 100 and a case of 1,000 have
+  different GTINs for a reason. They are not duplicates. Convert units
+  first if you want to add them up.
+- **Deleting old item numbers.** Old documents point to them. Mark them
+  inactive and keep a cross-reference.
+- **Storing GTINs and UNSPSC codes as numbers.** A spreadsheet drops the
+  leading zero, and `02000000010106` becomes `2000000010106`. Always
+  read them as text, for example with `dtype=str` in pandas.
+:::
+
+## Essential and luxury items
+
+The first edition of this book had a small file called `itemmaster.csv`.
+It listed household items like toilet paper, buckets and mops. Each row
+had a category and two flags: **essential** and **luxury**. The idea
+was simple. In a crisis, not every item matters equally. A buyer with
+little time and little money should look at essentials first.
+
+Our item master keeps that idea with two flags. `essential` means the
+hospital needs the item every day. `critical` is stronger: running out
+stops patient care. Every critical item is also essential. Let us count
+them by category.
+
+```{python}
+flags = (items.groupby("category")
+              .agg(items=("item_id", "count"),
+                   essential=("essential", "sum"),
+                   critical=("critical", "sum"))
+              .sort_values("items", ascending=False))
+flags.loc["Total"] = flags.sum()
+flags
+```
+
+```{python}
+#| label: fig-essential-critical
+#| fig-cap: "Items by category, split into critical, essential but not critical, and other items."
+f = flags.drop("Total")
+other = f["items"] - f["essential"]
+ess_only = f["essential"] - f["critical"]
+fig, ax = plt.subplots()
+ax.barh(f.index, f["critical"], color=RED, label="Critical")
+ax.barh(f.index, ess_only, left=f["critical"], color=BLUE, label="Essential, not critical")
+ax.barh(f.index, other, left=f["essential"], color=GREY, label="Other")
+ax.set_title("Essential and critical items by category")
+ax.set_xlabel("Number of items")
+ax.invert_yaxis()
+ax.legend(loc="lower right")
+plt.show()
+```
+
+Most of our items are essential. That is normal for a hospital: it does
+not buy many luxuries. The critical items are the short list that a
+supply chain team should watch every day in a surge: masks, N95s, isolation gowns,
+IV supplies, oxygen masks, ventilator filters, ventilators, infusion
+pumps and two drugs. In chapter 15 we give these items par levels, and in
+chapter 23 we try to predict their surges.
+
+Toilet paper is essential but not critical. A hospital can run for a day
+without it. Yet in March 2020 it was the item people fought over in
+shops. Its UNSPSC code and its flags did not change. What changed was how
+people ordered it. We will see that in the data in later chapters.
+
+::: {.callout-tip title="In the real world"}
+In SAP the item master is called the **material master**. Oracle and
+PeopleSoft call it the item master. Large ERPs split it into many
+screens: purchasing data, storeroom data, costing data, one set for each
+hospital. The columns in this chapter appear in all of them under
+slightly different names. Many hospital groups also pay a data service
+to clean their item master and fill in UNSPSC, GTIN and GMDN fields,
+because one clean item master is worth more than any report built on a
+messy one.
+:::
+
+## Summary
+
+- The **item master** has one row per item. Every requisition, purchase
+  order, receipt and invoice line points to it.
+- Its main columns are item number, description, unit of measure,
+  standard cost, stocked, essential, critical, preferred supplier and
+  account.
+- **UNSPSC** is a public 8-digit code with four levels: segment, family,
+  class and commodity. `unspsc_levels()` splits a code, and
+  `unspsc_codes()` gives the real titles.
+- A **GTIN** is the number under a barcode, with 8, 12, 13 or 14 digits.
+  Its last digit is a check digit: weights 3 and 1 from the right, then
+  $c = (10 - S \bmod 10) \bmod 10$.
+- A **UDI** identifies a medical device: a device identifier (often a
+  GTIN) plus a production identifier (lot, serial, expiry). The FDA keeps
+  device identifiers in **GUDID**.
+- **GMDN** gives each kind of device a generic name and group.
+- Bad item data hides demand. Simple pandas checks find bad codes,
+  wrong check digits, missing units and duplicate GTINs. Merge duplicates
+  to one surviving item and keep a cross-reference.
+
+## Try it yourself
+
+1. Use `unspsc_levels()` and `unspsc_codes()` to print the full path,
+   from segment to commodity, for the heparin item ITM-60002.
+2. Write a function `make_gtin(body)` that adds the right check digit to a
+   13-digit body. Test it on every GTIN in `items_frame()`.
+3. Change one digit in the middle of a sample GTIN. Does
+   `is_valid_gtin()` catch it? Now swap two neighbouring digits in the
+   body instead. Does it still catch it? Try a few swaps and explain
+   what you see.
+4. Add a fifth check to `check_item_master()`: "standard cost is zero or
+   negative". Plant one bad row in the messy copy and make sure your check
+   finds it.
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Item master | The table with one row for each item a company buys or stocks |
+| Unit of measure (UOM) | How an item is counted: each, box, case, bottle |
+| Standard cost | The expected price of one unit of an item |
+| Preferred supplier | The supplier we normally buy an item from |
+| UNSPSC | Public 8-digit product code with four levels |
+| Segment, family, class, commodity | The four levels of UNSPSC, from broadest to most exact |
+| GTIN | Global Trade Item Number, the number under a barcode |
+| Check digit | The last digit of a GTIN, computed from the others to catch mistakes |
+| Restricted circulation number | A GTIN for use inside one store, company or region only |
+| Medical device | A product used to diagnose or treat patients that is not a drug |
+| UDI | Unique Device Identifier: device identifier plus production identifier |
+| Device identifier (DI) | The fixed part of a UDI, naming the model and pack size |
+| Production identifier (PI) | The changing part of a UDI: lot, serial number, expiry |
+| GUDID | The FDA's database of device identifiers |
+| GMDN | Generic names and groups for medical devices |
+| Exception report | A list of problems in data for a person to fix |
+| Surviving item | The one item number we keep when we merge duplicates |
+| Cross-reference | A table from old item numbers to the surviving item |

@@ -1,80 +1,118 @@
-# P2P.ai
+# Procure to Pay from Scratch
 
-## Procure to Pay - Supply Chain Rx Inventory Graph API with Predictive Analytics
-A complete data science AI framework to manage live Supply Chain Rx Inventory ERPs using Graph & Predictive Analytics.
+By Amit Shukla
 
----
-#### Author: Amit Shukla
-#### Contact: amit@elishconsulting.com
-#### License: Creative Commons, CC0 1.0 Universal
+> **About this edition (version 2.0)**
+>
+> This book is a revised edition of my earlier procure to pay book, Billion $ Toilet Paper, which was written in Julia in 2022. The original book and code are at https://github.com/AmitXShukla/P2P/tree/v1-julia.
+>
+> Version 2.0 is rewritten in Python and posts every purchase into the general ledger from book 1. It keeps the first edition's story and questions, and adds new topics such as the three-way match, supplier networks in Neo4j, invoice OCR and machine learning on purchasing data.
 
-[<img src="https://github.com/AmitXShukla/AmitXShukla.github.io/blob/master/assets/icons/youtube.svg" width=40 height=50>](https://youtube.com/AmitShukla_AI)
-[<img src="https://github.com/AmitXShukla/AmitXShukla.github.io/blob/master/assets/icons/github.svg" width=40 height=50>](https://github.com/AmitXShukla)
-[<img src="https://github.com/AmitXShukla/AmitXShukla.github.io/blob/master/assets/icons/medium.svg" width=40 height=50>](https://medium.com/@Amit_Shukla)
-[<img src="https://github.com/AmitXShukla/AmitXShukla.github.io/blob/master/assets/icons/twitter_1.svg" width=40 height=50>](https://twitter.com/ashuklax)
+Part of the **ERP from Scratch** series ([General ledger](https://amitxshukla.github.io/GeneralLedger/), [Procure to pay](https://amitxshukla.github.io/P2P/), [E-commerce](https://amitxshukla.github.io/ecommerce/), [AI agents](https://amitxshukla.github.io/erpagents/)): build a working procure to pay module in Python,
+post every purchase into the general ledger from book 1, then use the data to see,
+predict and prevent supply shortages. It starts from one question: in 2020, why did
+hospitals run out of masks, disinfectant and toilet paper when they had years of data
+about them?
 
----
-## TIGER GRAPH Analytics
-start here:-> [https://amitxshukla.github.io/P2P.ai](https://amitxshukla.github.io/P2P.ai/)
+The book is written in simple English for developers who know basic Python
+and have no accounting or supply chain background. Every chapter is also a YouTube episode.
 
-    Complete source code/example notebooks are executed & included in documentation published under GitHub gh-pages branch.
+## What is in this repository
 
----
+| Folder / file | What it holds |
+|---------------|---------------|
+| `book/` | The chapters, as Quarto files (`.qmd`): text, math, diagrams and Python code |
+| `book/_quarto.yml` | Book settings: title, chapter list, website theme |
+| `book/custom.scss` | The website theme: white pages with blue and teal accents |
+| `book/STYLE.md` | Writing style guide for the chapters |
+| `src/erp_gl/` | The general ledger from book 1 (General Ledger from Scratch), copied here unchanged |
+| `src/erp_p2p/` | The procure to pay module we build in this book (items, suppliers, requisitions, purchase orders, receipts, invoices, three-way match, payments, inventory, statements, and a 2019 to 2022 simulator for sample data) |
+| `tests/` | Automatic checks for both packages (run with `pytest`) |
+| `pyproject.toml` | Package name and dependencies |
+| `requirements.txt` | Tools for running the chapters (Jupyter, pytest) |
+| `.github/workflows/publish-book.yml` | Builds the book website and publishes it to the `gh-pages` branch |
 
-## Technologies
-```sbtshell
-Frontend: Julia, Flutter, Olive AI
-Backend: Tiger Graph DB
-Rest API: Julia, TGCloud RESTAPI
-AI: TigerGraph ML, Julia, Fluxml.ai, H2O.ai, Oracle AutoML
-``` 
+All company data in the book (Cedar Valley Health and its suppliers) is sample data,
+generated with Python. It is not a real organization. UNSPSC codes and titles are real,
+from the public code list.
 
-# About P2P.ai
-Managing supply chain (Procure 2 Pay operations) is always a challenging tasks for any organization whether small, medium and large. And managing these operations effectively become even more critical for Healthcare providers.
+## Run it on your computer
 
-Business user must have complete visibility and require operation intelligence information readily available to make quick, effective and informed decisions.
+You need Python 3.10 or newer and [Quarto](https://quarto.org/docs/get-started/) 1.6 or newer.
 
-P2P.ai solves this problem. 
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e .
+pip install -r requirements.txt
 
-It acts as an AI assistant to help user make quick informed decision. As user input, search for Items, Purchase orders, DocCART or other SCM related information, Olive Loop connects to P2P.ai REST API, which render live data & predictive analytics based on pre-trained AI models, historical transactions stored in system.
+pytest -q                          # check the packages
+quarto preview book                # open the book in your browser, live reload
+quarto render book --to html       # or build the website into book/_book/
+```
 
-# how does it work
-![Application Process](docs/assets/images/app_process.png)
+## Publish the website with GitHub Pages
 
-# Application Process
-![Application Process](docs/assets/images/Application_Process.png)
+The workflow in `.github/workflows/publish-book.yml` runs on every push to
+`main`. It installs the packages, runs the tests, starts a Postgres server for the
+database chapters, renders the book and pushes the website to the `gh-pages` branch.
 
-# Business Process
-![Business Process](docs/assets/images/ERD_logical.png)
+One-time setup in the GitHub repository:
 
-# Physical ERD
-![ERD Diagram](docs/assets/images/ERD_physical.png)
+1. **Settings > Actions > General > Workflow permissions**: choose
+   "Read and write permissions" and save.
+2. Push to `main` (or run the workflow by hand from the **Actions** tab).
+   The first run creates the `gh-pages` branch.
+3. **Settings > Pages > Build and deployment**: Source "Deploy from a branch",
+   branch `gh-pages`, folder `/ (root)`. Save.
 
+The site then appears at https://amitxshukla.github.io/P2P/.
 
-# Dictionary
-    SCM - Supply chain Management
-    AUTO_REPL - Auto replenishment - automated Critical Item order when below threshold
-    Rx - Pharmacy
-    IN | INV - Inventory
-    OLTP - Online Transaction Processing system
-    ITEM - Product
-    ITEM_CAT - Item Catalogue | Item Category
-    UNSPSC - United Nations Standard Products and Services Code
-    PO - Purchase Order
-    MSR - Material Service Request | internal item transfers among Entities
-    REQ - Requisition (request to create purchase order)
-    RECV - Receiving
-    MXP - Match Exception - Transactions which failed to match
-    ON_Contract - Items which are on-contract with a given vendor
-    PREF_ITEM - Items/Products identified as preferred
-    Vendor - Vendor | Supplier | Manufacturer | Service Provider
-    ENTITY - Operating business unit | Region | Business group
-    AT_PAR - Items/Products which are critical to business operations
-    DocRxCART - Items/Products which are critical to doctor's office
-    CART_ITEMS - Items/Products which are critical to business operations
+## Contents
 
-# License Agreement
-https://raw.githubusercontent.com/AmitXShukla/P2P.ai/main/LICENSE
+**Part 1: The story and the process**
 
-# Privacy Policy
-https://raw.githubusercontent.com/AmitXShukla/P2P.ai/main/LICENSE
+1. The billion dollar toilet paper
+2. How did we get here: a first graph
+3. What is procure to pay
+4. Setting up Python and the two packages
+5. The procure to pay data model
+6. The item master: UNSPSC, GTIN, GUDID and GMDN
+
+**Part 2: Buying and paying**
+
+7. Suppliers
+8. Requisitions, material service requests and approvals
+9. Purchase orders
+10. Goods receipts and GR/IR
+11. Supplier invoices (vouchers)
+12. Three-way match and match exceptions
+13. Payments and payment runs
+14. Payables aging, accruals and statements
+
+**Part 3: Inventory and supply**
+
+15. Inventory, par levels and doctor carts
+16. Auto-replenishment
+17. Sample data for the pandemic years
+
+**Part 4: Analytics**
+
+18. Postgres and sixteen business questions
+19. Spend analytics
+20. Delays, backlogs and the procurement pipeline
+21. Supplier and item networks in Neo4j
+22. Dashboards for buyers
+
+**Part 5: ML for procure to pay**
+
+23. Predicting item surges
+24. Items bought together
+25. Predicting late deliveries
+26. Forecasting material requests by region
+27. Predicting lead times
+28. Forecasting expenses and budget variance
+29. Duplicate invoices and invoice OCR
+30. A REST API for procure to pay
+
+**Appendix:** the same module in Julia

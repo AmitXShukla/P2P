@@ -1,0 +1,908 @@
+# Auto-replenishment {#sec-ch16}
+
+**In this chapter**
+
+- What auto-replenishment is, and the two ways to review stock: continuous and periodic.
+- Reorder point, safety stock, order-up-to level and economic order quantity, with the math and the Python.
+- How a service level turns into a safety factor $z$.
+- How the Central Distribution Center in our simulation orders, and how it ran out of N95s and then drowned in them.
+- A small replenishment simulator that compares three policies, and a fair way to share stock when it is short.
+
+## A rule that worked for years
+
+It is Monday, 3 February 2020. The Central Distribution Center (DC1) in
+Fresno stores supplies for every Cedar Valley Health hospital and clinic.
+Early every Monday morning a batch job runs in the ERP. It looks at every
+stocked item, compares the stock with a target, and creates a requisition
+for the difference. The requester on these requisitions is not a person.
+It is `AUTO_REPL`. The requisitions turn into purchase orders the next
+day.
+
+The job orders N95 respirators from Bluewater PPE Imports, as it has done
+every week for years. A box of 20 respirators costs $24.00. Bluewater
+ships from overseas, and a normal order takes about 12 days to arrive.
+The rule plans with the average lead time of the last ten deliveries.
+In January that average is 12 days.
+
+Nobody looks at the newest orders. The order placed on 11 February takes
+17 days. The order placed on 3 March takes a month. By the middle of
+March the real lead time has tripled. The rule still plans with the
+average of past deliveries, so it plans with the past. On 17 February
+the shelf for N95s at DC1 is empty. It stays empty, on and off, until
+the second half of April.
+
+Then the orders placed in the panic arrive, all at once. By July DC1
+holds more than 10,000 boxes of N95s. That is about 40 weeks of normal
+use. The cash tied up in respirators is now larger than the whole
+year's N95 budget in 2019.
+
+The first edition of this book named this process `AUTO_REPL`:
+automated ordering of critical items when they fall below a threshold.
+It then asked a sharp question:
+
+> Why didn't we set up an auto-replenishment process based on prediction?
+
+This chapter answers the first half of that question. We learn the
+classic rules that every ERP uses. We see exactly where they break.
+Chapter 23 adds the prediction.
+
+## What auto-replenishment is
+
+**Auto-replenishment** means the system decides when to order a stocked
+item and how much, without a person writing a requisition. A
+**stocked item** is an item we keep on a shelf, like gloves or saline
+bags, as opposed to an item we buy once for a project.
+
+In @sec-ch15 we met par levels on nursing units and doctor carts. A
+par level is a small replenishment rule: count the cart, fill it back
+up to the par. Auto-replenishment does the same thing one level up, at
+the distribution center, with suppliers instead of a stock room.
+
+The loop looks like this.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A[Departments use supplies] --> B[DC1 issues stock on MSRs]
+    B --> C[Stock on hand goes down]
+    C --> D{Review: inventory position below the trigger?}
+    D -- No --> A
+    D -- Yes --> E[Create requisition, requester AUTO_REPL]
+    E --> F[Purchase order to supplier]
+    F --> G[Lead time: supplier ships]
+    G --> H[Goods receipt at DC1]
+    H --> C
+```
+
+Three words come up again and again:
+
+- **On hand**: the units on the shelf right now.
+- **On order**: units we ordered but have not received yet.
+- **Inventory position**: on hand plus on order, minus any units we owe
+  to departments (backorders). This is the number a rule compares with
+  its trigger. If a rule looked only at on hand, it would order again
+  every week while the first order is still on the truck.
+
+There are two ways to run the review.
+
+| | Continuous review | Periodic review |
+|---|---|---|
+| When we look | After every issue | Once per period, for example every Monday |
+| When we order | The moment the position falls below the **reorder point** | At each review, if the position is below the target |
+| How much | A fixed quantity, often the EOQ | Up to an **order-up-to level** |
+| Typical name | $(s, Q)$ policy, reorder point planning | $(R, S)$ policy, order-up-to, par level |
+| Good for | Expensive items, barcode scanning at every issue | Many items from the same supplier, weekly deliveries |
+
+A third common rule mixes the two. The **min-max** rule orders only when
+the position falls below a minimum, and then orders up to a maximum.
+Oracle calls it min-max planning. SAP has reorder point planning and
+forecast-based planning as MRP types. The names differ, the math is the
+same.
+
+## The data for this chapter
+
+We use the four simulated years from @sec-ch17. The simulation takes a
+few seconds, so we run it once and reuse it.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from scipy.stats import norm
+
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+from erp_p2p.simulate import simulate_cedar_valley, SUPPLIER_PROFILE, SHIPPING_CRISIS
+from erp_p2p.sample_data import wave_strength
+
+use_book_style()
+sim = simulate_cedar_valley()            # about 6 seconds, run once
+
+def year_axis(ax):
+    ax.xaxis.set_major_locator(mdates.YearLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+
+N95 = "ITM-20005"
+items = sim["items"].set_index("item_id")
+unit_cost = float(items.loc[N95, "standard_cost"])
+print(items.loc[N95, ["description", "supplier_id", "standard_cost"]])
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and Bluewater PPE Imports are not real. We generate
+these numbers with Python so they behave like the supply data of a real
+hospital group. Departments use a little more in winter. COVID-19 waves
+raise the use of masks and gowns. In March 2020 departments ask for far
+more than they use. Overseas suppliers ship late and ship only part of
+an order during the waves. Real ERP data has the same tables and the
+same shape, so everything you learn here works on real data too.
+:::
+
+The `usage` table holds the **true** weekly consumption of each item,
+by location and department. A real ERP does not have this table. It only
+sees what departments ask for on material service requests (MSRs). The
+simulation gives us both, so we can see the gap.
+
+We start with a calm year. Here is the weekly network use of N95
+respirators in 2019.
+
+```{python}
+weekly_use = (sim["usage"].query("item_id == @N95")
+              .groupby("week").used.sum())
+calm = weekly_use.loc["2019"]
+
+d = calm.mean()          # average boxes per week
+sigma_d = calm.std()     # week to week variation
+print(f"2019: mean {d:,.0f} boxes per week, standard deviation {sigma_d:,.1f}")
+```
+
+In 2019 Cedar Valley used about 250 boxes a week, give or take about 12.
+That is a quiet, predictable item. Hold on to these two numbers. We use
+them in every formula below.
+
+## Reorder point and safety stock
+
+The **lead time** is the time from placing an order to receiving it
+(@sec-ch10). While we wait, departments keep using stock. So we must
+order *before* we run out: when the stock left can just cover the
+demand during the lead time.
+
+Demand is not exactly the same each week. If we order exactly at
+"average demand during the lead time", we run out half the time. So we
+add a cushion. The cushion is the **safety stock**. The trigger level is
+the **reorder point** (ROP).
+
+$$
+ROP = d \, L + z \, \sigma_d \sqrt{L}
+$$
+
+- $ROP$: reorder point. Order when the inventory position falls to this level (boxes).
+- $d$: average demand per period (boxes per week).
+- $L$: lead time, in the same periods as $d$ (weeks).
+- $z$: safety factor. A bigger $z$ means fewer stockouts and more stock.
+- $\sigma_d$: standard deviation of demand per period.
+- $\sqrt{L}$: the variation of demand over $L$ weeks grows with the square root of $L$, if the weeks are independent.
+- $d \, L$ is the expected demand during the lead time. $z \, \sigma_d \sqrt{L}$ is the safety stock.
+
+```{python}
+def reorder_point(d, sigma_d, lead_weeks, z):
+    safety_stock = z * sigma_d * np.sqrt(lead_weeks)
+    return d * lead_weeks + safety_stock, safety_stock
+
+L = 12 / 7                      # 12 days, in weeks
+rop, ss = reorder_point(d, sigma_d, L, z=1.65)
+print(f"lead time demand {d * L:,.0f}, safety stock {ss:,.0f}, reorder point {rop:,.0f} boxes")
+```
+
+With a 12-day lead time, DC1 should reorder N95s when about 450 boxes
+are left. Only about 25 of those are safety stock. In a calm year that
+is enough, because demand hardly moves.
+
+The picture of a reorder point rule is a **sawtooth**. Stock falls week
+by week. When the position crosses the reorder point, an order goes
+out. After the lead time, the stock jumps back up.
+
+```{python}
+#| label: fig-sawtooth
+#| fig-cap: "A continuous review rule for N95 respirators in a calm year. Stock falls with use; an order of 1,000 boxes goes out when the position reaches the reorder point and arrives 12 days later."
+rng = np.random.default_rng(16)
+days, on_hand, pipeline, Q = 120, 900.0, [], 1000
+level = []
+for t in range(days):
+    on_hand += sum(q for (arrive, q) in pipeline if arrive == t)
+    pipeline = [(a, q) for (a, q) in pipeline if a != t]
+    on_hand -= max(0, rng.normal(d / 7, sigma_d / np.sqrt(7)))
+    if on_hand + sum(q for _, q in pipeline) <= rop:
+        pipeline.append((t + 12, Q))
+    level.append(on_hand)
+
+fig, ax = plt.subplots()
+ax.plot(level, color=BLUE, label="On hand")
+ax.axhline(rop, color=AMBER, ls="--", label="Reorder point")
+ax.axhline(ss, color=RED, ls=":", label="Safety stock")
+ax.set(title="The sawtooth of a reorder point rule", xlabel="Day", ylabel="Boxes",
+       ylim=(0, 1300))
+ax.legend(loc="upper center", ncol=3)
+plt.show()
+```
+
+The stock dips into the safety stock only when the lead time weeks were
+busier than usual. That is exactly what safety stock is for.
+
+## Service level and the safety factor z
+
+How do we pick $z$? We pick a **service level** first. The service
+level (more exactly the *cycle service level*) is the chance that we do
+not run out during one lead time. Then $z$ comes from the normal
+distribution: it is the point below which that share of the
+distribution lies.
+
+$$
+z = \Phi^{-1}(\alpha)
+$$
+
+- $\alpha$: the service level we want, for example 0.95.
+- $\Phi^{-1}$: the inverse of the standard normal cumulative distribution. In scipy it is `norm.ppf`.
+- $z$: the safety factor we put into the reorder point.
+
+```{python}
+levels = [0.90, 0.95, 0.98, 0.99]
+z_table = pd.DataFrame({
+    "service level": [f"{a:.0%}" for a in levels],
+    "z": [norm.ppf(a) for a in levels],
+    "N95 safety stock (boxes)": [norm.ppf(a) * sigma_d * np.sqrt(L) for a in levels],
+}).round(2)
+z_table
+```
+
+Going from 95% to 99% adds about 40% more safety stock. Hospitals often
+use 98% or 99% for critical items, like respirators or IV sets, and 90%
+to 95% for items that have a substitute. The simulation's own rule uses
+$z = 1.65$, which is a 95% service level.
+
+## The order-up-to policy
+
+DC1 does not review after every box. It reviews once a week, on
+Monday, and the suppliers deliver on weekly routes. That is a
+**periodic review** with a **review period** $R$ of one week.
+
+At each review we order enough to bring the inventory position up to a
+target $S$, the **order-up-to level**. The order must cover demand until
+the order *after* this one arrives. That is the lead time plus one review
+period.
+
+$$
+S = d \, (L + R) + z \, \sigma_d \sqrt{L + R}
+$$
+
+$$
+q = \max(0, \; S - \text{inventory position})
+$$
+
+- $S$: order-up-to level (boxes).
+- $R$: review period, the time between two reviews (weeks).
+- $L$, $d$, $z$, $\sigma_d$: as before.
+- $q$: the quantity we order at this review.
+- The safety stock now covers $L + R$ weeks, not $L$. Periodic review needs a little more stock than continuous review, because we can only react at the next review.
+
+```{python}
+def order_up_to(d, sigma_d, lead_weeks, review_weeks, z):
+    T = lead_weeks + review_weeks
+    return d * T + z * sigma_d * np.sqrt(T)
+
+S = order_up_to(d, sigma_d, L, review_weeks=1, z=1.65)
+position = 300 + 120            # on hand + on order on a Monday
+q = max(0, np.ceil(S - position))
+print(f"order-up-to level {S:,.0f}, position {position}, order {q:,.0f} boxes")
+```
+
+A par level on a nursing cart (@sec-ch15) is an order-up-to level. The
+nurse counts the cart, and the stock room fills it back up to par.
+
+## Economic order quantity
+
+The reorder point says *when*. The **economic order quantity** (EOQ)
+says *how much*, for a continuous review rule. It balances two costs.
+
+- The **ordering cost** $K$: the cost of one order. A buyer's time, a
+  receipt at the dock, an invoice to match and pay. Many hospitals
+  estimate between $25 and $100 per purchase order line.
+- The **holding cost** $H$: the cost of keeping one unit for a year.
+  Money tied up, warehouse space, insurance, items that expire. A common
+  rule of thumb is 20% to 30% of the unit cost per year.
+
+Big orders mean few orders but a lot of stock. Small orders mean little
+stock but many orders. The EOQ is the quantity where the total of the two
+costs is smallest.
+
+$$
+EOQ = \sqrt{\frac{2 \, D \, K}{H}}
+$$
+
+- $EOQ$: the order quantity with the lowest total yearly cost (boxes).
+- $D$: yearly demand (boxes per year).
+- $K$: cost of placing one order (dollars per order).
+- $H$: cost of holding one box for one year (dollars per box per year).
+
+```{python}
+D = d * 52                      # boxes per year
+K = 40.0                        # dollars per order (an estimate)
+H = 0.25 * unit_cost            # 25% of $24.00 per box per year
+eoq = np.sqrt(2 * D * K / H)
+print(f"yearly demand {D:,.0f} boxes, EOQ {eoq:,.0f} boxes "
+      f"= {eoq / d:.1f} weeks of use, {D / eoq:.0f} orders per year")
+```
+
+The EOQ for N95s is a bit less than two weeks of use. Weekly orders are
+close enough, so a weekly order-up-to rule costs little more than the
+perfect quantity. The EOQ curve is flat near its bottom: ordering 20%
+more or less than the EOQ changes the total cost by only a few percent.
+That is why many ERPs use the EOQ as a guide and then round it to a
+case, a pallet or a delivery day.
+
+The EOQ assumes that demand is steady and known. In March 2020 nothing
+was steady. Keep that in mind for the rest of the chapter.
+
+## How DC1 orders in the simulation
+
+The simulation in @sec-ch17 gives DC1 a real order-up-to rule. Every
+Monday, for every stocked item, it does five things.
+
+1. Issue this week's MSR lines from stock, in queue order. Short lines
+   are filled partly.
+2. **Forecast** demand as the average of the last 8 weeks of
+   *requests* (the quantities departments asked for on MSRs), and take
+   their standard deviation as $\sigma_d$.
+3. **Learn** the lead time as the average lead time of the supplier's
+   last 10 receipts.
+4. Compute $S = d(L + 1) + 1.65 \, \sigma_d \sqrt{L + 1}$, with a
+   review period of one week.
+5. Order $S$ minus on hand minus on order, if that is positive. The
+   requisition has requester `AUTO_REPL`.
+
+This is a sensible rule. Many real ERPs work this way. We can rebuild it
+from the tables and check it against one real order: the week of 17
+February 2020.
+
+```{python}
+sw = sim["stock_weekly"].query("item_id == @N95").set_index("week")
+review = pd.Timestamp("2020-02-17")
+history = sw.loc[review - pd.Timedelta(weeks=7): review, "requested"]
+
+# learned lead time: average of Bluewater's last 10 receipts at DC1
+rh = (sim["receipt_header"]
+      .merge(sim["po_header"][["po_id", "po_date", "supplier_id"]], on="po_id")
+      .query("supplier_id == 'SUP-0105' and location == 'DC1'")
+      .sort_values("receipt_date"))
+rh["lead_days"] = (rh.receipt_date - rh.po_date).dt.days
+known = rh[rh.receipt_date < review + pd.Timedelta(days=7)].lead_days.tail(10)
+
+T = known.mean() / 7 + 1
+S = history.mean() * T + 1.65 * history.std(ddof=0) * np.sqrt(T)
+row = sw.loc[review]
+qty = np.ceil(S - row.on_hand - row.on_order)
+print(f"forecast {history.mean():,.0f}/week, learned lead {known.mean():.1f} days, "
+      f"target {S:,.0f}, on hand {row.on_hand}, on order {row.on_order}, order {qty:,.0f}")
+```
+
+```{python}
+po = (sim["po_line"].query("item_id == @N95")
+      .merge(sim["po_header"][["po_id", "po_date"]], on="po_id"))
+po[po.po_date == review + pd.Timedelta(days=1)][["po_id", "po_date", "qty"]]
+```
+
+Our rebuilt rule gives exactly the quantity on the purchase order. Now
+look at the inputs. The forecast already includes the first weeks of
+panic requests. And the learned lead time is the average of deliveries
+from orders placed weeks ago.
+
+Here is the whole story of N95s at DC1, from 2019 to 2021.
+
+```{python}
+#| label: fig-dc1-n95
+#| fig-cap: "N95 respirators at DC1, 2019 to 2021. Top: what departments asked for and what DC1 could issue. Bottom: stock on the shelf and stock on order. The empty shelf in spring 2020 is followed by a huge overstock."
+view = sw.loc["2019":"2021"]
+fig, (top, bottom) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
+top.plot(view.index, view.requested, color=AMBER, label="Requested")
+top.plot(view.index, view.issued, color=BLUE, label="Issued")
+top.set(title="N95 respirators at DC1", ylabel="Boxes per week")
+top.legend(loc="upper right")
+bottom.plot(view.index, view.on_hand, color=TEAL, label="On hand")
+bottom.plot(view.index, view.on_order, color=NAVY, ls="--", label="On order")
+bottom.set(ylabel="Boxes", xlabel="Week")
+bottom.legend(loc="upper right")
+year_axis(bottom)
+plt.show()
+```
+
+The chart shows three phases.
+
+1. **Calm 2019.** Requests, issues and stock move in a narrow band.
+   The rule is doing its job.
+2. **Stockout, February to April 2020.** Requests jump to almost 3,000
+   boxes a week. Issues fall to zero in some weeks. The rule orders more
+   and more, so *on order* climbs past 15,000 boxes. But the boxes do not
+   come, because the lead time is much longer than the rule thinks.
+3. **Overstock, summer 2020.** The orders finally arrive. The panic is
+   over and real use is back near normal. On hand climbs to about 10,000
+   boxes. DC1 places no N95 order for months.
+
+The second chart shows why phase 2 lasted so long. Each dot is one
+purchase order: the days from PO date to its first receipt. The line is
+the lead time that the rule had *learned* on that day.
+
+```{python}
+#| label: fig-lead-time
+#| fig-cap: "Lead time of each N95 purchase order to Bluewater (dots) and the lead time the replenishment rule had learned from past receipts (line). The rule learns only after the orders arrive, so it is always late."
+first = (sim["receipt_header"].merge(po[["po_id", "po_date"]], on="po_id")
+         .groupby(["po_id", "po_date"]).receipt_date.min().reset_index())
+first["lead_days"] = (first.receipt_date - first.po_date).dt.days
+first = first[first.po_date < "2022-01-01"]
+
+weeks = sw.loc["2019":"2021"].index
+learned = [rh[rh.receipt_date < w + pd.Timedelta(days=7)].lead_days.tail(10).mean()
+           for w in weeks]
+
+fig, ax = plt.subplots()
+ax.scatter(first.po_date, first.lead_days, s=12, color=BLUE, label="Real lead time of the PO")
+ax.plot(weeks, learned, color=AMBER, label="Lead time the rule used")
+ax.set(title="Bluewater lead time: real and learned", xlabel="PO date", ylabel="Days")
+ax.legend(loc="upper left")
+year_axis(ax)
+plt.show()
+```
+
+In January 2020 both are near 12 days. By March, real orders take 30 to
+40 days, but the rule still plans with about 25 to 30. The learned value
+catches up only in May, when the slow orders finally arrive. Then it
+overshoots. Many spring orders were split, and their second deliveries
+came months later. Those late pieces push the learned value above 100
+days in the second half of 2020, while real orders then take 20 to 60
+days. So the rule plans with a short lead time on the way up and a very
+long one on the way down. It orders too
+little when it should order more, and too much when it should stop.
+
+## The bullwhip effect
+
+The **bullwhip effect** is what we just saw: small changes in real use
+become larger changes in requests, and even larger changes in orders to
+suppliers. A crack of the wrist becomes a big swing at the end of the
+whip.
+
+We measure it with the **bullwhip ratio**: the variance of the orders we
+send divided by the variance of the real use.
+
+$$
+BW = \frac{\operatorname{Var}(\text{orders})}{\operatorname{Var}(\text{usage})}
+$$
+
+- $BW$: bullwhip ratio. 1 means orders move as much as use. Above 1 means we amplify.
+- $\operatorname{Var}(\text{orders})$: variance of the weekly quantities we order from the supplier.
+- $\operatorname{Var}(\text{usage})$: variance of the true weekly use.
+
+```{python}
+po["week"] = po.po_date.dt.to_period("W-SUN").dt.start_time
+orders = po.groupby("week").qty.sum().reindex(weeks, fill_value=0)
+use_3y = weekly_use.reindex(weeks, fill_value=0)
+requests_3y = sw.requested.reindex(weeks)
+
+def bullwhip(orders, usage):
+    return np.var(orders) / np.var(usage)
+
+print(f"requests vs usage: {bullwhip(requests_3y, use_3y):.1f}")
+print(f"orders   vs usage: {bullwhip(orders, use_3y):.1f}")
+```
+
+Over the three years, the requests swing more than real use, and DC1's
+orders to Bluewater swing much more again. Bluewater sees a customer
+that wants more than 3,000 boxes one week and nothing for four months. Every
+hospital did the same in 2020. That is a big part of why suppliers could
+not keep up.
+
+## A small replenishment simulator
+
+Now we build our own simulator for one item, N95 respirators, so we can
+test different rules on the same three years. It is small: about 30
+lines. It has the parts that matter.
+
+- **Demand** is the true weekly network use from `sim["usage"]`. Every
+  policy faces the same demand, so the test is fair.
+- **Lead time** is 12 days in calm times and rises with the COVID waves,
+  using Bluewater's profile from `SUPPLIER_PROFILE`.
+- **Supply is limited.** At the top of a wave, Bluewater ships only part
+  of an order. The rest comes one lead time later.
+- **The planner learns** the lead time from the last 4 deliveries, like
+  a real planner does.
+
+First, the lead time and the share of an order that ships on time.
+
+$$
+L_t = L_0 \, \big(1 + (m - 1) \, w_t\big), \qquad
+f_t = 1 - (1 - f_{min}) \min(1, \; 1.15 \, w_t)
+$$
+
+- $L_t$: lead time of an order placed in week $t$ (days).
+- $L_0$: normal lead time, 12 days for Bluewater.
+- $m$: how many times longer the lead time gets at the top of a full wave (4 for Bluewater).
+- $w_t$: wave strength in week $t$, between 0 and 1, from `wave_strength`.
+- $f_t$: share of the order that ships on time.
+- $f_{min}$: the share at the worst moment (0.30 for Bluewater).
+
+```{python}
+weeks = pd.date_range("2019-01-07", "2021-12-27", freq="W-MON")
+p = SUPPLIER_PROFILE["SUP-0105"]
+wave = wave_strength(weeks)
+lead_days = p.lead_days * (1 + (p.lead_mult - 1) * wave)
+in_crisis = (weeks >= SHIPPING_CRISIS[0]) & (weeks <= SHIPPING_CRISIS[1])
+lead_days = np.where(in_crisis, lead_days * 1.4, lead_days)   # ocean freight jam, late 2021
+ship_share = 1 - (1 - p.worst_fill) * np.minimum(1, wave * 1.15)
+
+usage = weekly_use.reindex(weeks, fill_value=0).to_numpy(float)
+base = usage[:52].mean()        # normal weekly use, 2019
+print(f"lead time {lead_days.min():.0f} to {lead_days.max():.0f} days, "
+      f"on-time share {ship_share.min():.0%} to {ship_share.max():.0%}")
+```
+
+```{python}
+#| label: fig-sim-inputs
+#| fig-cap: "Inputs of our small simulator: true weekly N95 use across the network, and Bluewater's lead time, which rises with each COVID wave."
+fig, ax1 = plt.subplots()
+ax1.plot(weeks, usage, color=BLUE, label="True use (boxes per week)")
+ax1.set(title="Demand and lead time for N95 respirators", ylabel="Boxes per week")
+ax2 = ax1.twinx()
+ax2.plot(weeks, lead_days, color=AMBER, label="Lead time (days)")
+ax2.set_ylabel("Lead time, days")
+ax2.grid(False)
+year_axis(ax1)
+ax1.legend(loc="upper left")
+ax2.legend(loc="upper right")
+plt.show()
+```
+
+Next, the demand signal that goes into the forecast. Policy A uses
+what departments asked for on MSRs, panic included. We rebuild it from
+the `msr_line` table, so it is the same number a real ERP would see.
+
+```{python}
+msr = (sim["msr_line"].query("item_id == @N95")
+       .merge(sim["msr_header"][["msr_id", "msr_date", "to_location"]], on="msr_id"))
+msr["week"] = msr.msr_date.dt.to_period("W-SUN").dt.start_time
+asked = msr.groupby("week").qty.sum().reindex(weeks, fill_value=0).to_numpy(float)
+print(f"March 2020: asked {asked[(weeks >= '2020-03-01') & (weeks < '2020-04-01')].sum():,.0f}, "
+      f"used {usage[(weeks >= '2020-03-01') & (weeks < '2020-04-01')].sum():,.0f}")
+```
+
+In March 2020 departments asked for about two and a half times what
+they really used.
+
+Now the simulator. Each week it receives what arrives, issues what is
+used, and reviews the stock with an order-up-to rule. Two optional
+guards come into play for policy C.
+
+- `growth_cap`: an order may be at most this many times the average
+  order of the last 4 weeks (but never less than 1.5 weeks of normal
+  use). This stops a single panic week from creating a giant order.
+- `protected_weeks`: the safety stock never falls below this many weeks
+  of normal use. For a critical item we protect a floor, even when the
+  last 8 weeks were calm.
+
+```{python}
+def replenish(signal, usage, lead_days, ship_share, base, z=1.65,
+              growth_cap=None, protected_weeks=0):
+    on_hand, pipeline, recent = 3 * base, [], [12.0]
+    orders, rows = np.zeros(len(usage)), []
+    for w in range(len(usage)):
+        for arrive, q, lead in [x for x in pipeline if x[0] == w]:
+            on_hand += q
+            if lead is not None:
+                recent = (recent + [lead])[-4:]        # learn from the last 4 deliveries
+        pipeline = [x for x in pipeline if x[0] != w]
+        issued = min(usage[w], on_hand)
+        on_hand -= issued
+        hist = signal[max(0, w - 7): w + 1]            # 8-week moving average
+        T = np.mean(recent) / 7 + 1                    # learned lead time + 1 review week
+        safety = max(z * hist.std() * np.sqrt(T), protected_weeks * base)
+        on_order = sum(x[1] for x in pipeline)
+        q = max(0.0, np.ceil(hist.mean() * T + safety - on_hand - on_order))
+        if growth_cap and w >= 4:
+            q = min(q, max(growth_cap * orders[w - 4: w].mean(), 1.5 * base))
+        orders[w] = q
+        if q > 0:
+            on_time = round(q * ship_share[w])
+            pipeline.append((w + int(np.ceil(lead_days[w] / 7)), on_time, lead_days[w]))
+            if q > on_time:                            # the rest comes one lead time later
+                pipeline.append((w + int(np.ceil(2 * lead_days[w] / 7)), q - on_time, None))
+        rows.append((on_hand, on_order, issued, q))
+    return pd.DataFrame(rows, index=weeks, columns=["on_hand", "on_order", "issued", "ordered"])
+```
+
+The three policies differ only in their inputs and guards.
+
+| Policy | Forecast from | Guards |
+|---|---|---|
+| A | Department requests (MSR quantities asked), panic included | None |
+| B | True usage | None |
+| C | True usage | Order growth cap of 1.5, protected safety stock of 4 weeks |
+
+```{python}
+runs = {
+    "A: requests": replenish(asked, usage, lead_days, ship_share, base),
+    "B: true usage": replenish(usage, usage, lead_days, ship_share, base),
+    "C: usage + guards": replenish(usage, usage, lead_days, ship_share, base,
+                                   growth_cap=1.5, protected_weeks=4),
+}
+
+def scorecard(r):
+    return {"fill rate": r.issued.sum() / usage.sum(),
+            "stockout weeks": int((r.issued < usage - 0.5).sum()),
+            "avg inventory value": (r.on_hand * unit_cost).mean(),
+            "peak stock (weeks of use)": r.on_hand.max() / base,
+            "bullwhip ratio": bullwhip(r.ordered, usage)}
+
+scores = pd.DataFrame({name: scorecard(r) for name, r in runs.items()}).T
+scores.style.format({"fill rate": "{:.1%}", "avg inventory value": "${:,.0f}",
+                     "peak stock (weeks of use)": "{:.1f}", "bullwhip ratio": "{:.2f}"})
+```
+
+The five measures mean:
+
+- **Fill rate**: the share of real use that DC1 could issue. 100% means
+  nobody ever waited.
+- **Stockout weeks**: weeks when DC1 could not issue everything that was
+  used.
+- **Average inventory value**: boxes on the shelf times $24.00,
+  averaged over the 156 weeks. This is the cash tied up.
+- **Peak stock**: the most boxes on the shelf at any time, in weeks of
+  normal use. A big number means overstock, and in a hospital also
+  expired stock and full warehouses.
+- **Bullwhip ratio**: how much more our orders swing than real use.
+
+```{python}
+#| label: fig-policies
+#| fig-cap: "Three replenishment policies for N95 respirators on the same demand. Top: weekly orders to the supplier against true use. Bottom: stock on hand at DC1."
+colors = {"A: requests": AMBER, "B: true usage": BLUE, "C: usage + guards": TEAL}
+fig, (top, bottom) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
+top.plot(weeks, usage, color=GREY, lw=2, label="True use")
+for name, r in runs.items():
+    top.plot(weeks, r.ordered, color=colors[name], lw=1.2, label=name)
+    bottom.plot(weeks, r.on_hand, color=colors[name], lw=1.2, label=name)
+top.set(title="Orders and stock under three policies", ylabel="Boxes ordered per week")
+bottom.set(ylabel="Boxes on hand", xlabel="Week")
+top.legend(loc="upper right", fontsize=9)
+year_axis(bottom)
+plt.show()
+```
+
+```{python}
+#| label: fig-policy-scores
+#| fig-cap: "Scorecard of the three policies over 2019 to 2021: fill rate, average inventory value and bullwhip ratio."
+fig, axes = plt.subplots(1, 3, figsize=(9, 3.4))
+names = list(scores.index)
+for ax, col, title in zip(axes, ["fill rate", "avg inventory value", "bullwhip ratio"],
+                          ["Fill rate", "Average inventory value", "Bullwhip ratio"]):
+    ax.bar(range(3), scores[col], color=[colors[n] for n in names])
+    ax.set_xticks(range(3), ["A", "B", "C"])
+    ax.set_title(title, fontsize=11)
+    ax.set_axisbelow(True)
+axes[0].yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+money_axis(axes[1])
+plt.tight_layout()
+plt.show()
+```
+
+Read the scorecard carefully. It is more interesting than "C wins".
+
+- **Policy B**, the honest forecast from true usage, keeps the least
+  stock and the calmest orders after C. But it has the worst fill rate.
+  A forecast that looks only at the last 8 weeks cannot see a wave
+  coming. It reacts after usage rises, and by then the lead time is four
+  times longer.
+- **Policy A**, the forecast from panic requests, has a *better* fill
+  rate than B. That is not because it is a good rule. The panic came a
+  few weeks *before* the real surge, so the panic orders happened to
+  arrive when real use rose. That was luck. A has the highest bullwhip
+  ratio by far, and its stock peaks at about 30 weeks of normal use. In
+  another year, a panic without a real surge would leave only the
+  overstock.
+- **Policy C** has about as many stockout weeks as A, with less money on
+  the shelf on average, a much lower peak, and the calmest orders of all.
+  Its protected safety stock pays for itself in the waves. Its growth cap
+  keeps the supplier from seeing wild swings.
+
+Notice also what no policy could do. Every fill rate is far below the
+98% a hospital wants for respirators. When the lead time grows from 12
+to 48 days and the supplier ships only 30% on time, no rule that looks
+backwards can keep up. Only a rule that sees the surge *before* it
+arrives can order early enough.
+
+::: {.callout-tip title="In the real world"}
+The order growth cap is a common control in large ERPs. It is often
+called an **order quantity check** or a **demand fence**: if the
+proposed quantity is more than, say, 150% of the recent average, the
+requisition stops in a buyer's work queue instead of turning into a PO
+automatically. A person then decides. That small step would have caught
+many of the panic orders of March 2020.
+:::
+
+## Fair share when stock is short
+
+Replenishment decides how much to *buy*. When stock is short, DC1 must
+also decide how to *issue* what it has. The usual rule in an ERP is
+**first come, first served** (FCFS): fill MSR lines in the order they
+reach the queue. That rule is simple and fair in calm times. In a
+shortage it rewards whoever asks first and asks most.
+
+Look at the week of 16 March 2020. DC1 had a little over 1,000 boxes of
+N95s to give. The four sites asked for more than 2,700.
+
+```{python}
+week = pd.Timestamp("2020-03-16")
+this_week = msr[msr.week == week]
+normal = (sim["usage"].query("item_id == @N95 and week.dt.year == 2019")
+          .groupby("location").used.sum() / 52)
+table = pd.DataFrame({
+    "normal use": normal.round(),
+    "asked": this_week.groupby("to_location").qty.sum(),
+    "true use": sim["usage"].query("item_id == @N95 and week == @week")
+                .groupby("location").used.sum(),
+    "FCFS issued": this_week.groupby("to_location").qty_issued.sum(),
+}).loc[["FRE", "SAC", "BAK", "MOD"]]
+available = table["FCFS issued"].sum()
+print(f"available {available:,.0f} boxes, asked {table.asked.sum():,.0f}")
+```
+
+In the simulation, Fresno's MSR lines were at the front of the queue.
+So Fresno got everything, and the other three sites got nothing.
+
+A **fair share** rule gives each site a share of the available stock in
+proportion to its normal use, never more than it asked. If a site asked
+for less than its share, the leftover goes back into the pool for the
+others.
+
+$$
+a_i = \min\Big(r_i, \; A \, \frac{n_i}{\sum_j n_j}\Big)
+$$
+
+- $a_i$: boxes allocated to site $i$.
+- $r_i$: boxes site $i$ asked for.
+- $A$: boxes available to share.
+- $n_i$: normal weekly use of site $i$ (here the 2019 average).
+- We repeat the step with the leftover until all stock is given or every request is filled.
+
+```{python}
+def fair_share(available, asked, normal):
+    given = pd.Series(0.0, index=asked.index)
+    left, open_sites = float(available), list(asked.index)
+    while left >= 1 and open_sites:
+        weight = normal[open_sites] / normal[open_sites].sum()
+        add = np.minimum(weight * left, asked[open_sites] - given[open_sites])
+        given[open_sites] += add
+        left -= add.sum()
+        open_sites = [s for s in open_sites if given[s] < asked[s]]
+    whole = np.floor(given)                            # whole boxes only
+    extra = int(round(given.sum() - whole.sum()))
+    whole[(given - whole).nlargest(extra).index] += 1  # largest remainders get the rest
+    return whole
+
+table["fair share"] = fair_share(available, table.asked, table["normal use"])
+table.astype(int)
+```
+
+Compare the columns. Under fair share every site gets the same multiple
+of its normal use, a little more than four weeks' worth. Now compare the
+fair share with the *true use* column. Every site would have received a
+bit more than it really used that week. In other words, the stock DC1
+had was enough for everyone's true need. FCFS gave Fresno about twice
+what it used, and left Sacramento, Bakersfield and Modesto with nothing.
+The extra boxes in Fresno went into closets "just in case".
+
+Fair share is an **allocation rule**. Large ERPs support it under names
+like *allocation*, *rationing* or *fair share distribution*. It needs one
+extra piece of master data: a normal use per site and item. We can
+compute that from the `usage` history, or from past issues in a real
+ERP.
+
+## Rules are only as good as their inputs
+
+Every formula in this chapter is correct. The order-up-to rule in the
+simulation is correct. DC1 still ran out of respirators, and then bought
+40 weeks of them. The rules did not fail. Their inputs did.
+
+| Input | What the rule assumed | What really happened |
+|---|---|---|
+| Demand $d$ | Requests are demand | Requests were more than twice real use in March 2020 |
+| Variation $\sigma_d$ | The last 8 weeks are like the next weeks | A calm winter, then a wave |
+| Lead time $L$ | The last deliveries tell us the next lead time | Lead time tripled while old orders were still on the way |
+| Supply | The supplier ships what we order | Bluewater shipped 30% on time at the worst point |
+
+The fix for the first row is in our hands: forecast from what is used,
+not from what is asked. The fix for the third row is partly in our hands:
+watch open orders and supplier confirmations, not only past receipts.
+The waves themselves we cannot change, but we can try to see them coming.
+Chapter 23 builds a model that predicts item surges from early signals,
+and feeds the prediction into the same order-up-to formula. That is the
+second half of the first edition's question.
+
+::: {.callout-warning title="Common mistakes"}
+- **Safety stock from a calm year.** A $\sigma_d$ from 2019 is about 12
+  boxes. That gives about 25 boxes of safety stock for N95s, less than
+  one day of use in April 2020. Look at the worst periods in your history
+  too, and protect a floor for critical items.
+- **Ignoring lead time changes.** Most ERPs keep one lead time per item
+  and supplier in the master data, typed in years ago. Even a rule that
+  learns from receipts is weeks late. Compare the planned lead time with
+  the age of open purchase orders every week.
+- **Treating requests as demand.** MSR quantities are what people ask
+  for, not what patients use. In a shortage people ask for more, ask
+  twice and ask early. A forecast built on requests turns fear into
+  purchase orders, and then into overstock.
+- **Letting the batch job run unwatched.** An automatic order that is
+  ten times last month's order should stop for a person to look at.
+:::
+
+## Summary
+
+- **Auto-replenishment** lets the system decide when and how much to
+  order for stocked items. In our data the requisitions have requester
+  `AUTO_REPL`.
+- Rules compare the **inventory position** (on hand plus on order) with
+  a trigger. **Continuous review** orders at the **reorder point**
+  $ROP = dL + z\sigma_d\sqrt{L}$. **Periodic review** orders up to
+  $S = d(L+R) + z\sigma_d\sqrt{L+R}$.
+- **Safety stock** is the $z\sigma_d\sqrt{\cdot}$ part. The **service
+  level** sets $z$ through `norm.ppf`: 1.28 for 90%, 1.65 for 95%, 2.33
+  for 99%.
+- The **EOQ** $\sqrt{2DK/H}$ balances ordering and holding costs. For
+  N95s it is a bit less than two weeks of use.
+- The simulation's DC1 rule is a weekly order-up-to rule with an 8-week
+  average of requests and a learned lead time. In 2020 it ran out of N95s
+  and then held about 40 weeks of stock: the **bullwhip effect**.
+- In our own simulator, a forecast from true usage plus an order growth
+  cap and a protected safety stock gave the best balance of fill rate,
+  inventory and calm orders. No backward-looking rule kept up with the
+  waves.
+- **Fair share** allocation gives each site stock in proportion to its
+  normal use when supply is short, instead of first come, first served.
+- Rules are only as good as their inputs. Chapter 23 adds prediction.
+
+## Try it yourself
+
+1. Change `protected_weeks` for policy C to 2, 6 and 8. Make a small
+   table of fill rate and average inventory value. Where would you stop,
+   and why?
+2. Run the three policies for exam gloves (`ITM-20001`) instead of N95s.
+   Gloves also come from Bluewater. Does the ranking of the policies
+   change? (You need to rebuild `usage`, `asked`, `base` and
+   `unit_cost`.)
+3. Give the simulator a perfect planner: replace the learned lead time
+   with the true `lead_days[w]` of the current week. How much does fill
+   rate improve for policy B? What happens to the bullwhip ratio?
+4. Use `fair_share` for the week of 23 March 2020. How many boxes would
+   Bakersfield and Modesto have received, compared with what they got?
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Auto-replenishment | The system creates orders for stocked items by itself, from a rule |
+| Stocked item | An item kept on a shelf and refilled again and again |
+| On hand | Units on the shelf now |
+| On order | Units ordered but not received yet |
+| Inventory position | On hand plus on order, minus backorders |
+| Continuous review | Check the stock after every issue and order at the reorder point |
+| Periodic review | Check the stock at fixed times, for example every Monday |
+| Review period | The time between two periodic reviews |
+| Reorder point | The inventory position at which a new order goes out |
+| Safety stock | Extra stock that covers demand above the average during the lead time |
+| Service level | The chance of not running out during one lead time |
+| Safety factor z | The number of standard deviations of safety stock, from the service level |
+| Order-up-to level | The target position that a periodic review orders up to |
+| Min-max | Order up to the maximum when the position falls below the minimum |
+| Economic order quantity | The order size with the lowest total of ordering and holding cost |
+| Ordering cost | The cost of placing and handling one order |
+| Holding cost | The cost of keeping one unit in stock for one year |
+| Bullwhip effect | Small changes in use grow into large swings in orders up the supply chain |
+| Bullwhip ratio | Variance of orders divided by variance of real use |
+| Fill rate | Share of demand issued from stock without waiting |
+| Fair share allocation | Sharing short stock in proportion to each site's normal use |
+| First come, first served | Filling requests in the order they arrive |

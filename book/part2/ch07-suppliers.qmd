@@ -1,0 +1,724 @@
+# Suppliers {#sec-ch07}
+
+**In this chapter**
+
+- What the supplier master is, and what each of its fields means.
+- How a hospital onboards and vets a new supplier, and what the approved supplier list is.
+- How to measure single-source risk and share of spend by supplier.
+- What payment terms like "2/10 net 30" mean, and the real cost of not taking an early payment discount.
+- How supplier change control and call-back checks stop payments from going to the wrong bank, and how to find duplicate suppliers.
+
+## Spring 2020: the inbox fills up
+
+It is the first week of April 2020 at Cedar Valley Health. The first COVID
+wave is close to its peak. The hospitals use N95 respirators faster than
+ever. The usual supplier, Bluewater PPE Imports, can ship only part of each
+order.
+
+The supply chain inbox fills up. Dozens of companies that nobody has heard
+of send offers. "We have 500,000 N95 masks in a warehouse. Ready to ship
+today." The price is often five times the normal price. A box of 20 N95
+respirators normally costs Cedar Valley Health $24. The offers ask $120 or
+more. Some of them ask for full payment up front, by wire transfer, before
+anything ships.
+
+In the same week, one more email arrives. It comes from Bluewater PPE
+Imports, a supplier Cedar Valley Health has paid for years. It says:
+"We have moved to a new bank. Please send all future payments to the new
+account below." The logo is right. The signature looks right.
+
+The team now has two kinds of questions:
+
+1. Which of these new companies are real? Should we buy from any of them?
+2. Is the Bluewater email real? Should we change where the money goes?
+
+Both questions are about the same thing: **who is allowed to be our
+supplier, and what do we know about them?** The answer lives in one table,
+the supplier master. In this chapter we build it, check it and protect it.
+
+## The supplier master
+
+A **supplier** (also called a **vendor**) is a company we buy goods or
+services from. The **supplier master** is the table with one row for each
+supplier. Like the item master in @sec-ch06, it is master data: it changes
+rarely, and every purchase order, invoice and payment points to it.
+
+We start with a fresh Cedar Valley Health. `new_cedar_valley()` gives us a
+ledger with opening balances and a procure to pay module with all items and
+suppliers loaded.
+
+```{python}
+import dataclasses
+import itertools
+import re
+from datetime import date
+from decimal import Decimal
+from difflib import SequenceMatcher
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_p2p import Supplier
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+from erp_p2p.sample_data import new_cedar_valley, items_frame, preferred_supplier
+
+use_book_style()
+gl, p2p = new_cedar_valley()
+[f.name for f in dataclasses.fields(Supplier)]
+```
+
+A supplier in our package is a small frozen dataclass. Frozen means you
+cannot change a field in place. To change a supplier, you make a new copy.
+This will matter later, when we track every change. Here is what each
+field holds:
+
+| Field | Meaning | Example |
+|-------|---------|---------|
+| `supplier_id` | Our own number for the supplier | SUP-0105 |
+| `name` | The legal name of the company | Bluewater PPE Imports |
+| `payment_terms_days` | Days after the invoice date until payment is due | 30 |
+| `discount_pct` | Early payment discount, as a fraction | 0.02 for 2% |
+| `discount_days` | Days inside which the discount applies | 10 |
+| `city`, `state` | Where the supplier is based | Oakland, CA |
+| `tax_id` | The supplier's tax number | 88-4410276 |
+| `status` | `active`, `on_hold` or `inactive` | active |
+| `remit_to` | Where payments go, masked | ACH ****4821 |
+| `category` | What we mostly buy from them | PPE |
+
+A few words need a short explanation.
+
+- The **tax id** is the number a government gives a business for taxes. In
+  the United States it is the Employer Identification Number (EIN), written
+  like 94-7710231. Two rows with the same tax id are almost always the same
+  company. We use this later to find duplicates.
+- **Remit to** is the payment address. Today it is usually a bank account
+  for an **ACH** payment (an electronic bank transfer in the United States).
+  An ERP stores the full account number in a protected table. Screens and
+  reports show only the last four digits, like `ACH ****4821`. We store
+  only the masked form in this book.
+- The **status** says whether we may use the supplier. Only an active
+  supplier gets new orders and payments.
+
+The sample suppliers come with blank `remit_to` and `category` fields. We
+fill them in now, as if onboarding had already captured them. The category
+is the most common item category the supplier ships. The last four digits
+are made up.
+
+```{python}
+REMIT_LAST4 = {"SUP-0101": "3307", "SUP-0102": "9184", "SUP-0103": "5521",
+               "SUP-0104": "0466", "SUP-0105": "4821", "SUP-0106": "7012",
+               "SUP-0107": "2950", "SUP-0108": "6638"}
+main_category = (items_frame().groupby("supplier_id")["category"]
+                 .agg(lambda c: c.mode()[0]))
+
+for sid, s in list(p2p.suppliers.items()):
+    p2p.add_supplier(dataclasses.replace(
+        s, remit_to=f"ACH ****{REMIT_LAST4[sid]}", category=main_category[sid]))
+```
+
+Now a small helper turns the supplier master into a pandas table. It also
+writes the payment terms the way buyers say them, like "2/10 net 30". We
+explain that code later in this chapter.
+
+```{python}
+def terms_text(s: Supplier) -> str:
+    if s.discount_pct > 0:
+        return f"{s.discount_pct * 100:.0f}/{s.discount_days} net {s.payment_terms_days}"
+    return f"net {s.payment_terms_days}"
+
+def supplier_master(p2p) -> pd.DataFrame:
+    return pd.DataFrame([{
+        "supplier_id": s.supplier_id, "name": s.name, "terms": terms_text(s),
+        "state": s.state, "tax_id": s.tax_id, "status": s.status,
+        "remit_to": s.remit_to, "category": s.category,
+    } for s in p2p.suppliers.values()])
+
+supplier_master(p2p)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its eight suppliers are not real. The names, tax ids
+and bank digits are made up. They follow the shape of a real hospital's
+supplier master: a mix of local distributors and out-of-state specialists,
+most on net 30 terms, a few with early payment discounts, and each with a
+main product category. Real supplier data has the same fields, so everything
+you learn here works on real data too.
+:::
+
+## Onboarding: how a company becomes a supplier
+
+A buyer cannot simply type a new company into the supplier master. In a
+well-run hospital, every new supplier goes through **onboarding**: a fixed
+set of steps to collect documents and check the company before the first
+order. Checking a company is called **vetting**.
+
+The steps are similar in most organizations:
+
+1. **A request.** A buyer or department asks to add the supplier and says
+   why. "Our usual N95 supplier is short. This company can ship 2,000 boxes."
+2. **A tax form.** In the United States the supplier sends **form W-9**. It
+   gives the legal name, the address and the tax id. The team checks that
+   the name and tax id match the government's records.
+3. **A bank letter.** The supplier's bank confirms the account, on the
+   bank's letterhead. Some organizations ask for a voided check instead.
+4. **Screening.** The team checks the company against **sanctions lists**
+   and **debarment lists**. A sanctions list names people and companies that
+   nobody in a country may do business with. In the United States, the
+   Treasury's OFAC list is the best known. A debarment list (or exclusion
+   list) names companies that may not be paid with government money. For a
+   hospital this matters a lot, because Medicare and Medicaid pay a large
+   part of its bills. The SAM.gov exclusions and the HHS OIG exclusion list
+   are two examples.
+5. **Insurance.** The supplier sends a **certificate of insurance**. It shows
+   the supplier carries liability insurance, so a faulty product does not
+   become only the hospital's problem.
+6. **Review and approval.** A person who is not the buyer reviews the file
+   and approves or rejects it.
+7. **Set up.** The supplier gets a supplier id and an `active` status. It
+   joins the **approved supplier list**: the list of suppliers that buyers
+   may place orders with.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Buyer requests a new supplier"] --> B["Collect tax form W-9"]
+  B --> C["Collect bank letter"]
+  C --> D["Screen sanctions and debarment lists"]
+  D --> E["Collect certificate of insurance"]
+  E --> F{"Review by supplier master team"}
+  F -- "all checks pass" --> G["Create supplier, status active"]
+  G --> H["Add to approved supplier list"]
+  F -- "a check fails" --> R["Reject or ask for missing documents"]
+  R --> B
+```
+
+Back to our story. Five companies sent N95 offers this week. The team put
+each one into an onboarding file. We record which documents arrived and
+screen the tax ids against a made-up exclusion list.
+
+```{python}
+EXCLUDED_TAX_IDS = {"39-5550142"}     # a made-up debarment list
+
+applicants = pd.DataFrame([
+    ("Apex Global Mask Supply",   "",           False, False, False, True),
+    ("Summit Shield Medical LLC", "39-5550142", True,  True,  True,  False),
+    ("Pacific Respirator Direct", "84-2209917", True,  False, False, True),
+    ("Golden Gate Safety Trading", "61-7730284", True, True,  False, True),
+    ("San Joaquin Textile Works", "77-6612053", True,  True,  True,  False),
+], columns=["applicant", "tax_id", "w9", "bank_letter", "insurance", "wants_prepay"])
+
+def vet(row) -> str:
+    problems = []
+    if not row.w9 or not row.tax_id: problems.append("no W-9")
+    if row.tax_id in EXCLUDED_TAX_IDS: problems.append("on exclusion list")
+    if not row.bank_letter: problems.append("no bank letter")
+    if not row.insurance: problems.append("no insurance")
+    if row.wants_prepay: problems.append("asks for payment up front")
+    return "; ".join(problems) or "ready for review"
+
+applicants["result"] = applicants.apply(vet, axis=1)
+applicants[["applicant", "result"]]
+```
+
+Only one applicant is ready for review: San Joaquin Textile Works, a local
+company that asks for normal terms. Summit Shield Medical has every
+document, but its tax id is on the exclusion list, so the answer is no.
+The others have missing documents.
+
+The check "asks for payment up front" is not a rule in every company.
+Paying in advance is sometimes normal, for example for custom equipment. But
+in spring 2020 many hospitals and governments paid in advance for masks that
+never arrived. A request for full prepayment from an unknown company is a
+reason to stop and look harder.
+
+Vetting is slow on purpose. In a shortage, people want to skip it. That is
+exactly when it matters most.
+
+## Supplier status
+
+Every supplier is in one of three states. The state decides what the ERP
+allows.
+
+| Status | New orders | Payments | Typical reason |
+|--------|-----------|----------|----------------|
+| `active` | yes | yes | Normal |
+| `on_hold` | no | no | A sensitive change waits for review, or a dispute |
+| `inactive` | no | no | We stopped buying from the supplier |
+
+```{mermaid}
+stateDiagram-v2
+  [*] --> active : onboarding approved
+  active --> on_hold : bank, tax id or name changed
+  on_hold --> active : second person releases
+  active --> inactive : no longer used
+  on_hold --> inactive : change rejected
+  inactive --> active : onboarded again
+```
+
+We never delete a supplier. Old purchase orders, invoices and payments
+point to it, and auditors may ask about them years later. A supplier we no
+longer use becomes `inactive`. In @sec-ch13 you will see that a payment to a
+supplier that is not active is blocked.
+
+## Preferred supplier per item
+
+The item master in @sec-ch06 has a **preferred supplier** for each item:
+the supplier we normally buy that item from. When a requisition becomes a
+purchase order (@sec-ch09), the buyer starts with this supplier.
+`preferred_supplier()` returns the mapping as a dictionary, and
+`items_frame()` carries it as the `supplier_id` column.
+
+```{python}
+pref = preferred_supplier()
+items = items_frame()
+print(pref["ITM-20005"], pref["ITM-10001"], pref["ITM-60002"])
+
+per_supplier = (items.groupby("supplier_id")
+                .agg(items=("item_id", "count"), critical=("critical", "sum"))
+                .join(supplier_master(p2p).set_index("supplier_id")["name"]))
+per_supplier.sort_values("items", ascending=False)
+```
+
+N95 respirators (ITM-20005) come from Bluewater PPE Imports, toilet tissue
+from Sierra Paper and Janitorial, and heparin from Meridian Pharma
+Wholesale. Every item in our sample has exactly one preferred supplier, and
+no second one. That is common in practice. It is also a risk.
+
+## Single-source risk
+
+An item is **single sourced** when only one supplier can provide it. If that
+supplier stops shipping, the item runs out. In @sec-ch02 we drew suppliers,
+items and sites as a graph. We counted the critical items that depend on
+each supplier, which we called the supplier's **critical degree**. Now we add
+money to that picture.
+
+The **share of spend** of a supplier is the part of our total purchases that
+goes to that supplier:
+
+$$
+\text{share}_s = \frac{\sum_{i \in I_s} c_i \, q_i}{\sum_{i} c_i \, q_i}
+$$
+
+- $s$ is a supplier.
+- $I_s$ is the set of items whose preferred supplier is $s$.
+- $c_i$ is the standard cost of item $i$ (the `standard_cost` column).
+- $q_i$ is how many units of item $i$ we buy in a year.
+- The top sum is the supplier's annual spend. The bottom sum is the
+  annual spend over all items.
+
+Our item master has no annual quantity, so we make one up. The numbers
+roughly fit a group with two hospitals and two clinics: tens of thousands
+of glove boxes, a few ventilators.
+
+```{python}
+ANNUAL_QTY = {
+    "ITM-10001": 2400, "ITM-10002": 3000, "ITM-10003": 1200, "ITM-10004": 1800,
+    "ITM-10005": 6000, "ITM-10006": 3000, "ITM-10007": 20000, "ITM-10008": 9000,
+    "ITM-10009": 7000, "ITM-20001": 30000, "ITM-20002": 25000, "ITM-20003": 2500,
+    "ITM-20004": 20000, "ITM-20005": 4000, "ITM-20006": 2400, "ITM-20007": 1500,
+    "ITM-20008": 900, "ITM-30001": 4000, "ITM-30002": 3500, "ITM-30003": 2500,
+    "ITM-30004": 6000, "ITM-30005": 5000, "ITM-30006": 1200, "ITM-40001": 800,
+    "ITM-40002": 600, "ITM-50001": 2, "ITM-50002": 2, "ITM-50003": 20,
+    "ITM-50004": 30, "ITM-50005": 25, "ITM-60001": 1500, "ITM-60002": 2400,
+    "ITM-60003": 1800,
+}
+items["annual_qty"] = items["item_id"].map(ANNUAL_QTY)
+items["annual_spend"] = items["standard_cost"] * items["annual_qty"]
+print(f"Total annual spend on these 33 items: ${items['annual_spend'].sum():,.0f}")
+```
+
+Now one `groupby` gives the critical degree and the share of spend for each
+supplier, side by side.
+
+```{python}
+risk = (items.groupby("supplier_id")
+        .agg(critical_items=("critical", "sum"), annual_spend=("annual_spend", "sum"))
+        .join(supplier_master(p2p).set_index("supplier_id")[["name", "state"]]))
+risk["share_of_spend"] = risk["annual_spend"] / risk["annual_spend"].sum()
+risk = risk.sort_values("share_of_spend", ascending=False)
+risk.style.format({"annual_spend": "${:,.0f}", "share_of_spend": "{:.1%}"})
+```
+
+Bluewater PPE Imports gets about 27% of the spend, and three critical items
+depend on it. It is both the biggest supplier and one of the riskiest. That
+is why its bank change email matters so much.
+
+The table shows a second lesson. Granite State Respiratory gets only about
+3.5% of the spend. A spend report would put it near the bottom. Yet two
+critical items, oxygen masks and ventilator filters, depend on it, and it is
+on the other side of the country. Tri-County Biomedical Equipment is
+similar: small spend, three critical items. Spend tells you where the money
+goes. It does not tell you where the danger is. You need both.
+
+```{python}
+#| label: fig-ch07-spend-risk
+#| fig-cap: "Share of annual spend by supplier. Red bars mark suppliers that ship critical items; the number is how many. Small suppliers can carry big risk."
+plot = risk.iloc[::-1]
+colors = [RED if c > 0 else TEAL for c in plot["critical_items"]]
+fig, ax = plt.subplots(figsize=(8, 4.5))
+ax.barh(plot["name"], plot["share_of_spend"] * 100, color=colors)
+for y, (share, crit) in enumerate(zip(plot["share_of_spend"], plot["critical_items"])):
+    if crit:
+        ax.text(share * 100 + 0.5, y, f"{crit} critical", va="center", color=NAVY, fontsize=9)
+ax.set_xlabel("Share of annual spend (%)")
+ax.set_title("Spend and critical items by supplier")
+ax.set_xlim(0, 33)
+ax.grid(axis="y", visible=False)
+fig.tight_layout()
+plt.show()
+```
+
+What can a hospital do about single-source risk? The common answers are:
+
+- **Qualify a second supplier** for each critical item, and give it a small
+  share of orders every year, so the relationship is ready when needed.
+- **Hold more safety stock** of critical items. Chapter 15 covers par levels.
+- **Join a group purchasing contract** that lists more than one maker.
+- **Watch the supplier.** Late deliveries and partial shipments are early
+  signs of trouble. Chapter 25 predicts late deliveries.
+
+## Payment terms
+
+**Payment terms** say when the supplier expects to be paid. They are agreed
+when the supplier is onboarded and stored in the supplier master. The
+invoice inherits them.
+
+- **Net 30** means: pay the full amount within 30 days of the invoice date.
+- **2/10 net 30** means: take 2% off if you pay within 10 days. Otherwise
+  pay the full amount within 30 days.
+
+The 2% is an **early payment discount** (also called a **cash discount**).
+The supplier gives up 2% to get its cash 20 days sooner. Two of our
+suppliers offer one: Harborview Surgical Supply (2/10 net 30) and Meridian
+Pharma Wholesale (1/15 net 30).
+
+Two percent sounds small. Is it worth paying early? To compare it with an
+interest rate, we turn it into a yearly rate. If we skip the discount, we
+keep our cash for $N - D$ extra days, and that costs us the discount. This
+is like borrowing money from the supplier. The yearly cost of that loan is:
+
+$$
+r = \frac{d}{1 - d} \times \frac{365}{N - D}
+$$
+
+- $r$ is the annual cost of **not** taking the discount, as a fraction.
+- $d$ is the discount rate, like 0.02 for 2%.
+- $N$ is the net days: the last day to pay the full amount, like 30.
+- $D$ is the discount days: the last day to pay with the discount, like 10.
+- $\frac{d}{1-d}$ is what you pay for the "loan". If you skip the discount,
+  you pay the full price instead of $1 - d$ of it. So you pay $d$ extra on
+  every $1 - d$ you keep.
+- $\frac{365}{N-D}$ is how many such periods fit into a year.
+
+Here is the same formula in Python, applied to our two suppliers.
+
+```{python}
+def cost_of_skipping_discount(d: float, net_days: int, discount_days: int) -> float:
+    return d / (1 - d) * 365 / (net_days - discount_days)
+
+rows = []
+for sid in ["SUP-0103", "SUP-0106"]:
+    s = p2p.suppliers[sid]
+    d = float(s.discount_pct)
+    rows.append({"supplier": s.name, "terms": terms_text(s),
+                 "annual_cost": cost_of_skipping_discount(d, s.payment_terms_days, s.discount_days)})
+pd.DataFrame(rows).style.format({"annual_cost": "{:.1%}"})
+```
+
+Skipping Harborview's discount costs about 37% a year. Skipping
+Meridian's costs about 25% a year. Even a hospital that has to borrow money
+from a bank at, say, 6% a year should take both discounts. Borrowing at 6%
+to avoid paying 25% or 37% is a good trade.
+
+In dollars: on a $50,000 invoice from Harborview, paying on day 10 instead
+of day 30 saves $1,000. Over a year of invoices this adds up. The payment run
+in @sec-ch13 pays discount invoices first for exactly this reason. In our
+package the discount is booked to account 6720 Purchase Discounts Taken,
+which lowers expense.
+
+## Supplier change control
+
+Now back to the Bluewater email. Suppose it is not real. A criminal took
+over, or copied, the email account of a supplier contact. The criminal asks
+the customer to send payments to a new bank account. The next payment of,
+say, $200,000 goes to the criminal. When the real supplier asks why it was
+not paid, the money is gone. This fraud is called **business email
+compromise**, and it is one of the most costly frauds that businesses face.
+
+The defense is not a smarter clerk. It is a process called **supplier change
+control**. It has three parts:
+
+1. **Every change is logged.** Who changed which field, from what, to what,
+   and when.
+2. **A sensitive change puts the supplier on hold.** The bank account, the
+   tax id and the legal name are sensitive. While the supplier is on hold, no
+   payment goes out.
+3. **A second person releases the hold**, after checking the change. The
+   person who made the change cannot release it. This is called
+   **segregation of duties**: one task is split between two people, so one
+   person alone cannot commit or hide a fraud.
+
+Our package does all three. `update_supplier()` logs every change. If the
+change touches `remit_to`, `tax_id` or `name`, it sets the status to
+`on_hold`. `release_supplier()` refuses a release by the person who made
+the change.
+
+On 2 April 2020, the supplier master clerk, user `dkim`, enters the new bank
+details from the email.
+
+```{python}
+before = p2p.suppliers["SUP-0105"]
+after = p2p.update_supplier("SUP-0105", changed_by="dkim", on=date(2020, 4, 2),
+                            remit_to="ACH ****7730")
+print(f"{before.name}: {before.remit_to} -> {after.remit_to}")
+print("Status:", after.status)
+```
+
+The new account is stored, but Bluewater is now on hold. No payment can go to
+either account until someone checks. The log shows what happened.
+
+```{python}
+pd.DataFrame(p2p.supplier_log)
+```
+
+The clerk is busy and wants to clear the hold. The system says no.
+
+```{python}
+try:
+    p2p.release_supplier("SUP-0105", released_by="dkim", on=date(2020, 4, 2))
+except PermissionError as e:
+    print("PermissionError:", e)
+```
+
+### Call-back verification
+
+The second person, the supplier master lead, user `agarcia`, now checks the
+change. The most important check is a **call-back**:
+
+- Call the supplier at the phone number **already on file** in the supplier
+  master, or in the signed contract.
+- **Never** use a phone number, link or contact name from the email that
+  asked for the change. If the email is fake, that number reaches the
+  criminal, who will happily confirm the new bank.
+- Ask a known contact to confirm the change and the last four digits of the
+  new account.
+- Write down who you spoke to, when, and what they said.
+
+Many organizations also ask for a new bank letter and wait a few days before
+the first payment to a new account.
+
+In our story the call-back works. The known contact at Bluewater confirms
+the bank change and the digits 7730. The lead releases the hold.
+
+```{python}
+released = p2p.release_supplier("SUP-0105", released_by="agarcia", on=date(2020, 4, 3))
+print("Status:", released.status)
+pd.DataFrame(p2p.supplier_log)
+```
+
+The log now tells the full story: `dkim` changed the bank on 2 April, and
+`agarcia` released it on 3 April. An auditor can read it in a few seconds.
+If the call-back had failed, the lead would set the old bank back and leave
+the supplier on hold or make it inactive.
+
+## Duplicate suppliers
+
+Over the years, the same company can enter the supplier master twice. One
+buyer types "Sierra Paper and Janitorial". Another, years later, types
+"Sierra Paper & Janitorial Inc." from a letterhead. Now there are two
+supplier ids for one company.
+
+Duplicates cause real problems:
+
+- The same invoice can be paid twice, once under each supplier id. The
+  duplicate invoice check in @sec-ch11 compares invoices of one supplier, so
+  it misses this.
+- Spend reports split one supplier into two, so its real share looks
+  smaller.
+- A bank change made on one copy is not made on the other.
+
+We build a messy copy of the supplier master with three new rows. One is a
+second Sierra Paper with the same tax id. One has a typo in the name and no
+tax id. One is a real, different company with a similar name.
+
+```{python}
+messy = supplier_master(p2p)[["supplier_id", "name", "state", "tax_id"]]
+extra = pd.DataFrame([
+    ("SUP-0109", "Sierra Paper & Janitorial Inc.", "CA", "94-7710231"),
+    ("SUP-0110", "Valley Medical Distrbutors",     "CA", ""),
+    ("SUP-0111", "Granite Bay Respiratory Care",   "CA", "68-3301947"),
+], columns=messy.columns)
+messy = pd.concat([messy, extra], ignore_index=True)
+messy.tail(4)
+```
+
+### Check 1: the same tax id
+
+The easy check first. Group by tax id and keep groups with more than one
+supplier. We skip blank tax ids, because a blank matches every other blank.
+
+```{python}
+has_tax = messy[messy["tax_id"] != ""]
+same_tax = has_tax[has_tax.duplicated("tax_id", keep=False)].sort_values("tax_id")
+same_tax
+```
+
+This finds the two Sierra Paper rows. It cannot find the typo, because that
+row has no tax id.
+
+### Check 2: names that look alike
+
+For names we need a **fuzzy match**: a score for how similar two strings
+are, instead of a plain yes or no. Python's standard library has one in
+`difflib.SequenceMatcher`. Its `ratio()` returns a number from 0 (nothing in
+common) to 1 (identical).
+
+Before we compare, we **normalize** each name: lower case, "&" becomes
+"and", punctuation goes, and legal endings like "Inc" and "LLC" go. Without
+this step, "Inc." alone lowers the score.
+
+```{python}
+LEGAL_ENDINGS = {"inc", "llc", "co", "corp", "ltd", "company"}
+
+def normalize(name: str) -> str:
+    name = name.lower().replace("&", " and ")
+    name = re.sub(r"[^a-z0-9 ]", " ", name)
+    return " ".join(w for w in name.split() if w not in LEGAL_ENDINGS)
+
+a, b = "Sierra Paper and Janitorial", "Sierra Paper & Janitorial Inc."
+print(round(SequenceMatcher(None, a, b).ratio(), 3),
+      round(SequenceMatcher(None, normalize(a), normalize(b)).ratio(), 3))
+```
+
+The raw score is about 0.84. After normalizing, the names are identical and
+the score is 1.0. Now we compare every pair of suppliers. With $n$ suppliers
+there are $n(n-1)/2$ pairs: 55 pairs for our 11 rows. That is fine for a few
+thousand suppliers. A very large supplier master compares only names that
+share a first word or a city.
+
+```{python}
+pairs = []
+for (_, x), (_, y) in itertools.combinations(messy.iterrows(), 2):
+    score = SequenceMatcher(None, normalize(x["name"]), normalize(y["name"])).ratio()
+    tax_match = x["tax_id"] != "" and x["tax_id"] == y["tax_id"]
+    pairs.append({"id_1": x["supplier_id"], "name_1": x["name"],
+                  "id_2": y["supplier_id"], "name_2": y["name"],
+                  "name_score": round(score, 3), "same_tax_id": tax_match})
+pairs = pd.DataFrame(pairs).sort_values("name_score", ascending=False)
+pairs["flag"] = (pairs["name_score"] >= 0.85) | pairs["same_tax_id"]
+pairs.head(4)
+```
+
+The table shows the four most similar pairs.
+
+| Pair | Name score | Same tax id | Flagged |
+|------|-----------|-------------|---------|
+| Sierra Paper and Janitorial / Sierra Paper & Janitorial Inc. | 1.00 | yes | yes |
+| Valley Medical Distributors / Valley Medical Distrbutors | 0.98 | no | yes |
+| Granite State Respiratory / Granite Bay Respiratory Care | 0.79 | no | no |
+| Tri-County Biomedical Equipment / Valley Medical Distrbutors | 0.42 | no | no |
+
+The two checks work together. The tax id check finds Sierra Paper with
+certainty. The name check also finds the typo, which the tax id check
+missed. Granite Bay Respiratory Care scores 0.79, under our limit of 0.85,
+and has a different tax id. It is a different company, and the check
+correctly leaves it alone.
+
+The limit of 0.85 is a choice, not a law. A lower limit finds more
+duplicates but also flags more different companies. A flag is a question for
+a person, not an answer. The supplier master team looks at each flagged
+pair, picks one **surviving supplier**, makes the other inactive, and moves
+open orders to the survivor. It is the same idea as merging duplicate items
+in @sec-ch06.
+
+::: {.callout-tip title="In the real world"}
+In large ERPs the supplier master has its own module and its own team.
+PeopleSoft calls it the vendor table, Oracle calls it supplier management,
+and SAP keeps suppliers as business partners. In most hospitals a small
+central team owns it, often inside finance or accounts payable. Buyers can
+request a new supplier, but they cannot create or change one. This is the
+same segregation of duties we built above: the person who picks a supplier
+for an order should not also control where that supplier is paid.
+
+Real systems also store more than our ten fields: several addresses (order
+from, ship from, remit to), contacts, diversity and small business status,
+contract links, and a separate approval workflow for every bank change.
+Many organizations use outside services to screen sanctions lists every
+night, not only at onboarding, because lists change.
+:::
+
+::: {.callout-warning title="Common mistakes"}
+- Calling back the phone number in the email that asked for the bank change.
+- Letting the person who entered a change also approve it.
+- Deleting old suppliers instead of making them inactive.
+- Checking duplicates only by exact name, or only by tax id.
+- Skipping vetting "just this once" because of a shortage.
+:::
+
+## Summary
+
+- The **supplier master** has one row per supplier. Its fields include id,
+  name, payment terms, discount, city and state, tax id, status, remit to
+  and category.
+- **Onboarding** collects a tax form, a bank letter and an insurance
+  certificate, and screens the company against sanctions and debarment
+  lists. Approved suppliers join the **approved supplier list**.
+- A supplier is `active`, `on_hold` or `inactive`. Only active suppliers get
+  orders and payments. Suppliers are never deleted.
+- Each item has one **preferred supplier**. When it is the only possible
+  source, the item is **single sourced**.
+- Critical degree and **share of spend** answer different questions. A
+  small supplier can carry big risk.
+- Payment terms like **2/10 net 30** offer an early payment discount. The
+  annual cost of skipping it is $r = \frac{d}{1-d} \times \frac{365}{N-D}$:
+  about 37% for Harborview and 25% for Meridian.
+- **Supplier change control** logs every change, puts the supplier on hold
+  after a bank, tax id or name change, and needs a second person to release
+  it after a **call-back** to the number on file.
+- Find **duplicate suppliers** by the same tax id and by fuzzy name match on
+  normalized names.
+
+## Try it yourself
+
+1. Add a sixth applicant to the onboarding table, with all documents and a
+   tax id on the exclusion list. Check that `vet()` rejects it. Then add a
+   new check: "tax id already in the supplier master" (a hint that the
+   company is already a supplier under another name).
+2. Compute the annual cost of skipping the discount for "3/10 net 60" and
+   for "1/10 net 90". Which one is cheaper to skip? Explain why the net days
+   matter so much.
+3. Use `p2p.update_supplier()` to change the city of Clearbrook Cleaning
+   Products. Does the supplier go on hold? Now change its tax id. What
+   happens, and why are the two cases different?
+4. Lower the fuzzy match limit to 0.75 and run the duplicate check again.
+   Which new pair gets flagged? Would you merge it? Change `normalize()` to
+   also remove the words "supply" and "products" and see how the scores
+   move.
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Supplier (vendor) | A company we buy goods or services from |
+| Supplier master | The table with one row for each supplier |
+| Tax id | The number a government gives a business for taxes (EIN in the US) |
+| Remit to | Where payments to a supplier go, usually a bank account |
+| ACH | An electronic bank transfer in the United States |
+| Onboarding | The fixed steps to add a new supplier |
+| Vetting | Checking that a company is real, allowed and reliable |
+| Form W-9 | The US tax form that gives a supplier's legal name and tax id |
+| Sanctions list | A list of people and companies nobody may do business with |
+| Debarment (exclusion) list | A list of companies that may not be paid with government money |
+| Certificate of insurance | A document that shows a supplier carries insurance |
+| Approved supplier list | The suppliers that buyers may place orders with |
+| Preferred supplier | The supplier we normally buy an item from |
+| Single sourced | An item that only one supplier can provide |
+| Share of spend | The part of total purchases that goes to one supplier |
+| Payment terms | When a supplier expects to be paid, like net 30 |
+| Early payment discount | A small discount for paying before a set day, like 2/10 net 30 |
+| Supplier change control | Logging and checking every change to supplier data |
+| Segregation of duties | Splitting a task between two people so one cannot act alone |
+| Call-back verification | Calling the supplier at the number on file to confirm a change |
+| Business email compromise | A fraud where a fake or stolen email asks for payment to a new account |
+| Fuzzy match | A score for how similar two strings are |
+| Surviving supplier | The supplier id we keep when we merge duplicates |

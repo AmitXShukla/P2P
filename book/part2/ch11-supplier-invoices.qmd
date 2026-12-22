@@ -1,0 +1,826 @@
+# Supplier invoices (vouchers) {#sec-ch11}
+
+**In this chapter**
+
+- What is printed on a supplier invoice, and what the ERP keeps as a **voucher**.
+- The three dates of an invoice: invoice date, received date and due date.
+- PO invoices and non-PO invoices, and the journal entry each one makes.
+- Freight, tax and a small price increase, and why a PO invoice debits GR/IR and not inventory.
+- How the ERP stops the same invoice from being paid twice.
+
+## The Accounts Payable office in April 2020
+
+It is Monday, 6 April 2020. The Accounts Payable office of Cedar Valley
+Health sits on the second floor of the Central Distribution Center in
+Fresno. **Accounts payable** (AP) is the team that records what the
+hospital owes to its suppliers and makes sure each bill is paid once,
+on time, for the right amount.
+
+March was the hardest month the supply chain team has ever had. Buyers
+placed purchase orders for masks, gowns, gloves and oxygen supplies
+almost every day. Now the bills for all those orders are arriving. They
+come in three ways:
+
+- **By mail.** Paper envelopes, opened by hand and stacked in a tray.
+- **By email.** A PDF file sent to a shared AP mailbox.
+- **Through the supplier portal.** A website where suppliers type or
+  upload their invoices themselves.
+
+Each way has its own delay. A portal invoice arrives the day the
+supplier sends it. A paper invoice from New Hampshire can take five days
+or more. And some suppliers, to be safe, send the same invoice twice.
+This week Bluewater PPE Imports emails invoice `BW-1001` on Wednesday.
+About a week later, the paper copy of the same invoice arrives by mail.
+
+If the clerk keys both, Cedar Valley pays Bluewater twice. In a month
+with thousands of invoices, nobody may notice for a long time. A
+**duplicate payment** is one of the most common and most expensive
+mistakes in accounts payable.
+
+In this chapter we enter this week's invoices in Python, one by one. We
+look at the journal entry behind each one. At the end, we try to enter
+the paper copy of `BW-1001` and watch the ERP stop it.
+
+## What is on an invoice
+
+A **supplier invoice** is the bill a supplier sends after it ships goods
+or performs a service. It asks the buyer to pay a stated amount by a
+stated date. Most invoices, paper or PDF, carry the same fields. The
+examples come from the Granite State Respiratory invoice that we enter
+later in this chapter.
+
+| Field | Example | Why AP needs it |
+|---|---|---|
+| Supplier name and address | Granite State Respiratory, Manchester, NH | Who sent the bill. Must match a supplier in the supplier master (@sec-ch07). |
+| Invoice number | `GSR-31877` | The supplier's own number. Our key for finding duplicates. |
+| Invoice date | 2 April 2020 | The date the supplier wrote the bill. Payment terms count from here. |
+| PO number | `PO-100411` | Links the bill to our purchase order (@sec-ch09). |
+| Lines | 30 cases of oxygen masks at $52.00, 20 cases of filters at $118.00 | What was sold: item, quantity, unit price, line amount. |
+| Freight | $145.00 | The delivery charge, if the supplier adds one. |
+| Tax | $284.20 | Sales or use tax, if the supplier collects it. |
+| Total | $4,349.20 | The amount the supplier asks for. |
+| Payment terms | Net 60 | How many days we have to pay, and any early payment discount. |
+| Remit-to | Bank account or address | Where the money must go. |
+
+The **remit-to** is the payment address. It can be a bank account for
+an electronic payment or a post office box for a check. It is often
+different from the supplier's street address. A remit-to that suddenly
+changes is a classic sign of fraud, which is why @sec-ch07 puts a
+supplier on hold when its remit-to changes. A careful clerk compares the
+remit-to on the invoice with the one in the supplier master. If they
+differ, the clerk does not pay. The clerk calls the supplier at a phone
+number already on file, never the number printed on the new invoice.
+
+**Payment terms** say how long the buyer has to pay. "Net 30" means the
+full amount is due 30 days after the invoice date. "2/10 net 30" means
+the buyer may take 2% off if it pays within 10 days. Otherwise the full
+amount is due in 30 days. @sec-ch13 shows when it pays to take the
+discount.
+
+## The voucher
+
+The invoice is the supplier's document. The **voucher** is our record of
+it inside the ERP. PeopleSoft and Oracle both use the word voucher. SAP
+calls it an invoice document. A voucher holds everything on the paper
+invoice, plus things only we know:
+
+- a **voucher ID** that we assign, like `VCH-20471`;
+- the purchase order and PO lines it belongs to;
+- the GL accounts, departments and locations to charge;
+- a **status** that tells AP what to do next;
+- the link to the journal entry, once the voucher posts.
+
+The supplier chooses the invoice number, and two suppliers can both
+send an invoice number `1001`. Our voucher ID is unique across the
+whole company. That is why a duplicate check always looks at the **pair**
+(supplier, invoice number), never at the invoice number alone.
+
+In our package the class is `SupplierInvoice`. Its first field is
+`voucher_id`, and `invoice_no` holds the supplier's number. The diagram
+below shows how a voucher links to the other documents.
+
+```{mermaid}
+erDiagram
+  SUPPLIER ||--o{ VOUCHER : "sends"
+  PURCHASE_ORDER ||--o{ VOUCHER : "is billed by"
+  VOUCHER ||--|{ VOUCHER_LINE : "has"
+  PO_LINE ||--o{ VOUCHER_LINE : "is billed on"
+  VOUCHER ||--o| JOURNAL_ENTRY : "posts as"
+  VOUCHER ||--o{ PAYMENT : "is paid by"
+```
+
+A voucher line points to a PO line when the purchase had an order. A
+voucher line without a PO line carries its own GL account instead. We
+come back to this difference below.
+
+## Three dates
+
+Every voucher has at least three dates, and they are easy to mix up.
+
+| Date | Who sets it | What it means |
+|---|---|---|
+| **Invoice date** | The supplier | The date printed on the bill. |
+| **Received date** | AP | The day the bill reached us: the envelope was opened, the email arrived, the portal accepted it. |
+| **Due date** | The ERP | The last day to pay without being late. |
+
+In our package, as in most ERPs by default, the due date counts from the
+invoice date:
+
+$$
+d_{\text{due}} = d_{\text{invoice}} + n
+$$
+
+- $d_{\text{due}}$ is the due date.
+- $d_{\text{invoice}}$ is the invoice date printed on the bill.
+- $n$ is the number of days in the payment terms, like 30 for "net 30".
+
+If the supplier offers a discount, there is a fourth date, the
+**discount date**:
+
+$$
+d_{\text{discount}} = d_{\text{invoice}} + k
+$$
+
+- $d_{\text{discount}}$ is the last day to pay and still take the discount.
+- $k$ is the number of discount days, like 10 for "2/10 net 30".
+
+In Python, both are properties of `SupplierInvoice`:
+
+```python
+due_date      = invoice_date + timedelta(days=supplier.payment_terms_days)
+discount_date = invoice_date + timedelta(days=supplier.discount_days)
+```
+
+Why does the received date matter if the due date ignores it? Because a
+paper invoice dated 2 April may only reach AP on 7 April. Five days of
+the payment terms are gone before anyone sees it. The gap between the
+invoice date and the received date is a good measure of how slow the
+mail room is. Many large ERPs let a company choose the **basis date**
+for payment terms: the invoice date, the received date, or the later of
+the invoice date and the goods receipt date. Our package keeps it simple
+and always uses the invoice date.
+
+## PO invoices and non-PO invoices
+
+Most invoices for supplies belong to a purchase order. These are **PO
+invoices**. The ERP checks them against the order and the receipt before
+it lets them post. That check is the three-way match from @sec-ch03,
+and @sec-ch12 covers it in depth.
+
+Some bills have no purchase order at all. These are **non-PO
+invoices**. Typical examples:
+
+| Bill | GL account | Why there is no PO |
+|---|---|---|
+| Electricity, gas, water | 6200 Utilities | The amount depends on what we used. Nobody can order it in advance. |
+| Building rent | 6100 Rent | A lease fixes the amount every month. |
+| Cleaning contractor, biomedical waste pickup | 6700 Purchased Services | A contract covers it. Some companies use a PO, many do not. |
+
+A non-PO invoice line cannot borrow an account from a PO line, because
+there is no PO line. So the clerk, or a coding rule, must say which
+account, department and location to charge. In our package that means
+an `InvoiceLine` with `po_line=None` and its own `account`,
+`department` and `location`.
+
+Because nothing checks a non-PO invoice against an order, it needs a
+different control. Usually the budget owner, such as the facilities
+director for utilities, approves it before it posts. Fraud schemes like
+the fake supplier in @sec-ch03 love non-PO invoices for the same reason.
+
+## The journal entries
+
+A voucher is a source document. When it posts, it creates one journal
+entry in the general ledger. A **journal entry** is a set of debit and
+credit lines that always add up to the same total on both sides (book 1,
+chapter 4 builds them from scratch). The two kinds of voucher post in
+different ways:
+
+| Voucher line | Debit | Credit |
+|---|---|---|
+| PO line | 2010 GR/IR Clearing (at PO price) | 2000 Accounts Payable |
+| Price above the PO price | 6710 Purchase Price Variance | |
+| Freight | 6730 Freight In | |
+| Tax | 6740 Sales and Use Tax on Purchases | |
+| Non-PO line | The line's own expense account (6200, 6700, ...) | 2000 Accounts Payable |
+
+The credit is always one line to accounts payable for the voucher total.
+That line says "we owe the supplier this much". The debits explain why.
+
+## Setting up the week
+
+We start with a fresh Cedar Valley Health from `new_cedar_valley()`.
+Then we buy and receive goods from four suppliers, so the invoices of
+the week have something to bill.
+
+```{python}
+from datetime import date
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_p2p import (Requisition, Receipt, SupplierInvoice, Supplier,
+                     DuplicateInvoiceError, match_invoice)
+from erp_p2p.sample_data import new_cedar_valley
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+gl, p2p = new_cedar_valley()
+
+COLS = ["account", "account_name", "department", "location", "debit", "credit"]
+
+def show_entry(entry_id):
+    """The journal lines of one entry, from the general ledger itself."""
+    lines = gl.lines_frame()
+    return lines.loc[lines.entry_id == entry_id, COLS].reset_index(drop=True)
+```
+
+`show_entry` reads the ledger with `gl.lines_frame()` and keeps the
+lines of one entry. We call it after each voucher.
+
+Next, a small helper that runs the steps from chapters 8 to 10 in one
+go: a requisition, an approval, a purchase order and, if a receipt date
+is given, a receipt of everything ordered.
+
+```{python}
+def buy(req_id, po_id, supplier_id, lines, order_date, department, location,
+        receipt_id=None, receipt_date=None):
+    req = Requisition(req_id, order_date, "R. Alvarez", department, location)
+    for item_id, qty in lines:
+        req.add(item_id, qty)
+    p2p.submit(req)
+    p2p.approve(req_id, "K. Moreno")
+    po = p2p.create_po(po_id, order_date, supplier_id, req=req, buyer="J. Patel")
+    if receipt_id:
+        rcv = Receipt(receipt_id, receipt_date, po)
+        for pl in po.lines:
+            rcv.add(pl.line_no, pl.qty)
+        p2p.receive(rcv)
+    return po
+
+po_hss = buy("REQ-30410", "PO-100410", "SUP-0103", [("ITM-20003", 40), ("ITM-30006", 10)],
+             date(2020, 3, 27), "D120", "FRE", "RCV-50410", date(2020, 4, 1))
+po_gsr = buy("REQ-30411", "PO-100411", "SUP-0104", [("ITM-40001", 30), ("ITM-40002", 20)],
+             date(2020, 3, 20), "D130", "SAC", "RCV-50411", date(2020, 3, 31))
+po_bw = buy("REQ-30412", "PO-100412", "SUP-0105", [("ITM-20005", 100), ("ITM-20006", 10)],
+            date(2020, 3, 30), "D110", "FRE", "RCV-50412", date(2020, 4, 6))
+po_cb = buy("REQ-30413", "PO-100413", "SUP-0107", [("ITM-10005", 120)],
+            date(2020, 4, 9), "D310", "DC1")          # ordered, not yet received
+
+for po in (po_hss, po_gsr, po_bw, po_cb):
+    print(po.po_id, po.supplier.name, f"{po.total:,.2f}", po.status)
+```
+
+Three orders are received in full. The fourth, from Clearbrook Cleaning
+Products, is still on its way. Each receipt debited inventory and
+credited GR/IR. So GR/IR now holds a credit: goods we own and owe for,
+with no bill yet.
+
+```{python}
+print(f"GR/IR (2010) balance: {gl.balance('2010'):,.2f}")
+print(f"Inventory (1220):     {gl.balance('1220'):,.2f}")
+print(f"Accounts payable:     {gl.balance('2000'):,.2f}")
+```
+
+GR/IR and inventory show the same amount. Accounts payable is still
+zero. Now the bills arrive.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health, its suppliers, the purchase orders and the invoices
+in this chapter are not real. We made them up to look like one week in
+a hospital AP office in the spring of 2020: invoices for PPE and oxygen
+supplies arriving by mail, email and portal, invoice dates a few days
+before the received dates, a supplier on the East Coast with slow mail,
+small price increases on scarce items, a utility bill without a purchase
+order, and a supplier that sends the same invoice twice. Real AP data
+has the same fields and the same patterns, so everything you learn here
+works on real vouchers too.
+:::
+
+## The AP inbox
+
+Before anyone keys a voucher, many AP teams log what arrived. Here is
+the log for the week, as a small table.
+
+```{python}
+inbox = pd.DataFrame([
+    ("SUP-0103", "Harborview Surgical Supply", "HSS-55120", "2020-04-03", "2020-04-06", "portal"),
+    ("SUP-0104", "Granite State Respiratory", "GSR-31877", "2020-04-02", "2020-04-07", "mail"),
+    ("SUP-0105", "Bluewater PPE Imports", "BW-1001", "2020-04-08", "2020-04-08", "email PDF"),
+    ("SUP-0201", "Valley Oak Power and Water", "4471-0420", "2020-04-10", "2020-04-13", "mail"),
+    ("SUP-0107", "Clearbrook Cleaning Products", "CB-7781", "2020-04-14", "2020-04-14", "email PDF"),
+    ("SUP-0105", "Bluewater PPE Imports", "bw-1001 ", "2020-04-08", "2020-04-16", "mail"),
+], columns=["supplier_id", "supplier", "invoice_no", "invoice_date", "received_date", "channel"])
+for c in ("invoice_date", "received_date"):
+    inbox[c] = pd.to_datetime(inbox[c])
+inbox["days_in_transit"] = (inbox.received_date - inbox.invoice_date).dt.days
+inbox
+```
+
+The portal and email invoices arrive on the day they are sent or a few
+days later. The paper bill from Granite State in New Hampshire took
+five days. The last row is the paper copy of `BW-1001`. A tired clerk
+typed it in lower case with a space at the end. We will see if the ERP
+still recognizes it.
+
+## Voucher 1: a clean PO invoice
+
+Harborview Surgical Supply bills the gloves and pulse oximeter sensors
+exactly as ordered: same quantities, same prices, no freight. This is
+the easy case, and in a healthy AP office it is most of the work.
+
+```{python}
+v1 = SupplierInvoice("VCH-20471", "HSS-55120", date(2020, 4, 3),
+                     p2p.suppliers["SUP-0103"], po=po_hss)
+v1.add(po_line=1, qty=40, unit_price=46.00)
+v1.add(po_line=2, qty=10, unit_price=96.00)
+p2p.enter_invoice(v1)
+print(v1.voucher_id, v1.status, "| total", f"{v1.total:,.2f}")
+print("discount date:", v1.discount_date, "| due date:", v1.due_date)
+show_entry(v1.entry_id)
+```
+
+`enter_invoice` checked for a duplicate, ran the three-way match, found
+both lines in order and posted the voucher. Its status is `posted`. The
+entry debits GR/IR for each line, with the department and location from
+the PO line, and credits accounts payable for the total.
+
+Harborview offers 2/10 net 30. The invoice date is 3 April, so the
+discount date is 13 April and the due date is 3 May. If treasury pays
+by 13 April, Cedar Valley keeps 2% of $2,800, which is $56.
+
+### Why GR/IR and not inventory?
+
+A new reader often asks: the invoice is for gloves, so why not debit
+inventory? Because inventory was already debited, on 1 April, when the
+dock received the gloves. Look at the two entries side by side:
+
+| Event | Debit | Credit |
+|---|---|---|
+| Receipt on 1 April | 1220 Inventory 2,800 | 2010 GR/IR 2,800 |
+| Invoice on 3 April | 2010 GR/IR 2,800 | 2000 Accounts Payable 2,800 |
+
+If the invoice also debited inventory, the same 40 boxes would sit in
+the books twice. Inventory would be $2,800 too high. Instead, the
+invoice moves the debt from GR/IR ("we owe, no bill yet") to accounts
+payable ("we owe, here is the bill"). GR/IR for this PO goes back to
+zero. Inventory does not change at all.
+
+```{python}
+open_grir = p2p.gr_ir_open()
+print("PO-100410 still open in GR/IR:", (open_grir.po_id == "PO-100410").any())
+print(f"Inventory (1220): {gl.balance('1220'):,.2f}   (unchanged by the invoice)")
+```
+
+This is the main idea of a PO invoice. The receipt records the goods.
+The invoice records the bill. GR/IR sits between them and is empty when
+both have happened.
+
+## Voucher 2: freight and tax
+
+Granite State Respiratory is in New Hampshire. Its paper invoice bills
+the oxygen masks and ventilator filters at the PO price, and adds two
+more amounts: a freight charge of $145.00 and California use tax.
+
+**Freight** is the cost of delivery. Our PO did not include it, so it
+is not part of any PO line. Our package posts it to 6730 Freight In.
+
+**Sales tax** is a tax on a sale, collected by the seller. **Use tax**
+is its twin for goods bought from outside the state: the buyer owes it
+on goods used in California when no California sales tax was charged.
+Many out-of-state suppliers register with California and collect the
+use tax on their invoices. Granite State does. We use the statewide base
+rate of 7.25% on the goods only. Real rates are higher, because cities
+and counties add their own share, and some medical items are exempt.
+The tax department sets these rules. AP applies them.
+
+```{python}
+goods = 30 * 52.00 + 20 * 118.00
+use_tax = round(goods * 0.0725, 2)
+print(f"goods {goods:,.2f} | use tax {use_tax:,.2f}")
+
+v2 = SupplierInvoice("VCH-20472", "GSR-31877", date(2020, 4, 2),
+                     p2p.suppliers["SUP-0104"], po=po_gsr,
+                     freight=145.00, tax=use_tax)
+v2.add(po_line=1, qty=30, unit_price=52.00)
+v2.add(po_line=2, qty=20, unit_price=118.00)
+p2p.enter_invoice(v2)
+print(v2.voucher_id, v2.status, "| total", f"{v2.total:,.2f}", "| due", v2.due_date)
+show_entry(v2.entry_id)
+```
+
+The voucher total is the sum of the lines plus freight plus tax:
+
+$$
+T = \sum_{i=1}^{m} q_i \, p_i + F + X
+$$
+
+- $T$ is the voucher total, the amount we owe the supplier.
+- $m$ is the number of invoice lines.
+- $q_i$ and $p_i$ are the quantity and unit price on line $i$.
+- $F$ is freight.
+- $X$ is tax.
+
+```{python}
+T = sum(l.qty * l.unit_price for l in v2.lines) + v2.freight + v2.tax
+print(f"{T:,.2f}", T == v2.total)
+```
+
+The GR/IR lines still clear exactly what the receipt put there. Freight
+and tax are new costs that the receipt never saw, so they go to their
+own expense accounts. Granite State gives net 60 terms, so this voucher
+is due on 1 June 2020.
+
+Notice two simplifications. First, the match checks only the item lines.
+Freight and tax are not matched against anything. Second, freight and
+tax post without a department or location. A large ERP usually spreads
+freight over the lines it belongs to, so the ICU at North Ridge carries
+its share of the delivery cost. Many ERPs also allow a freight
+tolerance, so a supplier cannot add any freight it likes.
+
+## Voucher 3: a small price increase
+
+In March and April 2020, prices for PPE rose almost every week. Bluewater
+PPE Imports bills the N95 respirators at the PO price of $24.00. But the
+isolation gowns, ordered at $62.00 a case, come in at $62.45.
+
+Should AP stop the invoice? For 45 cents a case, no. Every ERP has a
+**tolerance**: a small difference it accepts without asking anyone. Our
+package's default tolerance accepts a price difference up to 2% of the
+PO price, but never more than $5 on one line. A line passes the price
+check when both of these are true:
+
+$$
+|p_{\text{inv}} - p_{\text{po}}| \le 0.02 \, p_{\text{po}}
+\quad \text{and} \quad
+|p_{\text{inv}} - p_{\text{po}}| \cdot q \le 5
+$$
+
+- $p_{\text{inv}}$ is the unit price on the invoice.
+- $p_{\text{po}}$ is the unit price on the PO line.
+- $q$ is the quantity billed on the line.
+- 0.02 is the 2% limit, and 5 is the $5 limit per line.
+
+```{python}
+p_inv, p_po, q = 62.45, 62.00, 10
+diff = abs(p_inv - p_po)
+print(f"difference per case {diff:.2f} ({diff / p_po:.2%}), on the line {diff * q:.2f}")
+print("within 2%:", diff <= 0.02 * p_po, "| within $5:", round(diff * q, 2) <= 5)
+```
+
+The gowns cost 0.73% more, $4.50 on the whole line. Both limits hold.
+Here is the voucher.
+
+```{python}
+v3 = SupplierInvoice("VCH-20473", "BW-1001", date(2020, 4, 8),
+                     p2p.suppliers["SUP-0105"], po=po_bw)
+v3.add(po_line=1, qty=100, unit_price=24.00)
+v3.add(po_line=2, qty=10, unit_price=62.45)
+print(match_invoice(v3)[["inv_line", "check", "ok", "detail"]])
+p2p.enter_invoice(v3)
+print(v3.voucher_id, v3.status, "| total", f"{v3.total:,.2f}")
+show_entry(v3.entry_id)
+```
+
+The match says both lines are fine, so the voucher posts. Look at the
+gown line. It splits into two debits:
+
+- **2010 GR/IR, $620.00.** That is 10 cases at the PO price of $62.00.
+  It is exactly what the receipt credited to GR/IR, so GR/IR clears to
+  zero.
+- **6710 Purchase Price Variance, $4.50.** That is the extra 45 cents on
+  10 cases. A **purchase price variance** (PPV) is the difference between
+  what we planned to pay and what we were billed.
+
+The credit to accounts payable is $3,024.50, the full amount Bluewater
+asks for. We owe what the supplier billed, not what we hoped to pay.
+
+Why not add the $4.50 to inventory? Because the receipt already valued
+the gowns at the PO price. Keeping the difference in its own account
+has two benefits. GR/IR always clears exactly. And the PPV account
+becomes a report of price increases by supplier. In April 2020, that
+report told a clear story.
+
+::: {.callout-tip title="One word, two meanings"}
+Strictly, many accountants call the difference between the invoice
+price and the PO price an **invoice price variance** (IPV). Oracle uses
+that name. They keep "purchase price variance" for the difference
+between the PO price and a standard cost. Our chart uses one account,
+6710, for both. SAP, for items valued at a moving average price, often
+adds the difference to the stock value instead, as long as the goods are
+still on the shelf. The idea is the same in all three: the difference
+must go somewhere visible.
+:::
+
+If the gowns had come in at $64.00, the line difference would be $20.
+That is above the $5 limit, and the voucher would stop as an exception.
+@sec-ch12 handles that case.
+
+## Voucher 4: a non-PO utility bill
+
+The monthly bill from Valley Oak Power and Water covers electricity at
+the Fresno medical center and at North Ridge Hospital in Sacramento.
+Nobody ordered this on a PO. First we add the utility to the supplier
+master. In a real ERP, someone else would approve the new supplier
+first, as @sec-ch07 explains.
+
+```{python}
+p2p.add_supplier(Supplier("SUP-0201", "Valley Oak Power and Water", 20,
+                          city="Fresno", state="CA", tax_id="94-5521876",
+                          category="Utilities"))
+
+v4 = SupplierInvoice("VCH-20474", "4471-0420", date(2020, 4, 10),
+                     p2p.suppliers["SUP-0201"])          # no po=
+v4.add(None, 1, 38420.15, account="6200", department="D900", location="FRE")
+v4.add(None, 1, 21877.40, account="6200", department="D900", location="SAC")
+p2p.enter_invoice(v4)
+print(v4.voucher_id, v4.status, "| total", f"{v4.total:,.2f}", "| due", v4.due_date)
+show_entry(v4.entry_id)
+```
+
+Each line has `po_line=None`, a quantity of 1 and the bill amount as the
+unit price. Each line names its own account (6200 Utilities), department
+(D900 Administration) and location. There is no PO, so there is nothing
+to match, and `enter_invoice` posts the voucher straight away. GR/IR is
+not touched, because there was no receipt. The expense goes directly to
+6200.
+
+A rent or a cleaning contract invoice works the same way, with account
+6100 Rent or 6700 Purchased Services. The department and location make
+the expense show up in the right budget. The facilities director of
+North Ridge will see $21,877.40 of electricity in April, not the whole
+company's bill.
+
+In a real AP office this voucher would wait for an approval before it
+posts. Our package skips that step to keep the code short. Chapter 8's
+approval rules could be reused here.
+
+## The duplicate: BW-1001 again
+
+On Thursday, 16 April, the paper copy of Bluewater's invoice arrives in
+the mail. Same supplier, same invoice number, same amount. The clerk
+does not remember the email from last week and keys it as a new
+voucher, typing the number as `bw-1001 `, in lower case and with a
+space at the end.
+
+```{python}
+entries_before = len(gl.entries)
+dup = SupplierInvoice("VCH-20475", "bw-1001 ", date(2020, 4, 8),
+                      p2p.suppliers["SUP-0105"], po=po_bw)
+dup.add(po_line=1, qty=100, unit_price=24.00)
+dup.add(po_line=2, qty=10, unit_price=62.45)
+try:
+    p2p.enter_invoice(dup)
+except DuplicateInvoiceError as err:
+    print("Stopped:", err)
+print("New journal entries:", len(gl.entries) - entries_before)
+```
+
+The ERP stopped it. No voucher was saved and no journal entry was
+posted, so the supplier cannot be paid twice. How did it know, when the
+two numbers are not the same string? Before it compares, `find_duplicate`
+**normalizes** both numbers: it removes the spaces and turns the letters
+into capitals. Then it compares the pair (supplier, normalized number).
+
+```{python}
+def normalize(invoice_no):
+    return invoice_no.replace(" ", "").upper()
+
+for raw in ["BW-1001", "bw-1001 ", "Bw - 1001", "BW1001", "BW-1001A"]:
+    print(f"{raw!r:12} -> {normalize(raw)!r:11} same as BW-1001: {normalize(raw) == 'BW-1001'}")
+```
+
+Lower case, extra spaces and spaces around the hyphen are all caught.
+But look at the last two rows. If the clerk drops the hyphen (`BW1001`)
+or a scanner reads an extra letter (`BW-1001A`), the simple check misses
+it. We can ask the package directly:
+
+```{python}
+almost = SupplierInvoice("VCH-20476", "BW1001", date(2020, 4, 8),
+                         p2p.suppliers["SUP-0105"], po=po_bw)
+print("find_duplicate('BW1001'):", p2p.find_duplicate(almost))
+```
+
+`None` means no duplicate found. This invoice would get through the
+duplicate check. In this case the three-way match would still stop it,
+because all 100 respirators and 10 gowns on PO-100412 are already
+billed, so a second bill fails the quantity check. A non-PO invoice has
+no such second line of defence. Real duplicate checks also compare the
+amount, the invoice date and the supplier, and look for numbers that are
+"almost the same". Chapter 29 builds that with fuzzy matching and
+machine learning.
+
+## Invoices before goods
+
+On Tuesday, 14 April, Clearbrook Cleaning Products emails invoice
+`CB-7781` for 120 gallons of hospital disinfectant. Suppliers often send
+the invoice the day they ship. The truck has not arrived yet.
+
+```{python}
+v6 = SupplierInvoice("VCH-20477", "CB-7781", date(2020, 4, 14),
+                     p2p.suppliers["SUP-0107"], po=po_cb)
+v6.add(po_line=1, qty=120, unit_price=18.20)
+p2p.enter_invoice(v6)
+print(v6.voucher_id, v6.status, "| journal entry:", v6.entry_id)
+p2p.exceptions()[["voucher_id", "supplier", "check", "detail", "amount"]]
+```
+
+The voucher is saved, but with status `exception` and no journal entry.
+We were billed for 120 gallons and have received none. AP must not pay
+for goods it does not have. The voucher waits in the exception queue.
+When the disinfectant arrives, the package tries the match again by
+itself. @sec-ch12 follows this voucher, and other exceptions, to the
+end.
+
+## The voucher statuses
+
+We have now seen most of the life of a voucher. Here are all its
+statuses.
+
+| Status | Meaning | Journal entry? | What happens next |
+|---|---|---|---|
+| `entered` | Keyed or scanned, not yet checked | No | The ERP runs the duplicate check and the match. |
+| `matched` | PO, receipt and invoice agree within tolerance | No (a moment later, yes) | It posts. |
+| `exception` | A line failed the match (quantity or price) | No | A person fixes it, or the goods arrive, or someone approves it (@sec-ch12). |
+| `posted` | The journal entry exists. We owe the money | Yes | It waits for a payment run (@sec-ch13). |
+| `partially_paid` | Part of the amount is paid | Yes | The rest is paid later. |
+| `paid` | Fully paid | Yes | Nothing. The voucher is closed. |
+
+A non-PO voucher skips the match and goes from `entered` straight to
+`posted`. In our package, `matched` lasts only a moment: a matched
+voucher posts at once. Large ERPs often keep it longer, because posting
+runs as a batch job, for example every hour.
+
+```{mermaid}
+stateDiagram-v2
+  [*] --> entered : invoice keyed, scanned or uploaded
+  entered --> matched : PO, receipt and invoice agree
+  entered --> exception : quantity or price outside tolerance
+  entered --> posted : non-PO invoice, nothing to match
+  exception --> matched : goods arrive or invoice corrected
+  exception --> posted : a person approves it
+  matched --> posted : journal entry created
+  posted --> partially_paid : part payment
+  partially_paid --> paid : rest paid
+  posted --> paid : full payment
+  paid --> [*]
+```
+
+A duplicate never enters this diagram. `enter_invoice` refuses it before
+it gets a status.
+
+Let us list the week's vouchers with their statuses and dates.
+
+```{python}
+week = pd.DataFrame([{
+    "voucher_id": v.voucher_id, "supplier": v.supplier.name, "invoice_no": v.invoice_no,
+    "invoice_date": v.invoice_date, "discount_date": v.discount_date,
+    "due_date": v.due_date, "total": float(v.total), "status": v.status}
+    for v in p2p.invoices.values()])
+week
+```
+
+Five vouchers were saved. Four are posted and one is an exception. The
+duplicate is not in the list, because it was never saved.
+
+## When must we pay?
+
+A timeline makes the dates easier to see. For each voucher we draw a bar
+from the invoice date to the due date, and mark the received date and,
+if there is one, the discount date.
+
+```{python}
+#| label: fig-voucher-dates
+#| fig-cap: "Invoice date to due date for each voucher of the week. The dot is the day AP received the invoice, the diamond is the last day for the early payment discount. Payment terms run from 20 days for the utility to 60 days for Granite State."
+received = dict(zip(inbox.invoice_no, inbox.received_date))
+w = week.iloc[::-1].reset_index(drop=True)
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for i, r in w.iterrows():
+    start, end = pd.Timestamp(r.invoice_date), pd.Timestamp(r.due_date)
+    color = AMBER if r.status == "exception" else BLUE
+    ax.barh(i, (end - start).days, left=start, height=0.45, color=color, alpha=0.8)
+    ax.plot(received[r.invoice_no], i, "o", color=NAVY)
+    if pd.notna(r.discount_date):
+        ax.plot(pd.Timestamp(r.discount_date), i, "D", color=TEAL, markersize=8)
+ax.set_yticks(range(len(w)), [f"{v} {s.split()[0]}" for v, s in zip(w.voucher_id, w.supplier)])
+ax.set_xlabel("Date (2020)")
+ax.set_title("From invoice date to due date")
+fig.autofmt_xdate()
+plt.show()
+```
+
+The Harborview bar shows why the received date matters. The invoice
+came through the portal three days after its date, so AP had seven days
+left to catch the discount, not ten. The amber bar is the Clearbrook
+exception. Its due date counts down even while it waits for the goods.
+An exception that sits too long can turn into a late payment.
+
+## Checking the books
+
+Each posted voucher added a credit to accounts payable. The sum of the
+open vouchers, the AP **sub-ledger**, must equal the balance of account
+2000 in the GL. The same holds for GR/IR and the received but not yet
+billed PO lines. `reconcile` checks both.
+
+```{python}
+p2p.reconcile(date(2020, 4, 30))
+```
+
+Both differences are zero. Accounts payable holds the four posted
+vouchers. GR/IR is zero, because every received line is now billed and
+the Clearbrook voucher has neither a receipt nor a journal entry yet.
+
+::: {.callout-warning title="Common mistakes"}
+- **Checking the invoice number alone.** Two suppliers can use the same
+  number. Always check the pair (supplier, invoice number).
+- **Keying the invoice number as printed, with no normalization.** Upper
+  and lower case, spaces and leading zeros make one invoice look like
+  two.
+- **Debiting inventory on a PO invoice.** The receipt already did. Debit
+  GR/IR, and put any price difference in a variance account.
+- **Counting payment terms from the received date by accident.** Know
+  which basis date your ERP uses, and make sure it is the one in the
+  supplier contract.
+- **Posting non-PO invoices without an approval.** Nothing else checks
+  them.
+:::
+
+::: {.callout-tip title="In the real world"}
+- **Scanning and OCR.** Large AP teams do not type paper invoices.
+  They scan them, and **optical character recognition** (OCR) software
+  reads the supplier, invoice number, dates, lines and totals from the
+  image. A clerk only checks the fields the software is unsure about.
+  OCR makes its own mistakes, such as reading `1` as `I` or `0` as `O`,
+  which can create near-duplicates. Chapter 29 builds a small invoice
+  reader and a duplicate detector.
+- **E-invoicing.** More and more invoices never exist on paper. With
+  **e-invoicing**, the supplier's system sends a structured file (often
+  XML) straight to the buyer's ERP, so there is nothing to scan or type.
+  Many European and Latin American countries require it for some or all
+  business invoices. Formats such as PEPPOL and EDI 810 carry the same
+  fields as the table at the start of this chapter.
+- **Supplier portals.** The supplier enters the invoice against an
+  open PO, so the PO number and lines are filled in for them.
+:::
+
+## Summary
+
+- A **supplier invoice** is the supplier's bill. The **voucher** is our
+  record of it in the ERP, with our own voucher ID, accounts, links and
+  status.
+- An invoice carries the supplier, invoice number, invoice date, PO
+  number, lines, freight, tax, total, payment terms and remit-to.
+- The **invoice date** is set by the supplier, the **received date** by
+  AP. The **due date** is $d_{\text{invoice}} + n$, and the **discount
+  date** is $d_{\text{invoice}} + k$.
+- A **PO invoice** debits 2010 GR/IR at the PO price, because the
+  receipt already debited inventory. It credits 2000 Accounts Payable
+  for the total.
+- Freight goes to 6730, tax to 6740, and a price difference within
+  tolerance to 6710 Purchase Price Variance.
+- A **non-PO invoice** (utilities, rent, services) debits its own expense
+  account, with a department and location, and needs an approval
+  instead of a match.
+- The duplicate check compares (supplier, normalized invoice number).
+  Normalization catches case and spaces, not every near-duplicate.
+- An invoice for goods not yet received becomes an **exception** with no
+  journal entry until the goods arrive.
+
+## Try it yourself
+
+1. Change the gown price on voucher 3 to $62.60. Is it still within
+   tolerance? Run `match_invoice` to check, then explain the answer with
+   the formula.
+2. Add a third line to the utility bill: $4,112.80 of water for the
+   Kern Family Clinic (location BAK), account 6200. Which department
+   would you charge, and why?
+3. Make `normalize` stronger: also remove hyphens and leading zeros.
+   Does it now catch `BW1001`? Can you think of two different real
+   invoices that your stronger rule would wrongly call duplicates?
+4. Receive the 120 gallons on PO-100413 with a `Receipt` dated
+   20 April 2020. What is the status of VCH-20477 after the receipt?
+   Show its journal entry with `show_entry`.
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Accounts payable (AP) | The team, and the GL account, for money the company owes its suppliers |
+| Supplier invoice | The bill a supplier sends for goods or services |
+| Voucher | The ERP's record of a supplier invoice (PeopleSoft and Oracle use this name) |
+| Invoice number | The supplier's own number for its bill |
+| Remit-to | Where the payment must go: a bank account or a payment address |
+| Payment terms | How many days the buyer has to pay, and any early payment discount |
+| Invoice date | The date the supplier printed on the bill |
+| Received date | The day the bill reached accounts payable |
+| Due date | The last day to pay without being late |
+| Discount date | The last day to pay and still take the early payment discount |
+| PO invoice | An invoice that belongs to a purchase order and is matched against it |
+| Non-PO invoice | An invoice with no purchase order, such as utilities or rent |
+| Freight | The delivery charge on an invoice |
+| Use tax | Tax the buyer owes on goods from another state when no sales tax was charged |
+| Tolerance | The small difference the ERP accepts without asking a person |
+| Purchase price variance (PPV) | The difference between the planned price and the billed price |
+| Duplicate invoice | The same bill entered twice, which can lead to paying twice |
+| Normalization | Cleaning a value (case, spaces) before comparing it |
+| Exception | A voucher that failed the match and waits for a person |
+| OCR | Software that reads text from a scanned image |
+| E-invoicing | Invoices sent as structured files from system to system |

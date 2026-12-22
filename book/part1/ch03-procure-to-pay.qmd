@@ -1,0 +1,645 @@
+# What is procure to pay {#sec-ch03}
+
+**In this chapter**
+
+- The steps of procure to pay, from a nurse's need to a supplier's payment.
+- The many names of the process, and how it mirrors order to cash.
+- Who does each step, and why one person must never do them all.
+- The three steps that touch the general ledger, and the GR/IR clearing account.
+- One full purchase of N95 respirators in Python, with the ledger after every step.
+
+## One box of N95 respirators
+
+It is a Monday morning at Cedar Valley Medical Center in Fresno. The
+charge nurse of the intensive care unit walks past the supply room. A
+**charge nurse** is the nurse who runs the unit for one shift. The shelf
+for N95 respirators is almost empty. Only three boxes are left. The unit
+uses about ten boxes a week, and more when the hospital has many
+patients with breathing problems.
+
+The nurse does not drive to a store with a credit card. A hospital does
+not buy that way. Instead, a chain of people and systems starts to work:
+
+1. The nurse asks for 60 boxes in the hospital's ERP.
+2. The nurse manager approves the request.
+3. A buyer in the supply chain office turns it into an order and sends
+   it to the supplier, Bluewater PPE Imports.
+4. Three days later, a truck arrives. The receiving dock counts the
+   boxes and records them.
+5. The supplier sends a bill. An accounts payable clerk checks it
+   against the order and the delivery.
+6. About four weeks later, the treasury team pays the bill.
+
+Six people. Five documents. Three journal entries. One box of masks on
+a shelf. This chain is called **procure to pay**, and it is the subject
+of this book.
+
+In @sec-ch01 we asked why hospitals ran out of masks in 2020 when they
+had years of data. In @sec-ch02 we drew a first graph of items,
+suppliers and locations. Now we slow down and look at the process that
+creates all that data, one step at a time.
+
+## What the names mean
+
+**Procure to pay** (often written **P2P**) is the business process that
+starts when someone needs something and ends when the supplier is paid.
+**Procure** means to get or buy. You will see other names for the same
+process:
+
+| Name | Short form | What it covers |
+|------|-----------|----------------|
+| Procure to pay | P2P | Need, order, receive, bill, pay. The most common name. |
+| Purchase to pay | P2P | The same thing. Common in the UK and in SAP texts. |
+| Buy to pay | B2P | The same thing again. Some software vendors use it. |
+| Source to pay | S2P | Procure to pay plus **sourcing**: finding suppliers, asking for bids and signing contracts before anyone orders. |
+
+**Sourcing** happens before the first order. A hospital group asks
+several suppliers for prices on N95 respirators for the next two years.
+This request is a **bid** (also called an RFP, a request for proposal).
+The supply chain team compares the answers and signs a **contract** with
+the winner. The contract fixes the price and the terms. After that,
+every nurse who orders N95s gets the contract price without any new
+talks. Source to pay includes this work. Procure to pay usually starts
+after it.
+
+In this book we use "procure to pay" and cover sourcing only where an
+order needs it.
+
+### The mirror: order to cash
+
+Every purchase has two sides. When Cedar Valley buys masks, Bluewater
+PPE Imports sells them. Cedar Valley runs procure to pay. Bluewater runs
+**order to cash** (O2C): take a customer's order, ship it, send a bill
+and collect the money. Book 3 of this series builds order to cash for an
+online store.
+
+| Procure to pay (the buyer) | Order to cash (the seller) |
+|----------------------------|----------------------------|
+| Requisition | Customer asks for a quote |
+| Purchase order sent | Sales order received |
+| Goods receipt | Shipment |
+| Supplier invoice, accounts payable | Customer invoice, accounts receivable |
+| Payment | Cash receipt |
+
+Each document on the left has a twin on the right. The buyer's
+**accounts payable** (money we owe) is the seller's **accounts
+receivable** (money owed to us). If you learn one side well, the other
+side is easy.
+
+## The steps
+
+Here are the ten steps of procure to pay in a hospital. Not every
+purchase uses all ten, but most do.
+
+1. **Need.** Someone sees that something is missing or low. Often a
+   system sees it first, as we will build in chapter 16.
+2. **Requisition.** A **requisition** is an internal request to buy. It
+   says what, how many, for which department and by when. It is not yet
+   an order. No supplier sees it.
+3. **Approval.** A manager with the right budget says yes or no. Large
+   amounts may need two or three approvers.
+4. **Sourcing.** The buyer decides where to buy. There are three common
+   answers: a **catalog** (a list of items with fixed prices, often from
+   a contract), a **contract** signed after a bid, or the **preferred
+   supplier** for that item in the item master.
+5. **Purchase order.** A **purchase order** (PO) is the official order
+   sent to the supplier. It is a promise: "We will pay this price for
+   these items." Many hospitals send POs electronically, through **EDI**
+   (electronic data interchange, a standard format for business
+   documents sent between computers).
+6. **Goods receipt.** The **receiving dock** (the place where trucks
+   unload) counts the boxes and records a **goods receipt**. Now the
+   hospital owns the goods.
+7. **Supplier invoice.** The supplier sends a bill. Accounts payable
+   enters it into the ERP. In PeopleSoft and Oracle, the entered bill is
+   called a **voucher**, so we use the words invoice and voucher for the
+   same thing.
+8. **Three-way match.** Before we pay, the ERP compares three documents
+   line by line: the purchase order, the goods receipt and the invoice.
+   Did we order it? Did we get it? Is the price right? This is the
+   **three-way match**, the topic of chapter 12.
+9. **Payment.** The treasury team pays the voucher on or before the
+   due date, usually in a weekly **payment run**.
+10. **Reporting.** The data from every step feeds reports: spend by
+    supplier, open orders, late deliveries, money owed. Part 4 of this
+    book is all about these reports.
+
+```{mermaid}
+%%| label: fig-p2p-steps
+%%| fig-cap: "The ten steps of procure to pay. The three green steps post a journal entry to the general ledger."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A["1 Need"] --> B["2 Requisition"]
+    B --> C["3 Approval"]
+    C --> D["4 Sourcing: catalog, contract or preferred supplier"]
+    D --> E["5 Purchase order"]
+    E --> F["6 Goods receipt"]
+    F --> G["7 Supplier invoice (voucher)"]
+    G --> H["8 Three-way match"]
+    H --> I["9 Payment"]
+    I --> J["10 Reporting"]
+    classDef money fill:#d8f0ec,stroke:#1a9e8f,color:#12355b
+    class F,G,I money
+```
+
+The first edition of this book showed the whole process as one large
+business process diagram: a picture of the documents and the people who
+pass them along. That picture was a good idea, because people remember
+a process better as a picture than as a list. We keep the idea. We
+redraw the diagram in Mermaid, so it lives inside the text and is easy
+to change when the code changes.
+
+## Who talks to whom
+
+A process diagram shows the steps. A **sequence diagram** shows the
+people and the messages they send each other, in time order, from top
+to bottom.
+
+```{mermaid}
+%%| label: fig-p2p-sequence
+%%| fig-cap: "Who talks to whom when the ICU orders N95 respirators."
+sequenceDiagram
+    participant N as ICU charge nurse
+    participant M as Nurse manager (approver)
+    participant B as Buyer
+    participant S as Supplier
+    participant R as Receiving dock
+    participant AP as AP clerk
+    participant T as Treasury
+    N->>M: Requisition for 60 boxes of N95s
+    M-->>N: Approved
+    M->>B: Approved requisition goes to the buyer
+    B->>S: Purchase order PO-100231
+    S-->>B: Order confirmed
+    S->>R: Truck delivers 60 boxes
+    R->>R: Count and record goods receipt
+    S->>AP: Invoice BW-88213
+    AP->>AP: Three-way match with PO and receipt
+    AP->>T: Voucher ready to pay
+    T->>S: ACH payment on the due date
+```
+
+Notice how many hands the box passes through. Each hand is a control.
+That is on purpose, as the next section shows.
+
+## Roles and segregation of duties
+
+| Role | Department | What they do | ERP document |
+|------|-----------|--------------|--------------|
+| Requester (ICU charge nurse) | D130 Intensive Care | Asks for what the unit needs | Requisition |
+| Approver (nurse manager) | D130 Intensive Care | Says yes or no within a budget | Approval |
+| Buyer | D410 Supply Chain | Picks the supplier and price, sends the order | Purchase order |
+| Receiving clerk | D410 Supply Chain | Counts what arrives | Goods receipt |
+| AP clerk | D900 Administration | Enters and matches the bill | Voucher |
+| Treasury analyst | D900 Administration | Releases the money | Payment |
+| Supplier master team | D900 Administration | Adds suppliers and their bank details | Supplier record |
+
+**Segregation of duties** (SoD) means that no single person can do every
+step of a money process alone. The person who orders must not be the
+person who approves. The person who approves must not be the person who
+pays. The person who adds a supplier must not be the person who pays
+that supplier.
+
+Why so strict? Think about what one person could do with all the
+rights. Here is a fraud risk that auditors look for in hospitals,
+described in neutral words:
+
+> A staff member in a supply office has the right to add new suppliers,
+> to enter invoices and to approve payments. They add a supplier with a
+> name that looks like a real medical distributor, but with their own
+> bank account. Every month they enter a small invoice for "exam
+> gloves", under the amount that needs a second approval. No gloves ever
+> arrive. Nobody else touches the process, so nobody sees it.
+
+With segregation of duties, this fails at several points. Someone else
+must approve the new supplier. The invoice has no purchase order and no
+goods receipt, so the three-way match stops it. Someone else releases
+the payment. One honest person at any of these points is enough to stop
+it.
+
+Our code enforces one of these rules: nobody may approve their own
+requisition. We will see the error it raises in a moment.
+
+## Where the money moves
+
+A requisition is a wish. A purchase order is a promise. Neither one
+moves money, so neither one creates a journal entry. A **journal entry**
+is a record in the general ledger with equal debits and credits (book 1,
+chapter 4 and chapter 8 tell the full story). Only three steps of
+procure to pay change the ledger:
+
+| Step | Debit | Credit | Why |
+|------|-------|--------|-----|
+| Goods receipt | 1220 Inventory - Supplies | 2010 GR/IR Clearing | We now own the boxes, and we owe for them, but we have no bill yet. |
+| Supplier invoice | 2010 GR/IR Clearing | 2000 Accounts Payable | The bill arrived. The "owe, no bill" turns into a real payable. |
+| Payment | 2000 Accounts Payable | 1000 Cash - Operating Bank | We paid. The debt is gone and the bank balance is lower. |
+
+A quick reminder from book 1: a **debit** raises an asset (like cash or
+inventory) and lowers a liability. A **credit** lowers an asset and
+raises a liability (like accounts payable).
+
+### GR/IR in plain words
+
+**GR/IR** stands for **goods received, invoice received**. The GR/IR
+clearing account is a waiting room. A **clearing account** is an account
+that should go back to zero once a process is complete.
+
+When the boxes arrive, we owe Bluewater $1,440. But we have no bill yet,
+so we do not know the exact amount for sure, and we cannot pay. We still
+must record the debt, because the boxes are on our shelf. So we credit
+GR/IR: "we owe this, bill not yet here". When the bill arrives, we move
+the amount out of GR/IR and into accounts payable: "we owe this, here is
+the bill".
+
+Here are the accounts as **T-accounts**. A T-account is a simple
+drawing of one account: debits on the left, credits on the right.
+
+After the goods receipt:
+
+| 1220 Inventory (debit) | 1220 Inventory (credit) |
+|---:|---:|
+| 1,440.00 | |
+
+| 2010 GR/IR (debit) | 2010 GR/IR (credit) |
+|---:|---:|
+| | 1,440.00 |
+
+After the supplier invoice:
+
+| 2010 GR/IR (debit) | 2010 GR/IR (credit) |
+|---:|---:|
+| 1,440.00 | 1,440.00 |
+| **Balance** | **0.00** |
+
+| 2000 Accounts Payable (debit) | 2000 Accounts Payable (credit) |
+|---:|---:|
+| | 1,440.00 |
+
+After the payment:
+
+| 2000 Accounts Payable (debit) | 2000 Accounts Payable (credit) |
+|---:|---:|
+| 1,440.00 | 1,440.00 |
+| **Balance** | **0.00** |
+
+| 1000 Cash (debit) | 1000 Cash (credit) |
+|---:|---:|
+| | 1,440.00 |
+
+At the end, GR/IR is zero and accounts payable is zero. The only things
+left are 60 boxes in inventory and less cash in the bank. That is the
+whole purchase in two numbers.
+
+If GR/IR is not zero at month end, something is waiting. A credit
+balance means goods arrived without a bill. A debit balance means a bill
+arrived without the goods. Accountants check GR/IR every month for this
+reason. Chapter 10 shows how.
+
+### Inventory, expense or asset?
+
+The debit on the goods receipt does not always go to inventory. It
+depends on what we bought.
+
+| What we buy | Example | Debit account | When it becomes an expense |
+|-------------|---------|---------------|----------------------------|
+| **Stocked item** | N95 respirators kept in the storeroom | 1220 Inventory - Supplies | Later, when the storeroom issues it to a unit |
+| **Item for immediate use** | A special-order gown for one patient | 6750 Medical and Surgical Supplies Expense | Right away, at the receipt |
+| **Equipment** | An ICU ventilator for $28,500 | 1500 Medical Equipment | Slowly, over its life, as depreciation |
+
+A **stocked item** sits on a shelf until someone uses it, so it is an
+asset until then. An item for immediate use goes straight to the
+department, so it is an expense at once. **Equipment** is a large
+purchase that lasts for years. It is an asset, and its cost becomes an
+expense bit by bit through **depreciation** (book 1 covers it).
+
+## Building the Cedar Valley ledger
+
+Now we write the code. First we set the chart style for the chapter,
+create the ledger from book 1 and the procure to pay module from this
+book, and load the suppliers and items.
+
+```{python}
+from datetime import date
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_gl import Ledger, JournalEntry
+from erp_p2p import ProcureToPay, Requisition, Receipt, SupplierInvoice, Item
+from erp_p2p import match_invoice
+from erp_p2p.sample_data import (cedar_valley_chart, COMPANY, BUSINESS_UNIT,
+                                 SUPPLIERS, item_master)
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, money_axis
+
+use_book_style()
+
+gl = Ledger(chart=cedar_valley_chart(), company=COMPANY, business_unit=BUSINESS_UNIT)
+p2p = ProcureToPay(gl)
+for s in SUPPLIERS:
+    p2p.add_supplier(s)
+for it in item_master():
+    p2p.add_item(it)
+
+print(gl.company, gl.business_unit, "|", len(p2p.suppliers), "suppliers,",
+      len(p2p.items), "items,", len(gl.chart), "accounts")
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. Bluewater PPE
+Imports, the N95 item and its price come from the `erp_p2p.sample_data`
+module. The price of $24.00 for a box of 20 N95 respirators is a
+plausible price for an ordinary, non-pandemic year, and 30-day payment
+terms ("net 30") are very common in US purchasing. Real ERP data has the same
+shape: one requisition, one PO, one receipt, one voucher and one
+payment, each with its own number. So everything you learn here works
+on real data too.
+:::
+
+A new ledger is empty, so the bank account starts at zero. A real
+hospital has money in the bank before it buys anything. We post one
+opening entry that puts $250,000 in the operating bank account, funded
+by contributed capital. This keeps the cash balance positive in our
+example.
+
+```{python}
+opening = JournalEntry(date(2019, 3, 1), "Opening cash balance", source="GL",
+                       reference="OPEN-2019")
+opening.debit("1000", 250_000).credit("3000", 250_000)
+gl.post(opening)
+gl.balance("1000")
+```
+
+Next, two small helpers. `show_entry` picks the ledger lines of one
+journal entry from `gl.lines_frame()`. `balances` prints the four
+accounts we follow in this chapter. We also keep a list called
+`history`, with the GR/IR and accounts payable balances after each step,
+for a chart at the end.
+
+```{python}
+WATCH = ["1220", "2010", "2000", "1000"]
+COLS = ["entry_id", "reference", "account", "account_name",
+        "department", "location", "debit", "credit"]
+history = []
+
+def show_entry(entry_id):
+    lines = gl.lines_frame()
+    return lines.loc[lines.entry_id == entry_id, COLS]
+
+def balances():
+    for acct in WATCH:
+        print(f"{acct} {gl.chart[acct].name:<24} {gl.balance(acct):>12,.2f}")
+
+def snapshot(step):
+    history.append({"step": step,
+                    "GR/IR (2010)": float(gl.balance("2010")),
+                    "Accounts payable (2000)": float(gl.balance("2000"))})
+
+snapshot("Start")
+```
+
+## Step 1 and 2: the requisition
+
+The ICU charge nurse asks for 60 boxes of N95 respirators, item
+`ITM-20005`, for department D130 Intensive Care at location FRE. In
+the code we use role titles, not names, for the people.
+
+```{python}
+req = Requisition(req_id="REQ-30418", req_date=date(2019, 3, 3),
+                  requester="ICU charge nurse", department="D130", location="FRE")
+req.add("ITM-20005", 60, need_by=date(2019, 3, 7))
+p2p.submit(req)
+snapshot("Requisition")
+print(req.req_id, req.status, "|", req.lines[0].item_id, req.lines[0].qty, "boxes")
+```
+
+The status is now `submitted`. Nothing is in the ledger yet. A
+requisition is only a wish.
+
+## Step 3: the approval
+
+What if the nurse tries to approve their own request? The module
+refuses. This is segregation of duties, written as one `if` in
+`ProcureToPay.approve`.
+
+```{python}
+try:
+    p2p.approve("REQ-30418", approver="ICU charge nurse")
+except PermissionError as err:
+    print("Refused:", err)
+```
+
+The nurse manager approves it instead.
+
+```{python}
+p2p.approve("REQ-30418", approver="ICU nurse manager")
+snapshot("Approval")
+print(req.status, "by", req.approved_by)
+```
+
+## Step 4 and 5: sourcing and the purchase order
+
+For a stocked item like N95s, sourcing is simple. The item master names
+a preferred supplier, Bluewater PPE Imports (`SUP-0105`), and the
+standard cost of $24.00 is the contract price. The buyer creates the
+purchase order straight from the approved requisition.
+
+```{python}
+po = p2p.create_po("PO-100231", date(2019, 3, 4), "SUP-0105", req=req,
+                   buyer="PPE buyer")
+snapshot("Purchase order")
+pl = po.lines[0]
+print(po.po_id, po.supplier.name, "| status:", po.status, "| req:", po.req_id)
+print(f"Line {pl.line_no}: {pl.item_id} x {pl.qty} @ {pl.unit_price} = {pl.amount}"
+      f" -> account {pl.account}")
+print("Requisition status:", req.status)
+```
+
+The PO line already knows its account: 1220, because N95s are a stocked
+item. The requisition moved to `ordered`. Still, the ledger has only the
+opening entry. A purchase order is a promise, not money.
+
+The function `p2p.account_for` decides the account for each item. Let's
+check the three kinds of purchase from the table above. The item master
+has no item for immediate use, so we make one just for this check.
+
+```{python}
+special_gown = Item("ITM-29001", "Bariatric patient gown, special order",
+                    "42131504", "EA", 14.00, category="PPE", stocked=False)
+for item in [p2p.items["ITM-20005"], special_gown, p2p.items["ITM-50001"]]:
+    acct = p2p.account_for(item)
+    print(f"{item.item_id}  {item.description:<40} -> {acct} {gl.chart[acct].name}")
+```
+
+## Step 6: the goods receipt
+
+On Thursday, a truck from Bluewater arrives at the receiving dock. The
+clerk counts 60 boxes and records the receipt against PO line 1. This is
+the first step that moves money.
+
+```{python}
+rcv = p2p.receive(Receipt("RCV-50112", date(2019, 3, 6), po).add(1, 60))
+snapshot("Goods receipt")
+balances()
+show_entry(rcv.entry_id)
+```
+
+Inventory went up by $1,440. GR/IR shows a credit of $1,440: we owe for
+the boxes, but the bill is not here yet. Accounts payable is still zero.
+The ledger lines carry the department (D130) and location (FRE) from the
+requisition, so the ICU's spending is easy to report later.
+
+## Step 7 and 8: the invoice and the three-way match
+
+On Friday, the supplier's invoice arrives. Its number on the paper is
+`BW-88213`. We enter it as voucher `VCH-20451`. Before we post it, we
+look at the three-way match on its own.
+
+```{python}
+inv = SupplierInvoice("VCH-20451", "BW-88213", date(2019, 3, 7),
+                      p2p.suppliers["SUP-0105"], po=po)
+inv.add(po_line=1, qty=60, unit_price=24.00)
+match_invoice(inv)
+```
+
+The quantity billed (60) is not more than the quantity received (60),
+and the price is the PO price. The line matches. `enter_invoice` runs
+the same match and posts the voucher only if every line matches.
+
+```{python}
+p2p.enter_invoice(inv)
+snapshot("Supplier invoice")
+print(inv.voucher_id, inv.status, "| total", inv.total, "| due", inv.due_date)
+balances()
+show_entry(inv.entry_id)
+```
+
+GR/IR is back to zero. Accounts payable is now $1,440: a real debt with
+a real bill and a due date, 30 days after the invoice date.
+
+## Step 9: the payment
+
+Cedar Valley runs its payment run every Friday. The voucher is due on
+6 April 2019, a Saturday, so the run on Friday 5 April pays it by ACH, an
+electronic bank transfer.
+
+```{python}
+pay = p2p.pay("PAY-70033", date(2019, 4, 5), "VCH-20451", method="ACH")
+snapshot("Payment")
+print(pay.payment_id, pay.method, pay.amount, "| voucher status:", inv.status)
+balances()
+show_entry(pay.entry_id)
+```
+
+Accounts payable is zero. The bank account went down by $1,440. The
+purchase is complete.
+
+## Step 10: reporting
+
+The simplest report of all is the **trial balance**: every account with
+its total debit or credit. If the books are right, the two columns add
+up to the same number.
+
+```{python}
+tb = gl.trial_balance()
+print("Debits:", f"{tb.debit.sum():,.2f}", "| Credits:", f"{tb.credit.sum():,.2f}")
+tb
+```
+
+Only three accounts are left: cash, inventory and the capital from the
+opening entry. GR/IR and accounts payable do not appear, because their
+balance is zero. The 60 boxes are on the shelf as an asset of $1,440.
+When the storeroom issues them to the ICU, they will become supplies
+expense. That is the job of chapter 15.
+
+Let's see the two clearing accounts rise and fall over the steps.
+
+```{python}
+#| label: fig-grir-ap-steps
+#| fig-cap: "GR/IR and accounts payable balances after each step of one N95 purchase. Each account fills up and then empties."
+h = pd.DataFrame(history).set_index("step")
+fig, ax = plt.subplots(figsize=(8, 4))
+x = range(len(h))
+ax.bar([i - 0.2 for i in x], h["GR/IR (2010)"], width=0.4, color=TEAL, label="GR/IR (2010)")
+ax.bar([i + 0.2 for i in x], h["Accounts payable (2000)"], width=0.4, color=BLUE,
+       label="Accounts payable (2000)")
+ax.set_xticks(list(x))
+ax.set_xticklabels(h.index, rotation=20, ha="right")
+ax.set_ylabel("Credit balance")
+ax.set_title("One purchase: GR/IR fills, then AP, then both empty")
+money_axis(ax)
+ax.legend(loc="upper left")
+plt.tight_layout()
+plt.show()
+```
+
+The first three steps show nothing at all. A requisition, an approval
+and a purchase order are real work, but they move no money. Then GR/IR
+fills at the receipt, empties into accounts payable at the invoice, and
+accounts payable empties at the payment. Picture this for thousands of
+purchases at once, all at different steps. That is what a hospital's
+GR/IR and accounts payable balances are on any given day.
+
+::: {.callout-tip title="In the real world"}
+Not every need becomes a purchase. In most hospitals, a nursing unit
+does not order N95s from a supplier at all. It asks the hospital's own
+storeroom or distribution center, which already has them. This internal
+request is often called a **material service request** (MSR) or a
+**stock requisition**. It moves boxes from the central storeroom to the
+unit, and the cost moves from inventory to the unit's supplies expense.
+No supplier, no invoice, no payment. The storeroom then buys from the
+supplier in larger amounts when its own stock gets low. At Cedar Valley,
+the Central Distribution Center (DC1) plays that role. Chapter 8 covers
+material service requests next to requisitions.
+:::
+
+## Summary
+
+- **Procure to pay** is the process from a need to a supplier's payment.
+  Purchase to pay and buy to pay are other names for it. **Source to
+  pay** adds sourcing: bids and contracts.
+- Procure to pay is the mirror of **order to cash**, the seller's side,
+  which book 3 builds.
+- The ten steps are need, requisition, approval, sourcing, purchase
+  order, goods receipt, supplier invoice (voucher), three-way match,
+  payment and reporting.
+- **Segregation of duties** splits the steps among different people, so
+  no one person can order, approve and pay alone.
+- Only three steps post to the general ledger: the receipt
+  (Dr inventory, Cr GR/IR), the invoice (Dr GR/IR, Cr accounts payable)
+  and the payment (Dr accounts payable, Cr cash).
+- **GR/IR** is a clearing account. It holds "goods received, no bill
+  yet" and should return to zero when the bill arrives.
+- Stocked items go to inventory (1220), items for immediate use go to
+  expense (6750), and equipment goes to an asset (1500).
+
+## Try it yourself
+
+1. Change the receipt so that only 50 of the 60 boxes arrive. What is
+   the GR/IR balance after the receipt? What does `match_invoice` say if
+   the supplier still bills for 60?
+2. Make the supplier bill $25.00 per box instead of $24.00. Does the
+   invoice match with the default tolerance (2%, at most $5 per line)?
+   Look at `inv.status` after `enter_invoice`.
+3. Buy one ICU ventilator (`ITM-50001`) from Tri-County Biomedical
+   Equipment (`SUP-0108`) for D130 at FRE. Which account does the
+   receipt debit? Print the trial balance at the end.
+4. Try to create a purchase order from a requisition that is only
+   `submitted`, not approved. Which error do you get, and why is that a
+   good rule?
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Procure to pay (P2P) | The process from a need to paying the supplier |
+| Source to pay (S2P) | Procure to pay plus finding suppliers, bids and contracts |
+| Order to cash (O2C) | The seller's mirror process: order, ship, bill, collect |
+| Requisition | An internal request to buy, before any supplier sees it |
+| Purchase order (PO) | The official order sent to a supplier, a promise to pay |
+| Goods receipt | The record that the goods arrived and were counted |
+| Voucher | The supplier invoice as entered in the ERP |
+| Three-way match | The check that PO, receipt and invoice agree before we pay |
+| Segregation of duties | No one person can do every step of a money process alone |
+| GR/IR clearing | Account for "goods received, invoice not yet received" |
+| Clearing account | An account that should return to zero when a process ends |
+| Stocked item | An item kept in a storeroom, held as inventory until used |
+| Material service request (MSR) | An internal request for items from the hospital's own storeroom |

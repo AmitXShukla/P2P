@@ -1,0 +1,162 @@
+/*-- scss:defaults --*/
+
+// Fonts: Lexend was designed to make reading easier, which suits
+// readers who use English as a second language.
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap');
+
+$font-family-sans-serif: "Source Sans 3", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+$headings-font-family: "Lexend", "Source Sans 3", sans-serif;
+$font-family-monospace: "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+$font-size-root: 17px;
+$line-height-base: 1.65;
+
+// Clean white pages with blue and teal accents.
+// The same colours are used in the book's charts (erp_p2p.charts).
+$navy:      #12355b;
+$blue:      #1f6fb2;
+$sky:       #e8f2fb;
+$teal:      #1a9e8f;
+$teal-soft: #e6f6f3;
+$ink:       #1e2a36;
+
+$primary:   $blue;
+$secondary: #5b6b7b;
+$success:   $teal;
+$info:      #2b8fd6;
+$warning:   #d99a1e;
+$danger:    #c8463d;
+
+$body-bg:        #ffffff;
+$body-color:     $ink;
+$headings-color: $navy;
+$link-color:     $blue;
+$link-hover-color: $teal;
+
+$code-color: #0e6b62;
+$code-block-bg: #f5f9fc;
+$code-block-border-left-color: $teal;
+
+$table-border-color: #dbe6ef;
+$border-radius: 6px;
+
+$sidebar-bg: #f7fafd;
+$sidebar-fg: #2c3e50;
+
+// Diagrams (Mermaid): light blue boxes, dark readable text, teal arrows.
+// A system font keeps box sizes right even before web fonts load.
+$mermaid-font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+$mermaid-bg-color: $body-bg;
+$mermaid-node-bg-color: #e3eff9;
+$mermaid-node-fg-color: $blue;
+$mermaid-fg-color: $body-color;
+$mermaid-fg-color--lighter: #3d8f86;
+$mermaid-fg-color--lightest: #f4f9fd;
+$mermaid-label-bg-color: $body-bg;
+$mermaid-label-fg-color: $body-color;
+$mermaid-edge-color: $teal;
+
+/*-- scss:rules --*/
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.01em;
+}
+
+h1.title, .quarto-title h1 {
+  font-weight: 700;
+  color: $navy;
+}
+
+// Chapter section numbers in teal
+.header-section-number {
+  color: $teal;
+}
+
+h2 {
+  border-bottom: 2px solid #e1edf7;
+  padding-bottom: 0.25rem;
+  margin-top: 2.2rem;
+}
+
+main p, main li {
+  max-width: 46rem;
+}
+
+// Tables: light blue header, soft rows
+table.table, .table {
+  font-size: 0.95rem;
+}
+.table > thead > tr > th, table thead th {
+  background: $sky;
+  color: $navy;
+  border-bottom: 2px solid $blue;
+}
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+  --bs-table-accent-bg: #f8fbfe;
+}
+
+// Code: very light blue background, a teal bar on the left
+div.sourceCode, pre.sourceCode {
+  background-color: $code-block-bg;
+  border-left: 4px solid $teal;
+  border-radius: 6px;
+}
+.cell-output pre, .cell-output-stdout pre {
+  background: #fbfdff;
+  border: 1px solid #e1edf7;
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.quarto-figure, .cell-output-display {
+  margin: 1.2rem 0 1.6rem 0;
+}
+figcaption, .figure-caption {
+  color: #51606f;
+  font-size: 0.9rem;
+}
+
+// Diagrams: a light card so they stand out from the text
+.cell-output-display .mermaid,
+div.mermaid-js,
+pre.mermaid-js {
+  background: #fafcfe;
+  border: 1px solid #e1edf7;
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+// Quotes (used for the first edition's story): teal bar, soft teal card
+blockquote, .blockquote {
+  border-left: 4px solid $teal;
+  background: $teal-soft;
+  color: $ink;
+  padding: 0.8rem 1.1rem;
+  border-radius: 0 8px 8px 0;
+}
+
+.callout {
+  border-radius: 8px;
+}
+.callout.callout-style-default .callout-header {
+  font-family: $headings-font-family;
+}
+
+// Sidebar: part titles stand out
+.sidebar-item-section > .sidebar-item-container .sidebar-item-text {
+  font-weight: 600;
+  color: $navy;
+}
+.sidebar-title a {
+  color: $navy;
+  font-family: $headings-font-family;
+}
+
+// Top bar: thin teal line under the title area
+#quarto-header, .navbar {
+  border-bottom: 3px solid $teal;
+}
+
+form.oi-3a86ea, .observablehq form {
+  font-family: $font-family-sans-serif;
+}

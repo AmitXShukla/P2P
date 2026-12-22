@@ -1,0 +1,1150 @@
+# Predicting late deliveries {#sec-ch25}
+
+**In this chapter**
+
+- How to turn "will this order arrive late?" into a machine learning question, asked on the day the purchase order is created.
+- How to build features from the database that the buyer really knows on that day, and how to avoid leaking the future into them.
+- How to split by time, compare two models with honest baselines, and read ROC AUC, precision, recall, a reliability curve and the Brier score.
+- Which item categories and UNSPSC families the model expects to arrive late, the two questions of the first edition.
+- How to look inside a model, and how to turn its probabilities into a risk-ranked list for the buyer.
+
+## Twenty-nine orders on a Tuesday
+
+It is Tuesday, 4 January 2022. The winter wave of COVID is rising fast.
+At the Central Distribution Center (DC1) in Fresno, the Monday batch job
+has written its replenishment requisitions, and the buyer turns them
+into purchase orders. With an equipment order from the day before, 29
+new PO lines are out by Tuesday evening. Exam gloves, isolation gowns and N95 respirators go to Bluewater PPE
+Imports. Disinfectant and hand sanitizer go to Clearbrook Cleaning
+Products. A transport ventilator goes to Tri-County Biomedical.
+
+Some of these orders will arrive weeks late. The expediting list of
+@sec-ch20 shows open PO lines that are past their expected date. But a
+PO joins that list only after it is overdue, and by then the shelf may
+be empty. The buyer would rather know on Tuesday, while there is still
+time to act:
+
+| If a PO is likely late | The buyer can |
+|---|---|
+| The item is critical | Expedite now: call the supplier, ask for a ship date, pay for faster freight |
+| The supplier is overloaded | Order part of the quantity from another source, or move it to a later need date |
+| The item is on a regular cycle | Order earlier next time, or raise the safety stock |
+| A department waits for it | Warn the department, so it can plan around the gap |
+
+All of these actions cost time or money, so a buyer cannot do them for
+every order. The real question is "how likely is this PO to be late,
+compared with the others?". A model can answer it. We build one from
+four years of Cedar Valley Health data, check it against simple
+baselines, and use it to answer two questions from the first edition of
+this book: which item categories, and which UNSPSC families, suffer the
+longest delays?
+
+## The question in machine learning words
+
+Machine learning has a name for this kind of question. It is a
+**binary classification** problem: each case belongs to one of two
+classes, here "late" or "on time". The answer we want to learn is the
+**label** (also called the target). The facts we use to predict it are
+the **features**. One row of data is one PO line.
+
+A model can answer with a hard yes or no, or with a **probability**:
+"this PO has a 70% chance of being late". The probability is more useful
+to a buyer, who can sort the orders and decide how much effort each one
+deserves. So we ask two things of a model: does it rank the late POs
+above the on-time ones, and are its probabilities honest?
+
+The most important design choice comes before any code. It is the
+**moment of prediction**: the point in time at which we ask the
+question. We ask on the PO date. Everything the model uses must be known
+on that day. Anything that happens later, such as the receipt date, the
+invoice, or the supplier's next deliveries, is off limits. This rule
+is easy to break by accident, and breaking it makes a model look better
+than it is.
+
+```{mermaid}
+%%| label: fig-known-at-po-time
+%%| fig-cap: "What the buyer knows on the PO date, and what is only known later. Features must come from the left side. The label comes from the right side, and we only use it to train and to judge the model."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    subgraph before["Known on the PO date"]
+        A["Supplier, item, category, UNSPSC family"]
+        B["Quantity, price, value, month"]
+        C["Deliveries that already arrived"]
+        D["The supplier's open POs today"]
+        E["Last weeks of material requests"]
+    end
+    P(("PO date"))
+    subgraph after["Known only later"]
+        F["First receipt date"]
+        G["Lead time, late or on time"]
+        H["Deliveries of POs still open today"]
+    end
+    before --> P --> after
+```
+
+## Data from the database
+
+We start as in part 4: `get_engine()` opens the database named in
+`P2P_DATABASE_URL`, or the SQLite file in the chapter folder, and
+`ensure_loaded(engine)` loads the simulated data if it is not there yet.
+The first line asks the model library to use one thread, so the run time
+stays steady on a busy machine.
+
+```{python}
+import os
+os.environ.setdefault("OMP_NUM_THREADS", "1")   # steady run time on a busy machine
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.sample_data import unspsc_codes
+from erp_p2p.charts import use_book_style, BLUE, NAVY, AMBER, RED, GREY
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+
+engine = get_engine()
+ensure_loaded(engine)
+print(engine.dialect.name)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The tables come from
+the simulation of @sec-ch17. It plays out the business rules of a
+hospital network week by week, from 2019 to 2022. Each supplier has a
+normal lead time. In each COVID wave its deliveries get slower, and the
+overseas PPE supplier slows down again in the shipping crisis of late
+2021. A random factor makes every delivery a little different, as trucks
+and ports are in real life. Real ERP data has the same documents and the
+same columns, so every query and model in this chapter works on real
+data too. But real delays have many more causes than our simulation, and
+we come back to what that means at the end of the chapter.
+:::
+
+As in @sec-ch20, a small helper turns date columns into pandas
+datetimes, because Postgres returns dates as timestamps and SQLite as
+text.
+
+```{python}
+def sql(text, **params):
+    """Run a query; turn every date column into a pandas datetime."""
+    df = query(engine, text, **params)
+    for col in df.columns:
+        if col.endswith("_date") or col in ("week", "first_receipt"):
+            df[col] = pd.to_datetime(df[col])
+    return df
+```
+
+One query gives us one row per PO line, with the facts of the PO, the
+item and its first receipt. The subquery finds the earliest receipt date
+of each PO with `MIN`. The UNSPSC **family** is the first four digits of
+the item's 8-digit UNSPSC code, padded with zeros to eight digits, the
+way the official code list writes it (@sec-ch06). `substr` and the `||`
+operator, which joins two pieces of text, work the same on SQLite and on
+Postgres.
+
+```{python}
+po = sql("""
+    SELECT h.po_id, h.po_date, h.supplier_id, l.item_id, i.description,
+           i.category, substr(CAST(i.unspsc AS TEXT), 1, 4) || '0000' AS family,
+           i.critical, l.location, l.qty, l.unit_price, l.amount,
+           i.standard_cost, r.first_receipt
+      FROM po_header h
+      JOIN po_line l ON l.po_id = h.po_id
+      JOIN items i ON i.item_id = l.item_id
+      LEFT JOIN (SELECT po_id, MIN(receipt_date) AS first_receipt
+                   FROM receipt_header GROUP BY po_id) r ON r.po_id = h.po_id
+""")
+po = po.sort_values(["po_date", "po_id"]).reset_index(drop=True)
+print(len(po), "PO lines;", po.first_receipt.isna().sum(), "with no receipt yet")
+po[["po_id", "po_date", "supplier_id", "item_id", "family", "amount", "first_receipt"]].head(3)
+```
+
+Every PO in our data has one line, so a PO and a PO line are the same
+thing here. In a real ERP the model would work on lines, as this query
+already does.
+
+The `items` table has the UNSPSC code but not the family title. The
+function `unspsc_codes()` from the package holds the real titles of all
+codes our items use, at every level. We map the family codes to titles
+and count the items in each family.
+
+```{python}
+codes = unspsc_codes().set_index("code").title
+po["family_title"] = po.family.map(codes)
+po.groupby(["family", "family_title"]).item_id.nunique().rename("items").reset_index()
+```
+
+Our 33 items fall into 14 families. A family is not our `category`
+column. The category is a local grouping, such as "PPE". The family is a
+public standard. "Medical apparel and textiles" holds gloves, masks and
+gowns from three different suppliers, while N95 respirators sit in
+"Personal safety and protection". This matters when we ask which
+families are late.
+
+### The label: late or on time
+
+We use exactly the rule of @sec-ch20, so that the late rate in this
+chapter is the same number as the late rate in part 4. A PO is late
+when its first delivery takes more than 1.5 times the supplier's normal
+lead time, and the normal lead time is the median of the supplier's
+2019 lead times:
+
+$$
+\text{late}_j = \mathbf{1}\left[ L_j > 1.5 \times \tilde{L}_{s(j)} \right]
+$$
+
+- $\text{late}_j$ is 1 if PO $j$ was late and 0 if it was on time.
+- $\mathbf{1}[\cdot]$ is 1 when the statement inside is true and 0 when it is false.
+- $L_j$ is the lead time of PO $j$: days from the PO date to the first receipt.
+- $s(j)$ is the supplier of PO $j$.
+- $\tilde{L}_{s}$ is the normal lead time of supplier $s$: its 2019 median.
+
+One written rule across chapters is not a detail. If the dashboard,
+the scorecard and the model each used their own idea of "late", their
+numbers would never agree.
+
+```{python}
+po["lead_days"] = (po.first_receipt - po.po_date).dt.days
+normal = po[po.po_date.dt.year == 2019].groupby("supplier_id").lead_days.median()
+po["normal_days"] = po.supplier_id.map(normal)
+po["late"] = po.lead_days > 1.5 * po.normal_days
+po["deadline"] = po.po_date + pd.to_timedelta(1.5 * po.normal_days, unit="D")
+print("Normal lead time (days):", normal.to_dict())
+
+no_receipt = po[po.first_receipt.isna()]
+print("POs with no receipt were placed from", no_receipt.po_date.min().date(),
+      "to", no_receipt.po_date.max().date())
+po = po.dropna(subset=["first_receipt"]).copy()
+po["known_on"] = po[["first_receipt", "deadline"]].min(axis=1)
+print("Late rate by year:", po.groupby(po.po_date.dt.year).late.mean().round(3).to_dict())
+```
+
+The late rates are 4.7% in 2019, 29.7% in 2020, 24.0% in 2021 and 12.7%
+in 2022. These are the same numbers as in @sec-ch20, as they should be.
+
+The 28 POs with no receipt were all placed on 27 December 2022, the
+last PO date in the data. We do not know their label yet, so we drop
+them. A real system would score them, because they are the open orders
+the buyer cares about. Two new columns prepare the next steps.
+
+- `deadline` is the PO date plus 1.5 times the normal lead time. A PO
+  that has not arrived by its deadline is late, whatever happens next.
+- `known_on` is the day the label became known: the first receipt date
+  if the goods came before the deadline, or the deadline itself if they
+  did not. A late PO is known to be late on its deadline, long before
+  the goods arrive. We use this date to split the data fairly.
+
+::: {.callout-tip title="In the real world"}
+Strictly, a PO placed in January 2019 could not know the median lead
+time of all of 2019. The effect is tiny here, because our test period
+starts in 2021. A real ERP stores a promised date on each PO line, which
+the supplier confirms. Use it as the label when you have it: "late" then
+means "later than the supplier said".
+:::
+
+## Features known at PO time
+
+A good feature carries information about the label and is known at
+the moment of prediction. Each one below has a reason a buyer would
+understand.
+
+| Feature | What it is | Why it may predict late |
+|---|---|---|
+| `supplier_id` | The supplier | Some suppliers are slower or more fragile than others |
+| `category`, `family` | Our category and the UNSPSC family | Some kinds of goods were scarce in the pandemic |
+| `critical` | 1 if the item is critical | Critical items may get priority, or be the most scarce |
+| `location` | Where the goods go: DC1, or a hospital for equipment | Equipment goes straight to a hospital |
+| `log_amount` | The PO value, on a log scale | Large orders can be harder to fill |
+| `price_ratio` | PO price divided by the item's standard cost | A high price is a sign of a tight market |
+| `month` | Month of the PO date | Seasons, holidays |
+| `sup_late_rate` | Share of the supplier's last ten deliveries that were late | Recent behaviour predicts the near future |
+| `sup_median_lead` | Median lead time of those ten deliveries | The same, in days |
+| `open_pos` | The supplier's POs still waiting on the PO date | A full order book means a busy supplier |
+| `late_open` | Of those, how many are already past their deadline | The supplier is late right now |
+| `demand_index` | Network demand from material requests, last four weeks | A demand surge strains every supplier |
+
+On a **log scale**, $\log_{10}(1{,}000) = 3$ and
+$\log_{10}(100{,}000) = 5$, so a few huge orders do not dominate. The
+first features come straight from the PO and the item master. The last
+five summarise the past, and need care.
+
+### Recent supplier performance, without leakage
+
+If Bluewater was late on its last ten orders, the next one is probably
+late too. But which "last ten orders"? The tempting answer is the last
+ten POs *placed* before this one. That is wrong. On the PO date, many of
+them have not arrived, and their late flag needs receipt dates that lie
+in the future. This is **data leakage**: information from after the
+moment of prediction slips into a feature. The model looks smart in
+testing and fails in real use, where that information does not exist.
+
+The honest answer is the last ten deliveries that *arrived* before the
+PO date. pandas has a tool for this "latest known value" join:
+`merge_asof`. It joins each row to the last row of another table with an
+earlier date, within groups. We build a history table of arrived POs,
+sorted by arrival date, with a rolling late rate and median lead time
+over each supplier's last ten arrivals. Each PO then picks its
+supplier's latest history row from before its PO date.
+
+```{python}
+history = (po.sort_values("first_receipt")
+             [["supplier_id", "first_receipt", "late", "lead_days"]].copy())
+by_sup = history.groupby("supplier_id")
+history["sup_late_rate"] = by_sup.late.transform(
+    lambda s: s.astype(float).rolling(10, min_periods=3).mean())
+history["sup_median_lead"] = by_sup.lead_days.transform(
+    lambda s: s.rolling(10, min_periods=3).median())
+
+po = pd.merge_asof(
+    po.sort_values("po_date"),
+    history.drop(columns=["late", "lead_days"]).rename(columns={"first_receipt": "seen_on"}),
+    left_on="po_date", right_on="seen_on", by="supplier_id",
+    allow_exact_matches=False)
+cols = ["po_id", "po_date", "supplier_id", "seen_on", "sup_late_rate", "sup_median_lead"]
+po[cols][(po.supplier_id == "SUP-0105") & po.po_date.between("2020-03-01", "2020-05-31")].iloc[::4]
+```
+
+`min_periods=3` asks for at least three arrivals before a rate exists.
+`allow_exact_matches=False` means "strictly before": a delivery on the
+PO date itself is not used, because its receipt may be posted after the
+PO goes out. The `seen_on` column shows the last arrival each PO could
+see. For Bluewater in spring 2020, the recent late rate goes from 0.2 on
+3 March to 0.5 a week later and 1.0 by 31 March. The median lead time of
+those deliveries climbs from 14.5 days to 36 days by May.
+
+Honest features have a cost: they lag.
+
+```{python}
+#| label: fig-feature-lag
+#| fig-cap: "Bluewater PPE Imports. Bars: the share of POs placed each month that turned out late (known only later). Line: the recent late rate the buyer could see on each PO date, from the last ten deliveries that had already arrived. Gaps in the line are months with no Bluewater POs. The line follows the bars, but it trails them by several weeks when a wave starts."
+blue = po[po.supplier_id == "SUP-0105"]
+monthly = blue.groupby(pd.Grouper(key="po_date", freq="MS")).agg(
+    actual=("late", "mean"), feature=("sup_late_rate", "mean"))
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.bar(monthly.index, monthly.actual * 100, width=25, color=GREY, alpha=0.6,
+       label="Late share of POs placed that month (hindsight)")
+ax.plot(monthly.index, monthly.feature * 100, color=RED, lw=2,
+        label="Recent late rate known on the PO date")
+ax.set_ylabel("Percent of POs")
+ax.set_title("Bluewater PPE Imports: what the buyer knew, and what happened")
+ax.legend(fontsize=8, loc="upper left")
+plt.show()
+```
+
+In February 2020 the bars are already high, but the line is still near
+zero: the deliveries that have arrived were ordered before the wave. The
+same lag shows at the start of the shipping crisis in 2021. So we add
+features that react faster.
+
+### The supplier's open backlog
+
+Late deliveries enter the history only when they arrive. Until then
+they sit in the supplier's open order book, the freshest signal we have.
+On each PO date we count the supplier's earlier POs with no receipt yet
+(`open_pos`), and those of them already past their deadline
+(`late_open`), which are known to be late today. The function compares
+every PO of a supplier with every other at once, with NumPy
+**broadcasting**: a column of dates against a row of dates gives a
+square table of true and false values, one cell per pair.
+
+```{python}
+def open_backlog(g):
+    """For each PO of one supplier: its other POs still waiting on the PO date."""
+    t = g.po_date.to_numpy()[:, None]
+    placed = g.po_date.to_numpy()[None, :]
+    arrived = g.first_receipt.to_numpy()[None, :]
+    due = g.deadline.to_numpy()[None, :]
+    waiting = (placed < t) & (arrived >= t)
+    return pd.DataFrame({"open_pos": waiting.sum(axis=1),
+                         "late_open": (waiting & (due < t)).sum(axis=1)}, index=g.index)
+
+po = po.join(po.groupby("supplier_id", group_keys=False)
+               [["po_date", "first_receipt", "deadline"]].apply(open_backlog))
+po.groupby("supplier_id")[["open_pos", "late_open"]].max()
+```
+
+Most suppliers never have more than a handful of POs waiting. Bluewater
+had up to 29 open POs at one time, and up to 22 already past their
+deadline.
+
+### Network demand
+
+The waves hit every supplier at once. We measure the pressure with the
+material service requests (MSRs) that departments send to DC1
+(@sec-ch08). Each item's weekly requested quantity is divided by its
+average 2019 week, then we average over items and smooth over four
+weeks. This **demand index** is 1 in a normal week and 2 at twice the
+normal demand.
+
+```{python}
+msr = sql("""
+    SELECT h.msr_date, l.item_id, SUM(l.qty) AS qty
+      FROM msr_header h JOIN msr_line l ON l.msr_id = h.msr_id
+     GROUP BY h.msr_date, l.item_id
+""")
+msr["week"] = msr.msr_date - pd.to_timedelta(msr.msr_date.dt.day_of_week, unit="D")
+weekly = msr.groupby(["week", "item_id"]).qty.sum().unstack(fill_value=0)
+demand = (weekly / weekly.loc["2019"].mean()).mean(axis=1)
+demand = demand.rolling(4).mean().dropna().rename("demand_index").reset_index()
+demand["known_from"] = demand.week + pd.Timedelta(days=7)
+po = pd.merge_asof(po.sort_values("po_date"), demand[["known_from", "demand_index"]],
+                   left_on="po_date", right_on="known_from")
+print(demand.set_index("week").demand_index.agg(["min", "median", "max", "idxmax"]))
+```
+
+The median is close to 1, and the index peaks near 6 in the four weeks
+up to 30 March 2020, the panic buying of the first wave (@sec-ch17). A
+week of requests is complete only when it is over, so `known_from` lets
+a PO use a week from the following Monday on.
+
+### The last features and the missing values
+
+Three simple features finish the list.
+
+```{python}
+po["month"] = po.po_date.dt.month
+po["log_amount"] = np.log10(po.amount)
+po["price_ratio"] = (po.unit_price / po.standard_cost).round(3)
+
+categorical = ["supplier_id", "category", "family", "location"]
+numeric = ["critical", "log_amount", "price_ratio", "month", "sup_late_rate",
+           "sup_median_lead", "open_pos", "late_open", "demand_index"]
+features = categorical + numeric
+po[features].isna().sum()[lambda s: s > 0]
+```
+
+The supplier history is missing for 36 early POs, before three
+deliveries had arrived, and the demand index for 98 POs in the first
+weeks of 2019. All are in the training period, and the model pipeline
+fills them in.
+
+## Splitting by time
+
+A model must be judged on data it has never seen, so we split the POs
+into a **training set** to learn from and a **test set** to measure
+with. A random split is a mistake here. It puts a PO from 14 April 2020
+in the test set and its neighbours from 13 and 15 April in training, so
+the model "predicts" a wave it has already seen. In real use it is
+always asked about next week. A random split leaks the future.
+
+So we split by time, at 1 July 2021. The test set holds every PO placed
+on or after the cutoff. A training PO must also have a known label on
+the cutoff date: a PO placed on 28 June whose goods arrive on 10 July
+has no label yet on 1 July. That is what `known_on` is for.
+
+```{python}
+CUTOFF = pd.Timestamp("2021-07-01")
+train = po[po.known_on < CUTOFF]
+test = po[po.po_date >= CUTOFF]
+gap = po[(po.po_date < CUTOFF) & (po.known_on >= CUTOFF)]
+print(f"train: {len(train):,} POs, {train.po_date.min().date()} to {train.po_date.max().date()},"
+      f" late rate {train.late.mean():.3f}")
+print(f"test:  {len(test):,} POs, {test.po_date.min().date()} to {test.po_date.max().date()},"
+      f" late rate {test.late.mean():.3f}")
+print(f"left out: {len(gap)} POs placed before the cutoff whose outcome came after it")
+X_train, y_train = train[features], train.late.astype(int)
+X_test, y_test = test[features], test.late.astype(int)
+```
+
+The training set has 3,184 POs and the test set 1,934. Only 27 POs fall
+in the gap. Both late rates are about 17%, a coincidence of the cutoff.
+
+```{python}
+#| label: fig-late-split
+#| fig-cap: "Share of POs placed each month that turned out late, by the rule of @sec-ch20. Models learn from the training months (blue) and are judged on the test months (amber), which they never see. The test period holds the shipping crisis and the winter wave of 2021 to 2022, then a calm year."
+by_month = po.groupby(pd.Grouper(key="po_date", freq="MS")).late.mean() * 100
+fig, ax = plt.subplots(figsize=(8, 3.2))
+ax.plot(by_month.index, by_month, color=NAVY, lw=2)
+ax.axvspan(po.po_date.min(), CUTOFF, color=BLUE, alpha=0.08, lw=0, label="Training period")
+ax.axvspan(CUTOFF, po.po_date.max(), color=AMBER, alpha=0.15, lw=0, label="Test period")
+ax.set_ylabel("Late POs (%)")
+ax.set_title("Late first deliveries by month of the PO")
+ax.legend(fontsize=8, loc="upper right")
+plt.show()
+```
+
+The test period is a fair exam: a peak the model must spot, and a calm
+stretch where it must not raise false alarms.
+
+## Baselines and metrics
+
+A **baseline** is the simplest prediction anyone could make without
+machine learning. A model that cannot beat it is not worth its cost. We
+use three.
+
+1. **Always on time.** Right more than eight times in ten, and useless:
+   it never warns.
+2. **The training late rate**, the same probability for every PO.
+3. **The supplier's recent late rate**, `sup_late_rate` itself. This is
+   a sensible buyer's rule: "late on 8 of the last 10, so 80% now".
+
+Four numbers compare them.
+
+**Precision and recall** judge the hard yes or no. Pick a threshold,
+say 0.5, and flag every PO whose probability is at or above it. Then:
+
+$$
+\text{precision} = \frac{TP}{TP + FP} \qquad \text{recall} = \frac{TP}{TP + FN}
+$$
+
+- $TP$ (true positives) is the number of flagged POs that were really late.
+- $FP$ (false positives) is the number of flagged POs that arrived on time.
+- $FN$ (false negatives) is the number of late POs that were not flagged.
+
+Precision answers "when the model raises a flag, how often is it
+right?". Recall answers "of all the late POs, how many did it catch?".
+Raising the threshold buys precision with recall.
+
+**ROC AUC** judges the ranking, without any threshold. Take one late PO
+and one on-time PO at random. The AUC is the chance that the model gives
+the late one the higher score:
+
+$$
+\text{AUC} = \frac{1}{n_1 n_0} \sum_{i \in \text{late}} \; \sum_{j \in \text{on time}}
+\mathbf{1}\left[ s_i > s_j \right]
+$$
+
+- $n_1$ and $n_0$ are the numbers of late and on-time POs.
+- $s_i$ is the model's score for PO $i$.
+- The double sum counts the pairs that the model orders correctly. A tie counts as half.
+
+An AUC of 0.5 is a coin toss, and 1.0 puts every late PO above every
+on-time PO. ROC (receiver operating characteristic) is an old name from
+radar engineering.
+
+**The Brier score** judges the probabilities themselves. It is the mean
+squared gap between the predicted probability and what happened:
+
+$$
+\text{Brier} = \frac{1}{n} \sum_{i=1}^{n} \left( p_i - y_i \right)^2
+$$
+
+- $n$ is the number of POs.
+- $p_i$ is the predicted probability that PO $i$ is late.
+- $y_i$ is 1 if PO $i$ was late and 0 if not.
+
+Lower is better. Saying 0.9 for a PO that turns out late costs
+$(0.9 - 1)^2 = 0.01$. Saying 0.9 for a PO that arrives on time costs
+$(0.9 - 0)^2 = 0.81$. The Brier score punishes confident mistakes, so it
+is the right score when people act on the probability. The function
+`report` computes all four with scikit-learn.
+
+```{python}
+from sklearn.metrics import roc_auc_score, brier_score_loss, precision_score, recall_score
+
+def report(score, threshold=0.5):
+    score = np.asarray(score, dtype=float)
+    flag = score >= threshold
+    return {"ROC AUC": roc_auc_score(y_test, score) if score.std() > 0 else 0.5,
+            "Brier": brier_score_loss(y_test, score),
+            "flagged": int(flag.sum()),
+            "precision": precision_score(y_test, flag, zero_division=0),
+            "recall": recall_score(y_test, flag)}
+
+train_rate = y_train.mean()
+scores = {"always on time": np.zeros(len(y_test)),
+          "training late rate": np.full(len(y_test), train_rate),
+          "supplier recent late rate": X_test.sup_late_rate.fillna(train_rate)}
+pd.DataFrame({name: report(s) for name, s in scores.items()}).T.round(3)
+```
+
+The flat baselines cannot rank, so their AUC is 0.5. Always predicting
+0 has a Brier score of 0.170, the test late rate. The training rate
+scores 0.141: an honest average beats false certainty. The supplier's
+recent late rate is a real baseline, with an AUC of 0.781 and a Brier
+score of 0.115. At 0.5 it flags 189 POs, about 60% of them really late,
+and catches about a third of all late POs.
+
+Here is the leaky feature from earlier, in numbers.
+
+```{python}
+leaky = (po.sort_values(["po_date", "po_id"]).groupby("supplier_id").late
+           .transform(lambda s: s.astype(float).shift(1).rolling(10, min_periods=3).mean())
+           .reindex(po.index))
+in_test = po.po_date >= CUTOFF
+print("AUC, late rate of the last 10 POs PLACED (leaky):  ",
+      round(roc_auc_score(po.late[in_test], leaky[in_test].fillna(train_rate)), 3))
+print("AUC, late rate of the last 10 POs ARRIVED (honest):",
+      round(roc_auc_score(po.late[in_test], po.sup_late_rate[in_test].fillna(train_rate)), 3))
+```
+
+The leaky version scores 0.801, the honest one 0.781. It looks better
+because it knows the fate of orders still on the water. Promise buyers
+0.80 with it, and the model delivers less in production. Leakage shows
+up as results that are a little too good.
+
+## Two models
+
+Both models are standard scikit-learn tools. Book 1 (General Ledger
+from Scratch) explains the ideas in its machine learning part.
+
+### Logistic regression
+
+**Logistic regression** adds up the features, each multiplied by a
+weight, and squeezes the sum into a probability between 0 and 1:
+
+$$
+p = \frac{1}{1 + e^{-z}}, \qquad z = b_0 + b_1 x_1 + b_2 x_2 + \dots + b_k x_k
+$$
+
+- $p$ is the predicted probability that the PO is late.
+- $x_1, \dots, x_k$ are the features of the PO, as numbers.
+- $b_0$ is the intercept and $b_1, \dots, b_k$ are the weights the model learns.
+- $z$ is the weighted sum, also called the log-odds.
+- $\frac{1}{1 + e^{-z}}$ is the **logistic function**. It turns any
+  number into a value between 0 and 1.
+
+In Python, with the fitted model below, `1 / (1 + np.exp(-z))` where
+`z = logit.decision_function(X)` gives the same numbers as
+`logit.predict_proba(X)[:, 1]`.
+
+Four features are text. **One-hot encoding** turns a text column into
+one 0/1 column per value: `supplier_id_SUP-0105` is 1 for Bluewater POs
+and 0 for the rest. For the numeric features, a `SimpleImputer` fills
+missing values with the training median, and a `StandardScaler`
+rescales each column to mean 0 and standard deviation 1. A
+**ColumnTransformer** applies different steps to different columns, and
+a **Pipeline** chains them with the model. The pipeline learns medians,
+scaling and categories from the training data only, one more guard
+against leakage.
+
+```{python}
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+
+prep = ColumnTransformer([
+    ("cat", OneHotEncoder(handle_unknown="ignore"), categorical),
+    ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
+])
+logit = Pipeline([("prep", prep), ("model", LogisticRegression(max_iter=2000))])
+logit.fit(X_train, y_train)
+print(logit.named_steps["prep"].get_feature_names_out()[:6])
+print(len(logit.named_steps["prep"].get_feature_names_out()), "columns after one-hot encoding")
+```
+
+Thirteen features become 41 columns. With `handle_unknown="ignore"`, a
+new supplier gets zeros in all supplier columns instead of an error.
+
+### Gradient boosting
+
+Logistic regression cannot easily learn rules such as "late only when
+demand is high *and* the supplier is overseas". **Gradient boosting**
+can. It builds many small decision trees, short lists of if-then
+questions, one after another, each correcting the mistakes of the trees
+before it. `HistGradientBoostingClassifier` handles missing values
+itself and needs no scaling. Small trees (15 leaves), slow learning
+(0.05) and at least 30 POs per leaf keep it from memorising single
+orders. `random_state=25` fixes the result.
+
+```{python}
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+prep_tree = ColumnTransformer([
+    ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), categorical),
+    ("num", "passthrough", numeric),
+])
+boost = Pipeline([("prep", prep_tree),
+                  ("model", HistGradientBoostingClassifier(
+                      max_iter=200, learning_rate=0.05, max_leaf_nodes=15,
+                      min_samples_leaf=30, random_state=25))])
+boost.fit(X_train, y_train)
+
+scores["logistic regression"] = logit.predict_proba(X_test)[:, 1]
+scores["gradient boosting"] = boost.predict_proba(X_test)[:, 1]
+results = pd.DataFrame({name: report(s) for name, s in scores.items()}).T
+results.round(3)
+```
+
+Both models beat every baseline on every measure. The AUC rises from
+0.781 to 0.820 for logistic regression and 0.829 for gradient boosting.
+The Brier score falls from 0.115 to 0.097 and 0.092. At 0.5, gradient
+boosting flags 215 POs, about 74% really late, and catches 48% of all
+late POs. The gap between the two models is smaller than the gap to the
+supplier rule: a simple, transparent model gets most of the way.
+
+A quick check of the formulas by hand, with broadcasting again:
+
+```{python}
+s = scores["gradient boosting"]
+late_s, ontime_s = s[y_test.to_numpy() == 1], s[y_test.to_numpy() == 0]
+pairs = (late_s[:, None] > ontime_s[None, :]) + 0.5 * (late_s[:, None] == ontime_s[None, :])
+print(f"AUC by hand: {pairs.mean():.3f}   Brier by hand: {np.mean((s - y_test) ** 2):.3f}")
+z = logit.decision_function(X_test)
+print("Logistic function gives predict_proba:",
+      np.allclose(1 / (1 + np.exp(-z)), scores["logistic regression"]))
+```
+
+Both numbers match the table, and the logistic formula gives exactly
+the probabilities of `predict_proba`.
+
+```{python}
+#| label: fig-roc
+#| fig-cap: "ROC curves on the test period. Each curve shows, for every possible threshold, the share of late POs caught (up) against the share of on-time POs wrongly flagged (right). The grey diagonal is a coin toss. Both models sit above the supplier's recent late rate, and gradient boosting is a little above logistic regression."
+from sklearn.metrics import roc_curve
+fig, ax = plt.subplots(figsize=(5.2, 4.6))
+for name, color in [("supplier recent late rate", GREY), ("logistic regression", BLUE),
+                    ("gradient boosting", RED)]:
+    fpr, tpr, _ = roc_curve(y_test, scores[name])
+    ax.plot(fpr, tpr, color=color, lw=2, label=f"{name} (AUC {results.loc[name, 'ROC AUC']:.2f})")
+ax.plot([0, 1], [0, 1], color=GREY, ls=":", lw=1)
+ax.set_xlabel("False positive rate (on-time POs flagged)")
+ax.set_ylabel("True positive rate (late POs caught)")
+ax.set_title("ROC curves, test period")
+ax.legend(fontsize=8, loc="lower right")
+plt.show()
+```
+
+As the threshold drops from the bottom left, the curve moves up for
+each late PO flagged and right for each on-time PO flagged. A good model
+climbs steeply first. The supplier rule has corners: in the test period
+its score takes only eleven values (0, 0.1, ..., 1.0).
+
+### Choosing a threshold
+
+The threshold is a business choice: how many calls can the buyer make
+in a week?
+
+```{python}
+p_late = scores["gradient boosting"]
+rows = []
+for t in [0.2, 0.35, 0.5, 0.7]:
+    flag = p_late >= t
+    rows.append({"threshold": t, "POs flagged": int(flag.sum()),
+                 "per week": flag.sum() / test.po_date.dt.to_period("W").nunique(),
+                 "precision": precision_score(y_test, flag), "recall": recall_score(y_test, flag)})
+pd.DataFrame(rows).round(2)
+```
+
+At 0.2, about five flags a week catch two thirds of the late POs, but
+only about half the flags are real. At 0.7, fewer than two flags a week
+are 84% right, but two late POs in three go unflagged. A sensible policy
+expedites above 0.7 and watches the POs between 0.35 and 0.7.
+
+### Can the buyer trust the probability?
+
+A buyer who reads "70% likely late" will act on it. Of all POs that
+get 70%, about 70 in 100 should really be late. A model with this
+property is **calibrated**. A **reliability curve** checks it: sort the
+test POs by probability into ten equal groups, and plot each group's
+average prediction against its actual late share.
+
+```{python}
+#| label: fig-calibration
+#| fig-cap: "Reliability curve on the test period. We sort the test POs by predicted probability into ten groups of equal size and plot the average prediction of each group against the share that was really late. A perfectly calibrated model lies on the dotted diagonal. Both models stay close to it, so a 30% from the model means about 30 late POs in 100."
+from sklearn.calibration import calibration_curve
+fig, ax = plt.subplots(figsize=(5.2, 4.6))
+for name, color in [("logistic regression", BLUE), ("gradient boosting", RED)]:
+    actual, predicted = calibration_curve(y_test, scores[name], n_bins=10, strategy="quantile")
+    ax.plot(predicted, actual, "o-", color=color, lw=2,
+            label=f"{name} (Brier {results.loc[name, 'Brier']:.3f})")
+ax.plot([0, 1], [0, 1], color=GREY, ls=":", lw=1, label="Perfect calibration")
+ax.set_xlabel("Average predicted probability of late")
+ax.set_ylabel("Share of POs that were late")
+ax.set_title("Reliability curve, test period")
+ax.legend(fontsize=8, loc="upper left")
+plt.show()
+```
+
+Most points crowd in the bottom left, because most POs are safe. The
+riskiest tenth sits near the top right. Both curves stay close to the
+diagonal. That is not guaranteed: a model trained on the pandemic could
+overstate the risk in a calm year. Ours does not, because the demand
+index and the open backlog tell it when the pressure is gone.
+
+The **Brier skill score** makes the Brier score easier to read. It says
+how much of a reference forecast's error a model removes:
+
+$$
+\text{BSS} = 1 - \frac{\text{Brier}_{\text{model}}}{\text{Brier}_{\text{reference}}}
+$$
+
+- $\text{Brier}_{\text{model}}$ is the Brier score of the model.
+- $\text{Brier}_{\text{reference}}$ is the Brier score of the flat
+  training late rate.
+- 0 means no better than the reference, and 1 means perfect.
+
+```{python}
+brier_ref = results.loc["training late rate", "Brier"]
+for name in ["supplier recent late rate", "logistic regression", "gradient boosting"]:
+    skill = 1 - results.loc[name, "Brier"] / brier_ref
+    print(f"Brier skill score, {name}: {skill:.2f}")
+```
+
+The supplier rule removes 19% of the error of the flat guess, logistic
+regression 31% and gradient boosting 35%: about twice the value of the
+buyer's rule of thumb.
+
+## Which categories and families arrive late?
+
+The first edition of this book asked to predict the item categories,
+and the UNSPSC families, with extended delays. A model that scores every
+PO answers both. We average the predicted probabilities over the test
+period by group, and put the actual late share, the hindsight check,
+next to them.
+
+```{python}
+test = test.assign(p_late=p_late)
+by_category = (test.groupby("category")
+                   .agg(POs=("po_id", "count"), predicted=("p_late", "mean"), actual=("late", "mean"))
+                   .sort_values("predicted", ascending=False))
+by_category.round(3)
+```
+
+PPE tops the list, with an average predicted risk of 31.5% and an actual
+late share of 30.2%. Respiratory supplies, equipment and cleaning
+products follow, with predicted risks between 19% and 27%. Paper,
+medical-surgical supplies and pharmacy items sit between 8% and 9%,
+close to the calm level. The predictions match the actual shares within a few points for every
+category except equipment. Equipment has only 29 test POs, so one or two
+late ventilators move its share a lot.
+
+Now the same question by UNSPSC family.
+
+```{python}
+#| label: fig-family-risk
+#| fig-cap: "Predicted and actual late rate by UNSPSC family, test period (July 2021 to December 2022). Dots: the average probability the model gave the family's POs on the day they were placed. Bars: the share that really arrived late. Families are sorted by predicted risk. The number after each name is the count of test POs."
+fam = (test.groupby(["family", "family_title"])
+           .agg(POs=("po_id", "count"), predicted=("p_late", "mean"), actual=("late", "mean"))
+           .reset_index().sort_values("predicted"))
+labels = [f"{t[:38]} ({n})" for t, n in zip(fam.family_title, fam.POs)]
+fig, ax = plt.subplots(figsize=(8, 4.8))
+y = np.arange(len(fam))
+ax.barh(y, fam.actual * 100, color=GREY, alpha=0.6, label="Actual late share")
+ax.plot(fam.predicted * 100, y, "o", color=RED, ms=7, label="Average predicted probability")
+ax.set_yticks(y, labels, fontsize=8)
+ax.set_xlabel("Percent of POs")
+ax.set_title("Which UNSPSC families arrive late?")
+ax.legend(fontsize=8, loc="lower right")
+plt.tight_layout()
+plt.show()
+fam.sort_values("predicted", ascending=False).head(4).drop(columns="family").round(3)
+```
+
+"Personal safety and protection" leads with an average predicted risk
+of 52.4%, and an actual late share of 52.8%. This family holds only one
+item, the N95 respirator, from Bluewater. "Medical apparel and textiles"
+comes second at 29.4% predicted, then "Respiratory and anesthesia and
+resuscitation products" and "Janitorial equipment". Paper products are
+at the bottom. The dots sit close to the bars for every family with
+enough POs. "Medical facility products" has only six test POs, all
+wheelchairs, so its bar is noise.
+
+Look inside "Medical apparel and textiles", the largest family.
+
+```{python}
+apparel = test[test.family == "42130000"]
+(apparel.groupby(["supplier_id", "description"])
+        .agg(POs=("po_id", "count"), predicted=("p_late", "mean"), actual=("late", "mean"))
+        .round(3))
+```
+
+The four Bluewater items have predicted risks around 55% and actual
+late shares between 50% and 64%. The gowns and gloves from Harborview
+and Valley stay between about 8% and 14%. The family is not late. One
+supplier in it is.
+
+So the honest answer to the first edition's questions is: PPE,
+respiratory supplies, equipment and cleaning products, and the families
+that hold them. But
+the category or family is mostly a stand-in for the supplier and the
+moment in time. "Medical apparel is late" could send a team looking for
+new suppliers of every glove. The sharper message is that the overseas
+PPE supplier is late in a wave. Group by family to report. Look at the
+supplier to act.
+
+## Looking inside the model
+
+A buyer will ask why the model flags an order. Two tools help to answer.
+
+### Permutation importance
+
+**Permutation importance** shuffles one column of the test set, so it
+no longer matches its rows, and measures the AUC again. A big drop means
+the model relied on that feature. We repeat ten times and average. It
+works for any model.
+
+```{python}
+#| label: fig-ch25-importance
+#| fig-cap: "Permutation importance on the test period: how much the ROC AUC drops when we shuffle one feature and keep the rest. Longer bars matter more. The two models lean on different features to reach almost the same accuracy."
+from sklearn.inspection import permutation_importance
+imp = {}
+for name, model in [("logistic regression", logit), ("gradient boosting", boost)]:
+    r = permutation_importance(model, X_test, y_test, scoring="roc_auc",
+                               n_repeats=10, random_state=25)
+    imp[name] = pd.Series(r.importances_mean, index=features)
+imp = pd.DataFrame(imp).sort_values("gradient boosting")
+fig, ax = plt.subplots(figsize=(8, 4.2))
+y = np.arange(len(imp))
+ax.barh(y + 0.2, imp["gradient boosting"], height=0.4, color=RED, label="gradient boosting")
+ax.barh(y - 0.2, imp["logistic regression"], height=0.4, color=BLUE, label="logistic regression")
+ax.set_yticks(y, imp.index, fontsize=9)
+ax.set_xlabel("Drop in ROC AUC when the feature is shuffled")
+ax.set_title("Permutation importance, test period")
+ax.legend(fontsize=8, loc="lower right")
+plt.show()
+imp.round(3).sort_values("gradient boosting", ascending=False).head(5)
+```
+
+Gradient boosting relies mostly on the demand index: shuffling it drops
+the AUC by about 0.10, while the open backlog, the PO value and the
+recent lead time each move it by one or two hundredths. Logistic
+regression barely uses the demand index. It leans on the PO value and
+the open backlog, each worth about 0.05.
+
+Why would the PO value predict lateness? The order-up-to rule of
+@sec-ch16 raises its target when demand rises and recent lead times
+grow, so DC1 places big orders exactly when trouble has started.
+Importance tells you what the model uses, not what causes delay. And
+features stand in for each other: demand, PO value and backlog all rise
+in a wave, so a small bar does not always mean a useless feature.
+
+### Partial dependence
+
+**Partial dependence** shows *how* a feature matters. Set one feature to
+a fixed value for every test PO, keep the rest, average the predictions,
+and repeat over a range of values.
+
+```{python}
+#| label: fig-pdp
+#| fig-cap: "Partial dependence on the test period: the average predicted probability of late when we set one feature to a value for every PO and leave the rest as they are. Left: the supplier's recent late rate. Right: the network demand index, between its 5th and 95th percentile in the test period. The logistic curve is smooth by design. Gradient boosting draws steps."
+from sklearn.inspection import partial_dependence
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), sharey=True)
+for ax, feat, xlabel in [(axes[0], "sup_late_rate", "Supplier recent late rate"),
+                         (axes[1], "demand_index", "Network demand index (1 = normal 2019 week)")]:
+    for name, model, color in [("logistic regression", logit, BLUE),
+                               ("gradient boosting", boost, RED)]:
+        pdp = partial_dependence(model, X_test, [feat], grid_resolution=20)
+        ax.plot(pdp["grid_values"][0], pdp["average"][0] * 100, color=color, lw=2, label=name)
+    ax.set_xlabel(xlabel)
+axes[0].set_ylabel("Average predicted late (%)")
+axes[0].legend(fontsize=8)
+fig.suptitle("Partial dependence, test period", color=NAVY, fontweight="bold")
+plt.tight_layout()
+plt.show()
+```
+
+On the left, logistic regression's risk climbs steadily with the
+supplier's recent late rate, the shape a buyer expects. Gradient
+boosting's curve is almost flat: the recent late rate is a slow signal
+(@fig-feature-lag), and once other features say "wave" it adds little.
+On the right, gradient boosting's risk jumps as the demand index rises a
+little above 1, then levels off. A busy network is risky, and a very
+busy one is not much worse. The logistic line can only tilt. Use these
+curves as a sanity check: if risk ever fell as a supplier's late rate
+rose, something would be wrong.
+
+## From probability to action
+
+Back to the week of 4 January 2022. The model was trained on data up to
+June 2021 and has never seen this wave. On Monday, 10 January, the buyer
+looks at the POs of the past seven days, each with its probability from
+the day it was placed. The **risk value**, probability times PO value,
+is the dollar amount expected to arrive late. The last column shows what
+really happened, which the buyer could not see on Monday.
+
+```{python}
+AS_OF = pd.Timestamp("2022-01-10")
+new = test[(test.po_date < AS_OF) & (test.po_date >= AS_OF - pd.Timedelta(days=7))].copy()
+new["risk_value"] = (new.p_late * new.amount).round(0)
+cols = ["po_id", "supplier_id", "description", "amount", "p_late", "risk_value", "late"]
+risk_list = new.sort_values("p_late", ascending=False)[cols]
+print(f"{len(new)} new PO lines placed {new.po_date.min().date()} to {new.po_date.max().date()};"
+      f" {int(new.late.sum())} turned out late")
+(risk_list.head(12).rename(columns={"late": "late (hindsight)"}).style.hide(axis="index")
+ .format({"description": lambda s: s[:30], "amount": "${:,.0f}", "p_late": "{:.0%}",
+          "risk_value": "${:,.0f}"}))
+```
+
+Of 29 POs, 14 turned out late. At the top are five Bluewater orders for
+gloves, masks, gowns and N95 respirators, each at 98% or more and each
+worth tens of thousands of dollars. All five were late. Next come two
+Granite State orders near 70%, a transport ventilator, and four
+Clearbrook orders between 55% and 64%. Of the twelve POs shown, only the
+oxygen masks arrived on time.
+
+Now the rule-based list of @sec-ch20 on the same Monday: open PO lines
+from the last 90 days whose expected date (PO date plus normal lead
+time) has passed.
+
+```{python}
+expedite_sql = """
+    SELECT h.po_id, h.po_date, h.supplier_id, l.item_id, l.qty, l.unit_price,
+           COALESCE(r.received, 0) AS received
+      FROM po_header h
+      JOIN po_line l ON l.po_id = h.po_id
+      LEFT JOIN (SELECT rl.po_id, rl.po_line, SUM(rl.qty) AS received
+                   FROM receipt_line rl
+                   JOIN receipt_header rh ON rh.receipt_id = rl.receipt_id
+                  WHERE substr(CAST(rh.receipt_date AS TEXT), 1, 10) < :as_of
+                  GROUP BY rl.po_id, rl.po_line) r
+             ON r.po_id = l.po_id AND r.po_line = l.line_no
+     WHERE substr(CAST(h.po_date AS TEXT), 1, 10) < :as_of
+       AND substr(CAST(h.po_date AS TEXT), 1, 10) >= :since
+       AND l.qty > COALESCE(r.received, 0)
+"""
+since = (AS_OF - pd.Timedelta(days=90)).strftime("%Y-%m-%d")
+open_lines = sql(expedite_sql, as_of=AS_OF.strftime("%Y-%m-%d"), since=since)
+open_lines["expected"] = open_lines.po_date + pd.to_timedelta(
+    open_lines.supplier_id.map(normal), unit="D")
+rule_list = open_lines[open_lines.expected < AS_OF]
+value = ((rule_list.qty - rule_list.received) * rule_list.unit_price).sum()
+print(f"Rule list (ch20) on {AS_OF.date()}: {len(rule_list)} of {len(open_lines)} open lines,"
+      f" ${value:,.0f} open")
+```
+
+In a wave the rule list is long: 131 of 139 open lines, with about
+$905,000 still open. It lists everything already behind. How do the two
+lists treat the 29 new POs?
+
+```{python}
+on_rule = new.po_id.isin(rule_list.po_id)
+flagged = new.p_late >= 0.5
+blue_flag = flagged & (new.supplier_id == "SUP-0105")
+print("New POs that turned out late:", int(new.late.sum()))
+print(f"  on the rule list this Monday:    {int(on_rule.sum())} POs, {int((on_rule & new.late).sum())} late")
+print(f"  flagged by the model (p >= 0.5): {int(flagged.sum())} POs, {int((flagged & new.late).sum())} late,"
+      f" ${new[flagged].amount.sum():,.0f}")
+print(f"  of which Bluewater:              {int(blue_flag.sum())} POs, ${new[blue_flag].amount.sum():,.0f}")
+weekly_top5 = (test.sort_values("p_late", ascending=False)
+                   .groupby(test.po_date.dt.to_period("W")).head(5))
+print(f"Across the test period: late share of the weekly top 5 = {weekly_top5.late.mean():.2f},"
+      f" late share of all test POs = {test.late.mean():.2f}")
+```
+
+The rule list already holds 19 of the new POs, from suppliers with a
+normal lead time of three to five days, but only 7 of them turned out
+late. For a fast supplier, a few days past the median is noise. The
+model flags 13 POs worth about $594,000, and 11 were really late. The
+five Bluewater orders, about $426,000, would not reach the rule list
+until mid-January, since Bluewater's normal lead time is 12 days. The
+model flagged them on the day they went out.
+
+Across the whole test period, the weekly top five were late 31% of the
+time, against 17% for all test POs. That is the honest number: calm
+weeks have few late POs, and a top-five list must still name five. A
+threshold policy works better than a fixed list size. The two lists
+answer different questions.
+
+| List | Question | When a PO appears | Best for |
+|---|---|---|---|
+| Rule-based expediting list (@sec-ch20) | What is behind right now? | After its expected date passes | Chasing, short-closing, clean-up |
+| Risk-ranked list (this chapter) | What will be behind? | On the PO date | Acting early: expedite, split, warn |
+
+A buyer dashboard (@sec-ch22) would show both: a status from the rule
+and a "likely late" badge from the model.
+
+::: {.callout-warning title="Common mistakes"}
+- **Splitting at random.** A random split lets the model learn from the
+  same weeks it is tested on. Split by time, and drop training rows
+  whose label was not known at the cutoff.
+- **Building features from outcomes that were not known yet.** A
+  supplier's late rate must come from deliveries that had *arrived*
+  before the PO date, not from POs that had been *placed*. Check every
+  feature with one question: could the buyer see this on the PO date?
+- **Scaling or encoding before the split.** Put every step in a
+  `Pipeline`.
+- **Reporting only accuracy.** With 17% late POs, "always on time" is
+  83% accurate and useless. Use AUC for ranking, precision and recall
+  for flags, and the Brier score for probabilities.
+- **Trusting probabilities without checking calibration.** Draw the
+  reliability curve before anyone acts on a number.
+- **Reading importance as cause.** Big POs predict lateness because
+  planners order more when they see trouble.
+:::
+
+## The model learned the simulator
+
+Our data is simulated, with simple rules. In `simulate.py`,
+`SUPPLIER_PROFILE` gives every supplier a normal lead time, a multiplier
+for the peak of a wave, and a worst fill rate. A PO's lead time is the
+normal lead time, stretched by the wave strength in the week of the PO,
+times a random factor. Bluewater gets 40% slower again in the shipping
+crisis. That is all.
+
+So lateness depends on the supplier and the wave, and our features
+measure both: the supplier columns name the supplier, and the demand
+index follows the waves, because the same waves drive the material
+requests. No wonder gradient boosting leans on the demand index and is
+well calibrated. It has rediscovered the simulator's rules. That shows
+the method works. It is not a promise about real data.
+
+Real deliveries are late for many more reasons: a broken truck, a port
+strike, a failed quality audit, a supplier that serves another customer
+first. Many leave no trace in the ERP before the PO goes out. On real
+data, expect a lower AUC and a noisier reliability curve. The method
+stays the same: one written label rule, honest features, a time split,
+baselines, calibration and a hindsight check. Real systems also offer
+features our simulation lacks, such as confirmed promised dates,
+advance shipping notices and carrier tracking events.
+
+## Summary
+
+- Predicting late deliveries is a **binary classification** problem,
+  asked at one **moment of prediction**: the PO date. Every feature must
+  be known on that day.
+- We kept the label rule of @sec-ch20 (late = first delivery takes more
+  than 1.5 times the supplier's 2019 median lead time), so the numbers
+  agree across chapters.
+- The supplier's recent performance must come from deliveries that had
+  **arrived** before the PO date. `merge_asof` with
+  `allow_exact_matches=False` builds it without **leakage**. The leaky
+  version looked better in testing, which is exactly the danger.
+- We split by time and kept only training POs whose label was known at
+  the cutoff. Both models beat every baseline: AUC 0.820 and 0.829
+  against 0.781 for the supplier's recent late rate, and Brier skill
+  scores of 0.31 and 0.35 against 0.19.
+- The reliability curve showed that the probabilities are calibrated,
+  so a buyer can read them as real chances.
+- PPE, respiratory supplies, equipment and cleaning products, and the UNSPSC
+  families "Personal safety and protection" and "Medical apparel and
+  textiles", are predicted most delayed. Inside a family, the supplier
+  explains most of the difference.
+- A risk-ranked list warns on the PO date. The rule-based list of
+  @sec-ch20 shows what is already behind. A buyer needs both.
+
+## Try it yourself
+
+1. Move the cutoff to 1 January 2021, so that the winter wave of 2020 to
+   2021 is in the test set. Refit both models. How do the AUC and the
+   Brier skill score change? Does the reliability curve still hug the
+   diagonal?
+2. Drop the demand index from the features and refit gradient boosting.
+   Which feature becomes the most important? How much AUC do you lose?
+   Explain the result with the idea that features can stand in for each
+   other.
+3. Change the window of the supplier history from the last 10 arrivals
+   to the last 5 and the last 20. Which window gives the best AUC for
+   the "supplier recent late rate" baseline? Why might a short window
+   react faster but be noisier?
+4. Instead of a late flag, predict the number of days late,
+   $\max(0, L_j - 1.5 \tilde{L}_{s(j)})$, with
+   `HistGradientBoostingRegressor`. Rank the POs of the week of 4
+   January 2022 by expected days late times PO value, and compare the
+   list with the risk-value list of this chapter. (@sec-ch27 predicts
+   lead times directly.)
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Label | The answer the model learns to predict, here late or on time |
+| Feature | A fact the model uses to predict the label |
+| Moment of prediction | When the question is asked; features must be known then |
+| Data leakage | Information from after the moment of prediction that slips into the features or the training data |
+| Baseline | The simplest prediction anyone could make without a model, used as a yardstick |
+| Precision | Of the flagged cases, the share that were really positive |
+| Recall | Of the positive cases, the share that were flagged |
+| ROC AUC | The chance that a random late PO gets a higher score than a random on-time PO |
+| Brier score | The mean squared gap between predicted probabilities and what happened |
+| Calibration | Predicted probabilities that match real frequencies |
+| Logistic regression | A model that turns a weighted sum of features into a probability |
+| Gradient boosting | A model that adds up many small decision trees, each correcting the last |
+| Pipeline | Preparation steps and a model chained together, learning from training data only |
+| Permutation importance | How much a model's score drops when one feature is shuffled |
+| Partial dependence | How a model's average prediction moves as one feature changes |
+| Risk value | Probability of late times PO value: the dollars expected to arrive late |

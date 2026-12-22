@@ -1,0 +1,757 @@
+# Goods receipts and GR/IR {#sec-ch10}
+
+**In this chapter**
+
+- What happens at a receiving dock: count, inspect, accept or reject, and record.
+- Partial receipts and rejected quantities, and why a rejected box posts nothing.
+- The GR/IR clearing account in depth, with T-accounts for three common cases.
+- Perpetual inventory and the weighted average cost of an item.
+- The GR/IR open report, a reconciliation, and a first look at lead times.
+
+## A truck at the dock
+
+It is Tuesday, 17 March 2020. The Central Distribution Center (DC1) is a
+warehouse in Fresno. It stores supplies for every Cedar Valley Health
+hospital and clinic. At 7:40 in the morning a truck from Bluewater PPE
+Imports backs up to door 3 of the **receiving dock**. A receiving dock
+is the part of a warehouse where trucks unload and goods are checked in.
+
+Two weeks ago, the PPE buyer sent Bluewater purchase order PO-100512.
+It asked for 400 boxes of N95 respirators and 600 boxes of nitrile
+exam gloves. The order was placed before the pandemic surge, at the
+normal prices: $24.00 for a box of N95s and $8.90 for a box of gloves.
+
+The driver hands over a **packing slip**. A packing slip is the
+supplier's list of what is in this shipment. It names the PO number.
+The receiving clerk compares the slip with the order on the screen, and
+then counts what is really on the truck:
+
+- Only 150 boxes of N95 respirators. Bluewater says the rest is on
+  another truck. Every hospital in the country wants N95s this week.
+- All 600 boxes of exam gloves are there. But two cartons, with 10 boxes
+  each, are crushed. Several boxes inside are torn open. Torn boxes of
+  exam gloves are not clean any more. A hospital cannot use them.
+
+What does the clerk do now? What goes into the ERP? And what happens in
+the general ledger? This chapter answers those three questions. In
+@sec-ch09 we built the purchase order. Now the goods arrive.
+
+## What a goods receipt is
+
+A **goods receipt** (often just **receipt**, or **GR**) is the record
+that goods arrived and were checked. It always points to a purchase
+order line. It says how many units arrived, how many we accepted, and
+how many we rejected. In PeopleSoft it is a receiver, in SAP a goods
+receipt (movement type 101), in Oracle a receiving transaction. The idea
+is the same everywhere.
+
+The work at the dock has four steps:
+
+| Step | What the clerk does | Why it matters |
+|------|--------------------|----------------|
+| Count | Count cartons, then boxes, and compare with the packing slip | We only pay for what we really got |
+| Inspect | Look for damage, wrong items, wrong size, expired dates | A torn glove box is worthless in a clinic |
+| Accept or reject | Split the count into an accepted quantity and a rejected quantity | Only accepted goods become our stock |
+| Record | Enter the receipt against the PO line in the ERP | This creates the journal entry and updates stock |
+
+After recording, a warehouse worker does the **put-away**: moves the
+goods from the dock to their shelf or bin in DC1.
+
+Here is the whole dock process as a flowchart.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    A[Truck arrives at DC1 dock] --> B[Read PO number on packing slip]
+    B --> C{Open PO found?}
+    C -- No --> D[Hold the goods and call the buyer]
+    C -- Yes --> E[Count cartons and boxes]
+    E --> F[Inspect for damage, wrong item, expiry]
+    F --> G{Any damaged or wrong units?}
+    G -- No --> H[Accept full count]
+    G -- Yes --> I[Split into accepted and rejected]
+    I --> J[Rejected units go back to supplier]
+    H --> K[Record receipt against PO line]
+    I --> K
+    K --> L[ERP posts Dr inventory, Cr GR/IR]
+    K --> M[Put away on shelf in DC1]
+    K --> N[PO line open quantity goes down]
+```
+
+### Partial receipts
+
+A **partial receipt** is a receipt for less than the ordered quantity.
+It is normal. Suppliers split big orders across trucks, or ship what
+they have and send the rest later. In March 2020 partial receipts were
+everywhere.
+
+A partial receipt does not close the PO line. The line keeps an **open
+quantity**: ordered minus received. The PO status moves from `open` to
+`partially_received`. When the last unit arrives, it moves to
+`received`. If we decide we will never get the rest, a buyer
+**short-closes** the PO, as we saw in @sec-ch09.
+
+### Rejected quantity
+
+The two crushed cartons hold 20 boxes. The clerk accepts 580 boxes of
+gloves and rejects 20. In our module, a receipt line has two numbers:
+
+- `ReceiptLine.qty`: the quantity **accepted** into stock.
+- `ReceiptLine.qty_rejected`: the quantity **rejected** at the dock.
+
+A rejected box is never ours. It does not go on a shelf. It does not
+add to stock. It posts nothing in the ledger. We keep the number only
+as a record, because it tells us something about the supplier.
+
+The rejected boxes go back to the supplier. In most companies the
+supplier first gives a **return authorization** (often called an RMA,
+return merchandise authorization). This is a number that says "yes, send
+these back". The goods go back on the same truck or on a later pickup.
+The supplier then either ships 20 new boxes or agrees that the order is
+20 boxes short. In this book we describe returns in words only. A
+return of goods that were already accepted and posted is different. It
+needs a reversing entry, and large ERPs have a separate "return to
+vendor" document for it.
+
+Because the 20 boxes were not received, the PO line still shows 20
+boxes open. The buyer can wait for replacements or short-close the line.
+
+## The posting: Dr inventory, Cr GR/IR
+
+When the clerk records the receipt, the ERP posts a journal entry. A
+**journal entry** is a record in the general ledger with equal debits
+and credits (book 1, chapter 4). The receipt entry is:
+
+| Account | Debit | Credit |
+|---------|------:|-------:|
+| 1220 Inventory - Supplies (or an expense or asset account) | accepted qty x PO price | |
+| 2010 GR/IR Clearing | | accepted qty x PO price |
+
+Three points about this entry:
+
+1. **It uses the PO price.** The bill has not arrived. The PO price is
+   the best number we have. If the invoice price is different, the
+   difference goes to purchase price variance (account 6710) when the
+   invoice posts. @sec-ch11 and @sec-ch12 show this.
+2. **The debit depends on the item.** A stocked item goes to inventory
+   (1220, or 1230 for pharmacy). An item for direct use goes to an
+   expense account like 6750. Equipment, like a ventilator, goes to an
+   asset account (1500). The PO line already carries the account, so
+   the receipt only reads it. @sec-ch03 introduced this rule.
+3. **Only accepted units post.** Rejected units are worth zero to us.
+
+A reminder from book 1: a debit raises an asset like inventory. A credit
+raises a liability like GR/IR.
+
+## Receiving PO-100512 in Python
+
+We start with a fresh Cedar Valley Health from `new_cedar_valley()`. It
+has opening balances and all suppliers and items loaded.
+
+```{python}
+from datetime import date
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from erp_p2p import Receipt, SupplierInvoice, MaterialServiceRequest, to_frames
+from erp_p2p.sample_data import new_cedar_valley
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+gl, p2p = new_cedar_valley()
+
+COLS = ["entry_id", "date", "reference", "account", "account_name", "debit", "credit"]
+
+def show_entry(entry_id):
+    lines = gl.lines_frame()
+    return lines.loc[lines.entry_id == entry_id, COLS]
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and Bluewater PPE Imports are not real. The items
+and their normal prices come from `erp_p2p.sample_data`. The story
+follows what many US hospitals saw in March and April 2020: suppliers
+shipped N95 orders in pieces, damaged cartons were common because
+warehouses were overloaded, and the price of nitrile exam gloves roughly
+doubled within weeks. The April glove price of $18.40 in this chapter is
+made up, but it has the size of the real jump. Real ERP data has the
+same shape: a PO, several receipts per PO, accepted and rejected
+quantities, and a journal entry per receipt. So everything you learn
+here works on real data too.
+:::
+
+First the purchase order from early March. We create it directly with
+`create_po` and `add`, because the requisition step is not the point of
+this chapter (see @sec-ch08 and @sec-ch09). The account for each line
+comes from `p2p.account_for(item)`.
+
+```{python}
+po = p2p.create_po("PO-100512", date(2020, 3, 4), "SUP-0105", buyer="PPE buyer")
+for item_id, qty, price in [("ITM-20005", 400, 24.00),    # N95 respirators, box of 20
+                            ("ITM-20001", 600, 8.90)]:    # exam gloves, medium, box of 100
+    item = p2p.items[item_id]
+    po.add(item_id, qty, price, p2p.account_for(item), department="D410", location="DC1")
+
+for l in po.lines:
+    print(l.line_no, l.item_id, l.qty, "x", f"{l.unit_price:.2f}", "=", f"{l.amount:,}", "->", l.account)
+print("PO total", f"{po.total:,}", "| status", po.status)
+```
+
+Both lines go to account 1220, because N95s and exam gloves are stocked
+items. They wait in DC1 until a department asks for them.
+
+Now the receipt. Line 1 accepts 150 N95 boxes. Line 2 accepts 580
+glove boxes and rejects 20.
+
+```{python}
+rc1 = Receipt("RCV-50231", date(2020, 3, 17), po)
+rc1.add(po_line=1, qty=150)
+rc1.add(po_line=2, qty=580, qty_rejected=20)
+p2p.receive(rc1)
+
+for l in po.lines:
+    print(f"line {l.line_no} {l.item_id}: ordered {l.qty}, received {l.qty_received}, "
+          f"open {l.open_qty}")
+print("PO status:", po.status)
+```
+
+The PO is now `partially_received`. Line 1 has 250 boxes open, which
+is the second truck. Line 2 has 20 boxes open, which are the rejected
+boxes. Let us look at the journal entry.
+
+```{python}
+show_entry(rc1.entry_id)
+```
+
+The entry has four lines, two per PO line. The N95 line is
+150 x 24.00 = 3,600.00. The glove line is 580 x 8.90 = 5,162.00. The
+20 rejected boxes are not in the entry at all. The total is 8,762.00.
+
+The receipt line table keeps the rejected quantity as a fact. This is
+useful later: a supplier that often ships damaged goods is a risk, and
+chapter 25 uses data like this.
+
+```{python}
+to_frames(p2p)["receipt_line"]
+```
+
+## GR/IR in depth
+
+In @sec-ch03 we met **GR/IR** (goods received, invoice received). It is
+a **clearing account**: an account that should go back to zero when a
+process ends. GR/IR sits between the receipt and the invoice:
+
+- The receipt credits GR/IR: "we owe for these goods, but we have no
+  bill yet".
+- The invoice debits GR/IR and credits accounts payable: "here is the
+  bill, now it is a real debt to this supplier".
+
+Why not credit accounts payable at the receipt? Because accounts payable
+is a list of bills per supplier, with due dates. We cannot pay a bill we
+do not have. GR/IR keeps the debt in the ledger while we wait.
+
+Receipts and invoices do not always come in the same order or the same
+month. We look at three cases. Each case shows the GR/IR account as a
+**T-account**: debits on the left, credits on the right.
+
+### Case 1: receipt before invoice
+
+This is the normal case. Three days after the truck, on 20 March,
+Bluewater's bill BW-88213 arrives for exactly what we accepted: 150 N95
+boxes and 580 glove boxes.
+
+```{python}
+inv1 = SupplierInvoice("VCH-20451", "BW-88213", date(2020, 3, 20), po.supplier, po)
+inv1.add(po_line=1, qty=150, unit_price=24.00)
+inv1.add(po_line=2, qty=580, unit_price=8.90)
+p2p.enter_invoice(inv1)
+print(inv1.voucher_id, inv1.status, "| GR/IR", gl.balance("2010"), "| AP", gl.balance("2000"))
+```
+
+The three-way match passes, so the voucher posts at once. GR/IR is back
+to zero:
+
+| 2010 GR/IR (debit) | 2010 GR/IR (credit) |
+|---:|---:|
+| | 8,762.00 (RCV-50231, 17 Mar) |
+| 8,762.00 (VCH-20451, 20 Mar) | |
+| **Balance** | **0.00** |
+
+Between 17 March and 20 March, GR/IR had a credit balance of 8,762.00.
+That was true: we had the goods and owed for them, and no bill had come.
+
+### Case 2: invoice before receipt
+
+The second truck is late. Bluewater sends its electronic invoice
+BW-88390 for the other 250 N95 boxes on 26 March. The goods arrive on
+30 March. What happens to an invoice for goods we do not have?
+
+```{python}
+inv2 = SupplierInvoice("VCH-20467", "BW-88390", date(2020, 3, 26), po.supplier, po)
+inv2.add(po_line=1, qty=250, unit_price=24.00)
+p2p.enter_invoice(inv2)
+print(inv2.voucher_id, inv2.status)
+p2p.exceptions()[["voucher_id", "check", "detail", "amount"]]
+```
+
+The invoice does not post. It waits as a **match exception**: the
+quantity check fails because we were billed for 250 boxes and received
+none of them yet. Nothing moves in the ledger. GR/IR and accounts
+payable do not change. @sec-ch12 covers match exceptions and the work
+queue in detail.
+
+On 30 March the truck arrives with all 250 boxes, in good condition.
+
+```{python}
+rc2 = Receipt("RCV-50318", date(2020, 3, 30), po).add(po_line=1, qty=250)
+p2p.receive(rc2)
+print(inv2.voucher_id, inv2.status, "| GR/IR", gl.balance("2010"), "| PO", po.status)
+```
+
+The voucher is now `posted`. We did not touch it. Inside `receive`, the
+module looks for invoices in exception on the same PO and calls
+`rematch` on each one. The quantity check passes now, so the voucher
+posts automatically. This is how many ERPs work: a nightly or
+event-driven job re-runs the match after new receipts.
+
+| 2010 GR/IR (debit) | 2010 GR/IR (credit) |
+|---:|---:|
+| 6,000.00 (VCH-20467, dated 26 Mar) | 6,000.00 (RCV-50318, 30 Mar) |
+| **Balance** | **0.00** |
+
+One detail. The voucher keeps its own invoice date, 26 March, even
+though it posted on 30 March. So a report we run today for 28 March
+shows something odd:
+
+```{python}
+gl.balance("2010", as_of=date(2020, 3, 28))
+```
+
+The balance is negative. For a liability account, `balance` shows the
+credit side as positive, so a negative number is a debit balance. Looking
+back from today, the books for 28 March show a bill without the goods.
+This is exactly the "debit balance in GR/IR" that accountants look for.
+Some ERPs, like SAP, let a clerk post an invoice before the goods
+receipt. There, GR/IR really carries a debit balance until the goods
+arrive. Our module blocks the posting instead, as many ERPs do with a match
+hold. Both styles end with GR/IR at zero.
+
+The PO is still `partially_received`, because 20 glove boxes are open.
+
+### Case 3: receipt and invoice in different months
+
+This case matters most to accountants. To see it, we follow the gloves
+into April.
+
+First, the Emergency department at the Fresno hospital uses gloves fast.
+On 6 April it asks DC1 for 300 boxes with a material service request
+(@sec-ch08). Issuing them moves value from inventory to expense at
+average cost.
+
+```{python}
+msr = MaterialServiceRequest("MSR-70112", date(2020, 4, 6), department="D110",
+                             to_location="FRE", requester="ED nurse manager")
+msr.add("ITM-20001", 300)
+p2p.issue(msr)
+print("gloves on hand:", p2p.on_hand("ITM-20001"), "at", p2p.average_cost("ITM-20001"))
+```
+
+DC1 has 280 boxes left. The buyer orders 1,000 more on 14 April. The
+surge has changed the market. Bluewater now asks $18.40 per box, more
+than twice the March price. The truck arrives on 28 April. Bluewater's
+bill is dated 4 May.
+
+```{python}
+po2 = p2p.create_po("PO-100688", date(2020, 4, 14), "SUP-0105", buyer="PPE buyer")
+po2.add("ITM-20001", 1000, 18.40, p2p.account_for(p2p.items["ITM-20001"]),
+        department="D410", location="DC1")
+rc3 = Receipt("RCV-50402", date(2020, 4, 28), po2).add(po_line=1, qty=1000)
+p2p.receive(rc3)
+
+month_end = date(2020, 4, 30)
+print("GR/IR at", month_end, ":", f"{gl.balance('2010', month_end):,}")
+```
+
+On 30 April, the last day of the month, GR/IR has a credit balance of
+18,400.00. The gloves are on our shelf. They are in inventory. We owe
+Bluewater for them. But no bill exists yet.
+
+This is an **accrual**. An accrual records a cost or a debt in the
+month it really happened, even if the paper comes later. The rule
+behind it is the **matching principle**: costs belong to the period in
+which we got the goods or the service. The GR/IR balance at month end is
+the company's liability for **goods received not invoiced** (often
+written **GRNI**). Without it, the April balance sheet would show the
+gloves as an asset but would not show the debt for them.
+
+In many companies without a GR/IR account, accountants must guess this
+number every month end and post a manual accrual entry, then reverse it
+next month. GR/IR does the same job automatically, line by line, at the
+true PO price.
+
+| 2010 GR/IR (debit) | 2010 GR/IR (credit) |
+|---:|---:|
+| | 18,400.00 (RCV-50402, 28 Apr) |
+| **Balance 30 Apr** | **18,400.00 credit** |
+| 18,400.00 (VCH-20533, 4 May) | |
+| **Balance 4 May** | **0.00** |
+
+We post the May invoice a little later, after we look at the month-end
+reports.
+
+### The three cases side by side
+
+| Case | Order of events | GR/IR during the wait | What clears it |
+|------|-----------------|----------------------|----------------|
+| 1. Receipt before invoice | GR, then IR, same month | Credit: goods without bill | The invoice |
+| 2. Invoice before receipt | IR waits as exception, then GR | Zero in real time (debit if the ERP posts the invoice early) | The receipt, then automatic rematch |
+| 3. Different months | GR in April, IR in May | Credit at month end: the GRNI accrual | The invoice next month |
+
+## Perpetual inventory and weighted average cost
+
+Our module keeps **perpetual inventory**. Perpetual inventory means the
+system updates the quantity and value of each item with every receipt
+and every issue, in real time. The other method, **periodic
+inventory**, counts the shelves only at the end of a period and works
+out the cost from that. Hospitals with an ERP use perpetual inventory
+for stocked items, and still count the shelves now and then to find
+errors.
+
+What does one box of gloves cost now? We bought some at $8.90 and some
+at $18.40. Many hospitals use **weighted average cost**: every unit on
+the shelf has the same cost, the average of what we paid, weighted by
+quantity. After each receipt, the new average is:
+
+$$
+c_{new} = \frac{Q_{old}\, c_{old} + q\, p}{Q_{old} + q}
+$$
+
+where
+
+- $c_{new}$ is the new average cost per unit after the receipt,
+- $Q_{old}$ is the quantity on hand just before the receipt,
+- $c_{old}$ is the average cost per unit just before the receipt,
+- $q$ is the accepted quantity of the receipt,
+- $p$ is the unit price on the PO line.
+
+The top of the fraction is the total value: what the old stock was
+worth plus what the new goods cost. The bottom is the total quantity.
+An issue to a department does not change the average. It takes units
+out at the current average, so quantity and value drop together.
+
+The same formula in Python, for the April receipt:
+
+```{python}
+Q_old, c_old = 280, 8.90        # on hand after the ED issue
+q, p = 1000, 18.40              # receipt RCV-50402
+c_new = (Q_old * c_old + q * p) / (Q_old + q)
+print(f"by hand:  {c_new:.6f}")
+print(f"module:   {p2p.average_cost('ITM-20001')}")
+```
+
+The two agree: $16.32 per box (the exact value is 16.321875). Notice how
+much the cost moved. 280 cheap boxes and 1,000 expensive ones give an
+average much closer to the new price. From now on, every box issued to
+a department costs the department $16.32, not $8.90. A department budget
+built on last year's price breaks quickly. Chapter 28 looks at budget
+variance.
+
+Inside the module, `p2p.stock` keeps two numbers per item: the quantity
+and the total value. It never stores the average. `average_cost`
+divides value by quantity when we ask. This avoids rounding errors that
+grow over thousands of receipts and issues. Large ERPs do the same.
+
+Now the inventory report:
+
+```{python}
+inv_frame = p2p.inventory_frame()
+inv_frame
+```
+
+N95s: 400 boxes at $24.00. Gloves: 1,280 boxes at $16.32. The value
+column is the money we hold on shelves in DC1. It must equal the
+balance of account 1220 in the general ledger, because every receipt
+and every issue posted to 1220 with the same amount.
+
+```{python}
+sub_total = round(inv_frame.value.sum(), 2)
+gl_1220 = float(gl.balance("1220"))
+print(f"inventory_frame total: {sub_total:,.2f}")
+print(f"GL account 1220:       {gl_1220:,.2f}")
+print("equal:", sub_total == gl_1220)
+```
+
+The stock records and the ledger agree. This is the same idea as the
+subledgers in book 1, chapter 11: a detailed list on one side, one
+control account on the other, and their totals must match.
+
+Other cost methods exist. **FIFO** (first in, first out) issues the
+oldest units at their own price. **Standard cost** uses a fixed price
+per item and posts every difference to a variance account. Weighted
+average is the most common choice for hospital supplies, because it is
+simple and smooths price swings.
+
+## Month end: the GR/IR open report and reconcile
+
+On 30 April an accountant asks two questions. What is in GR/IR? And
+does the detail agree with the ledger?
+
+The **GR/IR open report** lists every PO line where the received
+quantity and the invoiced quantity differ. `gr_ir_open()` builds it.
+
+```{python}
+p2p.gr_ir_open()
+```
+
+One line: PO-100688, received 1,000, invoiced 0, open value 18,400.00.
+The 20 rejected glove boxes on PO-100512 are not here. They were never
+received, so they are not owed. They are only open quantity on the PO.
+
+Now the **reconciliation**. To reconcile means to check that two
+records of the same thing agree. `reconcile(as_of)` compares the
+subledger totals (open AP items and the GR/IR open report) with the
+general ledger control accounts.
+
+```{python}
+p2p.reconcile(month_end)
+```
+
+Accounts payable: the two March vouchers, 8,762.00 plus 6,000.00, not
+paid yet. GR/IR: 18,400.00. The difference column is zero for both
+lines. The books are clean for April.
+
+If the difference is not zero, someone posted to 2010 or 2000 by hand,
+outside procure to pay, or a document was changed after posting. Most
+companies forbid manual entries to these accounts for this reason.
+
+Now Bluewater's bill for the April gloves arrives, dated 4 May:
+
+```{python}
+inv3 = SupplierInvoice("VCH-20533", "BW-89102", date(2020, 5, 4), po2.supplier, po2)
+inv3.add(po_line=1, qty=1000, unit_price=18.40)
+p2p.enter_invoice(inv3)
+print(inv3.voucher_id, inv3.status, "| GR/IR", gl.balance("2010"))
+print("open GR/IR lines:", len(p2p.gr_ir_open()))
+```
+
+GR/IR is back to zero and the open report is empty.
+
+### GR/IR over time
+
+The chart below shows the GR/IR balance every day from March to mid
+May. We take the lines of account 2010 from `gl.lines_frame()`, sum
+them per day, and add them up over time.
+
+```{python}
+#| label: fig-ch10-grir-daily
+#| fig-cap: "GR/IR balance by day, March to May 2020. Above zero: goods received without a bill. Below zero: a bill dated before its goods arrived."
+lines = gl.lines_frame()
+g = lines[lines.account == "2010"].groupby("date")[["debit", "credit"]].sum()
+balance = (g.credit - g.debit).cumsum()          # credit balance shown as positive
+days = pd.date_range("2020-03-01", "2020-05-15")
+daily = balance.reindex(days, method="ffill").fillna(0)
+
+fig, ax = plt.subplots()
+ax.step(daily.index, daily.values, where="post", color=TEAL, linewidth=2)
+ax.axhline(0, color=GREY, linewidth=1)
+ax.axvline(pd.Timestamp("2020-04-30"), color=AMBER, linestyle="--", label="April month end")
+ax.set_title("GR/IR clearing (2010), daily balance")
+ax.set_xlabel("Date")
+ax.set_ylabel("Credit balance")
+money_axis(ax)
+ax.legend(loc="upper left")
+plt.show()
+```
+
+You can read all three cases in @fig-ch10-grir-daily. The first bump in
+March is case 1. The short dip below zero at the end of March is case 2,
+seen looking back. The big block across the April month end is case 3,
+the accrual.
+
+::: {.callout-warning title="Common mistakes"}
+**Receiving more than ordered.** A supplier ships 630 boxes on a PO for
+600. If the clerk records 630, we owe for 30 boxes nobody approved. Our
+module refuses it, like most ERPs:
+
+```{python}
+over = Receipt("RCV-50419", date(2020, 4, 2), po).add(po_line=2, qty=30)
+try:
+    p2p.receive(over)
+except ValueError as err:
+    print("Refused:", err)
+```
+
+The right answer is to reject the extra units, or ask the buyer to
+change the PO first (@sec-ch09). Some ERPs allow a small tolerance,
+like 5 percent, for goods sold by weight or length.
+
+**Receiving in the system before counting.** Under pressure, some docks
+type in the packing slip quantity and count later, or never. Then the
+receipt says 600 when the truck held 580, and the invoice for 600
+matches. The three-way match is only as good as the count behind the
+receipt.
+
+**Receiving at the wrong location.** The PO line says DC1, but a truck
+goes straight to the hospital in Fresno and someone receives it as DC1
+anyway. The ledger shows the boxes in DC1, while they sit in the
+hospital. DC1 then orders more, and the hospital runs out of shelf
+space. The receipt must record where the goods physically are.
+:::
+
+## Lead time: how long did we wait?
+
+The receipt date gives us one more useful number. **Lead time** is the
+number of days from the PO date to the receipt date:
+
+$$
+\text{lead time} = d_{receipt} - d_{po}
+$$
+
+where $d_{receipt}$ is the receipt date and $d_{po}$ is the purchase
+order date. In Python, subtracting two dates gives a `timedelta`, and
+`.days` gives the number of days.
+
+For PO-100512, the first truck came 13 days after the order and the
+second 26 days after:
+
+```{python}
+for rc in p2p.receipts.values():
+    print(rc.receipt_id, rc.po.po_id, (rc.receipt_date - rc.po.po_date).days, "days")
+```
+
+One PO is not enough to see a pattern. So we build a small set of POs
+in a separate Cedar Valley instance: three suppliers, one item each,
+an order every three weeks from January to May 2020. Each supplier has
+a normal lead time. During March and April the lead time stretches,
+most for the importer of PPE and least for the local distributor.
+
+```{python}
+import numpy as np
+rng = np.random.default_rng(10)
+gl_lt, p2p_lt = new_cedar_valley()
+
+ITEM_OF   = {"SUP-0105": "ITM-20005", "SUP-0101": "ITM-10001", "SUP-0102": "ITM-30004"}
+BASE_DAYS = {"SUP-0105": 6, "SUP-0101": 4, "SUP-0102": 3}       # a normal month
+SURGE     = {"SUP-0105": 3.0, "SUP-0101": 2.0, "SUP-0102": 1.4} # March and April 2020
+
+n = 0
+for d in pd.date_range("2020-01-06", "2020-05-25", freq="21D"):
+    in_surge = pd.Timestamp("2020-03-01") <= d < pd.Timestamp("2020-05-01")
+    for sup, item_id in ITEM_OF.items():
+        n += 1
+        item = p2p_lt.items[item_id]
+        po_lt = p2p_lt.create_po(f"PO-{101000 + n}", d.date(), sup)
+        po_lt.add(item_id, 50, item.standard_cost, p2p_lt.account_for(item), "D410", "DC1")
+        days = round(BASE_DAYS[sup] * (SURGE[sup] if in_surge else 1.0)) + int(rng.integers(0, 3))
+        p2p_lt.receive(Receipt(f"RCV-{60000 + n}", (d + pd.Timedelta(days=days)).date(), po_lt)
+                       .add(po_line=1, qty=50))
+print(len(p2p_lt.pos), "POs and", len(p2p_lt.receipts), "receipts")
+```
+
+Now we compute lead time per receipt from the flat tables. We join the
+receipt header to the PO header on `po_id`, then subtract the dates.
+
+```{python}
+f = to_frames(p2p_lt)
+lt = f["receipt_header"].merge(f["po_header"][["po_id", "po_date", "supplier_id"]], on="po_id")
+lt["lead_days"] = (pd.to_datetime(lt.receipt_date) - pd.to_datetime(lt.po_date)).dt.days
+names = {s.supplier_id: s.name for s in p2p_lt.suppliers.values()}
+lt["supplier"] = lt.supplier_id.map(names)
+lt[["receipt_id", "po_id", "supplier", "po_date", "receipt_date", "lead_days"]].head(6)
+```
+
+```{python}
+#| label: fig-ch10-lead-time
+#| fig-cap: "Lead time in days for each receipt, by PO date and supplier, January to May 2020. The shaded band is March and April 2020."
+fig, ax = plt.subplots()
+for (sup, grp), color in zip(lt.groupby("supplier"), [BLUE, TEAL, NAVY]):
+    ax.plot(pd.to_datetime(grp.po_date), grp.lead_days, marker="o", color=color, label=sup)
+ax.axvspan(pd.Timestamp("2020-03-01"), pd.Timestamp("2020-05-01"), color=AMBER, alpha=0.12)
+ax.set_title("Days from purchase order to receipt")
+ax.set_xlabel("PO date")
+ax.set_ylabel("Lead time (days)")
+ax.legend(loc="upper left")
+plt.show()
+```
+
+A small summary makes the change easy to read:
+
+```{python}
+lt["period"] = np.where(pd.to_datetime(lt.po_date).dt.month.isin([3, 4]), "Mar-Apr", "other")
+lt.pivot_table(index="supplier", columns="period", values="lead_days", aggfunc="mean").round(1)
+```
+
+During the surge, the PPE importer took almost three times as long. If
+the hospital still reorders as if delivery takes a week, the shelf is empty
+before the truck arrives. This is one answer to the question of the
+billion dollar toilet paper from @sec-ch01: the data to see the delay
+was in every receipt, but nobody looked at it in time. Chapter 20 turns
+this into a full delay and backlog analysis, and chapter 27 predicts
+lead times with machine learning.
+
+::: {.callout-tip title="In the real world"}
+Many ERPs also store a **promised date** or **due date** on each PO
+line. Comparing the receipt date with the promised date gives **on-time
+delivery**, a common supplier score. Docks also scan barcodes (GTINs,
+see @sec-ch06) instead of counting by hand, which makes the count
+faster and the item match exact.
+:::
+
+## Summary
+
+- A **goods receipt** records what arrived against a PO line. The dock
+  counts, inspects, accepts or rejects, and then records.
+- A **partial receipt** leaves an open quantity on the PO line. The PO
+  becomes `partially_received` until the rest comes or a buyer
+  short-closes it.
+- A **rejected quantity** (`ReceiptLine.qty_rejected`) is not added to
+  stock and posts nothing. The goods go back to the supplier.
+- The receipt posts Dr inventory (or expense, or asset) and Cr GR/IR, at
+  the PO price, for the accepted quantity only.
+- **GR/IR** waits between receipt and invoice. Receipt before invoice
+  gives a credit until the bill arrives. An invoice before the receipt
+  waits as a match exception, and `receive` rematches it automatically.
+  A receipt in one month and an invoice in the next leaves a credit at
+  month end: the accrual for goods received not invoiced.
+- **Perpetual inventory** updates quantity and value with every
+  receipt and issue. The **weighted average cost** after a receipt is
+  $(Q_{old} c_{old} + q p)/(Q_{old} + q)$.
+- `inventory_frame()` must equal the balance of account 1220.
+  `gr_ir_open()` lists what is in GR/IR, and `reconcile()` checks both
+  control accounts against the ledger.
+- **Lead time** is receipt date minus PO date. In spring 2020 it grew
+  fast, and the receipts showed it.
+
+## Try it yourself
+
+1. Bluewater sends 20 new glove boxes for PO-100512 on 9 April. Record a
+   receipt for them. What is the PO status now? What happens to the
+   average cost of `ITM-20001`, and why does it move only a little?
+2. Instead of waiting, short-close PO-100512 with `p2p.close_po`. Does
+   `gr_ir_open()` change? Explain why or why not.
+3. Enter Bluewater's May invoice at $18.90 per box instead of $18.40.
+   Does it match with the default tolerance? Look at `p2p.exceptions()`.
+   Which account would take the difference if it posted?
+4. Change `SURGE["SUP-0105"]` to 5.0 and run the lead time cells again.
+   How many days would a buyer need to order ahead in April to get N95s
+   in time?
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Receiving dock | The part of a warehouse where trucks unload and goods are checked in |
+| Packing slip | The supplier's list of what is in one shipment, with the PO number |
+| Goods receipt (GR) | The record that goods arrived and were counted, against a PO line |
+| Partial receipt | A receipt for less than the ordered quantity |
+| Open quantity | Ordered quantity minus received quantity on a PO line |
+| Rejected quantity | Units refused at the dock; not stock, no posting |
+| Return authorization (RMA) | The supplier's approval to send goods back |
+| Put-away | Moving received goods from the dock to their shelf |
+| GR/IR clearing | Account for goods received, invoice not yet received |
+| Accrual | A cost or debt recorded in the month it happened, before the paper arrives |
+| GRNI | Goods received not invoiced: the GR/IR balance at month end |
+| Perpetual inventory | Stock quantity and value updated with every receipt and issue |
+| Weighted average cost | Cost per unit equal to total value divided by total quantity |
+| Reconcile | Check that two records of the same thing agree |
+| Lead time | Days from the PO date to the receipt date |

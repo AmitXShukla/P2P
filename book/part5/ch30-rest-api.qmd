@@ -1,0 +1,1635 @@
+# A REST API for procure to pay {#sec-ch30}
+
+**In this chapter**
+
+- What a REST API is, and why every ERP needs one: supplier portals, mobile request apps, dashboards, punch-out catalogs and EDI gateways.
+- The four building blocks of a REST API: resources, verbs, status codes and JSON.
+- How to wrap our `erp_p2p` module in a FastAPI web service, with Pydantic models that check every request.
+- How to walk one N95 order through the whole procure to pay process with HTTP calls, and see the journal entries it posts.
+- How to add read-only analytics endpoints on the database of part 4, and why SQL parameters stop SQL injection.
+
+## A nurse, a phone and 400 boxes of N95s
+
+It is Monday, March 23, 2020. The intensive care unit (ICU) at North
+Ridge Hospital in Sacramento (SAC) is filling up. The charge nurse needs
+400 boxes of N95 respirators for the next two weeks, and has no time to
+walk to a computer and fill in an ERP screen.
+
+Many hospitals give their nurses a small **mobile app** for supply
+requests. The nurse picks the item, types the quantity and presses
+Send. Seconds later the request is in the ERP, waiting for the right
+manager to approve it.
+
+How does a phone app put a requisition into an ERP? Not by opening the
+ERP's database. That would let any bug in the app write anything into
+the books. The app talks to the ERP through an **API**, an application
+programming interface. An API is a set of rules that one program uses to
+ask another program to do something. The ERP decides what each request
+may do, checks it, and answers.
+
+The nurse's app is not the only program that needs this door. Around a
+procure to pay module there are many others:
+
+| Program | What it asks the ERP | Typical user |
+|---|---|---|
+| Supplier portal | "Which of my invoices are paid? When is the next payment?" | Bluewater PPE Imports' accounts receivable clerk |
+| Mobile request app | "Order 400 boxes of N95s for the SAC ICU." | A charge nurse |
+| Buyer dashboard (@sec-ch22) | "Which POs are late? Which invoices are stuck?" | A buyer at DC1 |
+| Punch-out catalog | "Here is the cart the user filled on our website." | A supplier's web shop |
+| EDI gateway | "Here are 300 invoices from our suppliers, in the EDI 810 format." | A translation service |
+| Scanner at the dock | "PO-103001 line 1: 300 boxes arrived." | A receiving clerk |
+
+A **supplier portal** is a website where suppliers check their own
+orders and payments, so they stop calling the accounts payable team. A
+**punch-out catalog** is a supplier's web shop that opens from inside
+the ERP; when the user finishes shopping, the cart comes back to the
+ERP as a requisition. **EDI** (electronic data interchange) is an older
+standard for sending business documents between companies. The EDI 850
+is a purchase order and the EDI 810 is an invoice.
+
+Each of these programs is written by a different team, often a
+different company, in a different language. The only thing they share
+is the API (@fig-ch30-clients). This last chapter builds one for
+Cedar Valley Health.
+
+```{mermaid}
+%%| label: fig-ch30-clients
+%%| fig-cap: "Many programs, one door. Every request to the procure to pay module passes through the API, which checks it before the module posts anything to the ledger."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    N["Nurse mobile app"] --> API
+    S["Supplier portal"] --> API
+    D["Buyer dashboards"] --> API
+    P["Punch-out catalog"] --> API
+    E["EDI gateway"] --> API
+    API["REST API: checks every request"] --> M["ProcureToPay module"]
+    M --> G["General ledger (book 1)"]
+    API --> R["Reporting database (part 4)"]
+```
+
+## REST in plain words
+
+There are many ways to build an API. The most common style on the web
+is **REST**, short for representational state transfer. The name is
+academic, but the idea is simple. A REST API has four building blocks.
+
+**1. Resources.** A **resource** is a thing the API knows about. In
+procure to pay the resources are the documents we built in part 2:
+requisitions, purchase orders, receipts, invoices and payments, plus the
+master data (items and suppliers). Each resource has an address called
+a **URL** (or path). A collection has a plural name, and one document
+adds its ID:
+
+```text
+/v1/purchase-orders              all purchase orders
+/v1/purchase-orders/PO-103001    one purchase order
+/v1/purchase-orders/PO-103001/receipts   the receipts of that PO
+```
+
+The `/v1` at the start is the **version** of the API. We come back to
+it at the end of the chapter.
+
+**2. Verbs.** The client says what it wants to do with an **HTTP
+method**, usually called a verb. HTTP is the protocol of the web, the
+same one your browser uses.
+
+| Verb | Meaning | Example in our API |
+|---|---|---|
+| `GET` | Read. Changes nothing. | `GET /v1/purchase-orders/PO-103001` |
+| `POST` | Create a new document, or start an action | `POST /v1/requisitions` |
+| `PUT` | Replace a whole resource | Not used: we never replace a document |
+| `PATCH` | Change part of a resource | A PO change order (an exercise) |
+| `DELETE` | Remove a resource | Never for a posted document |
+
+The last row matters for an ERP. Book 1 taught that we never delete a
+posted journal entry; we reverse it with a new one. The same rule holds
+for documents. A posted invoice is cancelled with a credit memo, not
+deleted. So our API has no `DELETE` at all.
+
+**3. Status codes.** Every answer starts with a three-digit **status
+code**. The first digit tells the client what kind of answer it is: 2
+means success, 4 means the client did something wrong, 5 means the
+server failed.
+
+| Code | Name | When our API sends it |
+|---|---|---|
+| 200 | OK | A read, or a payment request that was already done |
+| 201 | Created | A new requisition, PO, receipt, voucher or payment |
+| 403 | Forbidden | The approver's role may not approve this amount |
+| 404 | Not Found | No such item, PO or voucher |
+| 409 | Conflict | The request breaks a business rule: duplicate invoice, ID used twice, PO for an unapproved requisition |
+| 422 | Unprocessable Content | The data does not fit the rules: a bad date, a negative quantity |
+| 500 | Internal Server Error | A bug on the server |
+
+A good API uses codes the client can act on. A 422 tells the nurse's app
+to show the error next to the field. A 403 tells it to send the request
+to a person with a higher limit. A 409 on an invoice tells the EDI
+gateway not to send it again.
+
+**4. JSON.** The body of a request and of an answer is **JSON**
+(JavaScript Object Notation), a plain text format that looks almost
+exactly like a Python dict:
+
+```json
+{"req_id": "REQ-33001", "status": "submitted", "value": "9600.00"}
+```
+
+Notice that the money value is a **string**, `"9600.00"`, not a number.
+JSON numbers are floating point numbers in most languages. Book 1,
+chapter 4, showed why floats are wrong for money: `0.1 + 0.2` is not
+`0.3`. When money travels as a string, the client can read it into an
+exact decimal type. Dates travel as strings too, in the **ISO 8601**
+format `YYYY-MM-DD`, which sorts correctly as text and means the same
+thing in every country.
+
+A REST API is also **stateless**: each request carries everything the
+server needs, so any copy of the server can answer it.
+
+## The tools: FastAPI and Pydantic
+
+We build the API with **FastAPI**, a popular Python web framework.
+FastAPI does three jobs for us:
+
+- It turns an ordinary Python function into an **endpoint**, one verb on
+  one path, with a decorator like `@api.post("/requisitions")`.
+- It reads the JSON body into a **Pydantic model**, a class that
+  declares each field and its type. If the JSON does not fit the model,
+  FastAPI answers 422 before our code runs.
+- It writes an **OpenAPI** description of the whole API, a standard
+  JSON document that other teams can read to build their clients.
+
+The design rule of this chapter is simple: **the API adds no business
+logic of its own.** Approval limits, the three-way match, duplicate
+checks and payment rules all live in the `ProcureToPay` class from
+part 2. The API checks the shape of each request, calls the module, and
+turns the result (or the error) into JSON. So the desk clerk's screen
+and the nurse's app always follow the same rules.
+
+```{python}
+import json
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+import pandas as pd
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+from pydantic import BaseModel, ConfigDict, Field
+
+from erp_gl import money
+from erp_p2p import DuplicateInvoiceError, Receipt, Requisition, SupplierInvoice, match_invoice
+from erp_p2p.sample_data import new_cedar_valley, preferred_supplier
+from erp_p2p.charts import use_book_style, TEAL, NAVY, money_axis
+use_book_style()
+```
+
+`fastapi` and `httpx` are in the book's `requirements.txt`. `httpx` is
+the HTTP client that FastAPI's test client uses under the hood.
+
+### Master data: items and suppliers
+
+We start with the simplest resources. A response model lists the fields
+a client will see. It is a **contract**: we promise to send these
+fields with these types, and nothing else. The item's GTIN and
+accounts stay inside the ERP, because a nurse's app does not need them.
+
+```{python}
+class ItemOut(BaseModel):
+    item_id: str
+    description: str
+    uom: str
+    standard_cost: Decimal
+    category: str
+    stocked: bool
+    supplier_id: str                      # the preferred supplier
+
+class SupplierOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)   # read fields from a Supplier object
+    supplier_id: str
+    name: str
+    payment_terms_days: int
+    city: str
+    state: str
+    status: str
+```
+
+`standard_cost` is a `Decimal`. Pydantic writes a `Decimal` to JSON as
+a string, so `24.00` leaves the server as `"24.00"`. That is exactly the
+money rule from the last section, and we get it for free.
+
+`SupplierOut` has the setting `from_attributes=True`. It lets Pydantic
+read the fields straight from one of our `Supplier` dataclasses. The
+supplier's `tax_id` and `remit_to` are not in the model, so they never
+leave the server. Bank details are the first thing a fraudster looks for
+(@sec-ch07).
+
+Now the endpoints. Each group of endpoints lives in a small function
+that receives an `APIRouter` and the `ProcureToPay` object. An
+**APIRouter** is a container of endpoints that we later plug into the
+app under the `/v1` prefix.
+
+```{python}
+def find(table: dict, key: str, what: str):
+    """Look up a document or master record, or answer 404 Not Found."""
+    if key not in table:
+        raise HTTPException(status_code=404, detail=f"{what} {key} not found.")
+    return table[key]
+
+def add_master_data_routes(api: APIRouter, p2p) -> None:
+    preferred = preferred_supplier()
+
+    def item_out(it) -> ItemOut:
+        return ItemOut(item_id=it.item_id, description=it.description, uom=it.uom,
+                       standard_cost=it.standard_cost, category=it.category,
+                       stocked=it.stocked, supplier_id=preferred[it.item_id])
+
+    @api.get("/items", response_model=list[ItemOut], tags=["master data"])
+    def list_items(category: str | None = None):
+        return [item_out(it) for it in p2p.items.values()
+                if category is None or it.category == category]
+
+    @api.get("/items/{item_id}", response_model=ItemOut, tags=["master data"])
+    def get_item(item_id: str):
+        return item_out(find(p2p.items, item_id, "Item"))
+
+    @api.get("/suppliers", response_model=list[SupplierOut], tags=["master data"])
+    def list_suppliers():
+        return [SupplierOut.model_validate(s) for s in p2p.suppliers.values()]
+```
+
+Three things to notice:
+
+- `find()` is our one helper for lookups. When a client asks for an ID
+  that does not exist, it raises FastAPI's `HTTPException`, and FastAPI
+  turns it into a 404 answer with a readable `detail` message.
+- `{item_id}` in the path becomes the function argument `item_id`. This
+  is a **path parameter**.
+- `category: str | None = None` is not in the path, so FastAPI reads it
+  from the **query string**: `/v1/items?category=PPE`. A query
+  parameter filters or sorts a collection.
+
+### Requisitions and approvals
+
+A requisition is the first document a client creates. The request model
+is stricter than the response model, because the request comes from
+outside and we cannot trust it.
+
+```{python}
+class RequisitionLineIn(BaseModel):
+    item_id: str = Field(pattern=r"^ITM-\d{5}$")
+    qty: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    need_by: date | None = None
+
+class RequisitionIn(BaseModel):
+    req_id: str = Field(pattern=r"^REQ-\d{5}$")
+    req_date: date
+    requester: str = Field(min_length=3, max_length=60)
+    department: str = Field(pattern=r"^D\d{3}$")
+    location: Literal["FRE", "SAC", "BAK", "MOD", "DC1"]
+    lines: list[RequisitionLineIn] = Field(min_length=1, max_length=50)
+
+class RequisitionOut(BaseModel):
+    req_id: str
+    status: str
+    requester: str
+    department: str
+    location: str
+    value: Decimal
+    approved_by: str
+    lines: list[RequisitionLineIn]
+
+class ApprovalIn(BaseModel):
+    approver: str = Field(min_length=3, max_length=60)
+    role: Literal["manager", "director", "cfo"]
+```
+
+Each `Field` is a rule that Pydantic checks for us:
+
+| Rule | Meaning |
+|---|---|
+| `pattern=r"^REQ-\d{5}$"` | The ID must look like `REQ-33001` |
+| `gt=0` | The quantity must be greater than zero |
+| `max_digits=10, decimal_places=2` | No quantity like `0.0000001` or `1e30` |
+| `Literal["FRE", "SAC", ...]` | Only our five locations |
+| `min_length=1` on `lines` | A requisition needs at least one line |
+| `date` | The text must be a real calendar date |
+
+The length limits matter too. Without `max_length=50`, a broken client
+could send a requisition with a million lines.
+
+Here are the three requisition endpoints.
+
+```{python}
+def add_requisition_routes(api: APIRouter, p2p) -> None:
+    def req_out(req) -> RequisitionOut:
+        lines = [RequisitionLineIn(item_id=l.item_id, qty=l.qty, need_by=l.need_by)
+                 for l in req.lines]
+        return RequisitionOut(req_id=req.req_id, status=req.status, requester=req.requester,
+                              department=req.department, location=req.location,
+                              value=p2p.requisition_value(req), approved_by=req.approved_by,
+                              lines=lines)
+
+    @api.post("/requisitions", response_model=RequisitionOut, status_code=201,
+              tags=["requisitions"])
+    def create_requisition(body: RequisitionIn):
+        if body.req_id in p2p.requisitions:
+            raise HTTPException(409, f"Requisition {body.req_id} already exists.")
+        req = Requisition(body.req_id, body.req_date, body.requester, body.department,
+                          body.location)
+        for l in body.lines:
+            find(p2p.items, l.item_id, "Item")
+            req.add(l.item_id, l.qty, l.need_by)
+        return req_out(p2p.submit(req))
+
+    @api.get("/requisitions/{req_id}", response_model=RequisitionOut, tags=["requisitions"])
+    def get_requisition(req_id: str):
+        return req_out(find(p2p.requisitions, req_id, "Requisition"))
+
+    @api.post("/requisitions/{req_id}/approve", response_model=RequisitionOut,
+              tags=["requisitions"])
+    def approve_requisition(req_id: str, body: ApprovalIn):
+        req = find(p2p.requisitions, req_id, "Requisition")
+        if req.status != "submitted":
+            raise HTTPException(409, f"Requisition {req_id} is {req.status}, not submitted.")
+        return req_out(p2p.approve(req_id, body.approver, role=body.role))
+```
+
+`create_requisition` builds the same `Requisition` object we built by
+hand in @sec-ch08 and calls `p2p.submit()`. It answers 201 Created,
+because a new document now exists.
+
+`approve_requisition` is an **action endpoint**: a `POST` on a verb-like
+path. What matters is that the client cannot set `status` to
+`"approved"` by itself. It can only ask, and the module decides.
+
+The endpoint adds one state check that the module does not have: an
+approved or ordered requisition cannot be approved again. The approval
+limit check itself stays in `p2p.approve()`, which raises a
+`PermissionError` when the value is above the role's limit. We turn
+that error into an HTTP answer a little later.
+
+### Purchase orders and receipts
+
+Next come the buyer's and the receiving dock's documents. The models
+follow the same pattern: strict on the way in, complete on the way out.
+
+```{python}
+class POIn(BaseModel):
+    po_id: str = Field(pattern=r"^PO-\d{6}$")
+    po_date: date
+    req_id: str
+    supplier_id: str
+    buyer: str = Field(min_length=3, max_length=60)
+    unit_prices: dict[str, Decimal] = {}     # item_id -> agreed price; default standard cost
+
+class POLineOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    line_no: int
+    item_id: str
+    qty: Decimal
+    unit_price: Decimal
+    amount: Decimal
+    qty_received: Decimal
+    qty_invoiced: Decimal
+
+class POOut(BaseModel):
+    po_id: str
+    po_date: date
+    supplier_id: str
+    req_id: str
+    status: str
+    total: Decimal
+    lines: list[POLineOut]
+```
+
+A receipt says which PO line arrived, how many units were accepted and
+how many were sent back.
+
+```{python}
+class ReceiptLineIn(BaseModel):
+    po_line: int = Field(ge=1)
+    qty: Decimal = Field(ge=0)
+    qty_rejected: Decimal = Field(default=Decimal("0"), ge=0)
+
+class ReceiptIn(BaseModel):
+    receipt_id: str = Field(pattern=r"^RCV-\d{5}$")
+    receipt_date: date
+    lines: list[ReceiptLineIn] = Field(min_length=1)
+
+class ReceiptOut(BaseModel):
+    receipt_id: str
+    po_id: str
+    value: Decimal
+    entry_id: int
+    po_status: str
+```
+
+`ReceiptOut` carries `entry_id`, the number of the journal entry the
+receipt posted, so anyone who sees the receipt can find its accounting
+in one step.
+
+A receipt is a **sub-resource** of its purchase order: its path is
+`/v1/purchase-orders/{po_id}/receipts`. The path itself says which PO
+the goods belong to.
+
+```{python}
+def check_lines(po, line_numbers) -> None:
+    for n in line_numbers:
+        if n > len(po.lines):
+            raise HTTPException(422, f"{po.po_id} has no line {n}.")
+
+def add_purchasing_routes(api: APIRouter, p2p) -> None:
+    def po_out(po) -> POOut:
+        return POOut(po_id=po.po_id, po_date=po.po_date, supplier_id=po.supplier.supplier_id,
+                     req_id=po.req_id, status=po.status, total=po.total,
+                     lines=[POLineOut.model_validate(l) for l in po.lines])
+
+    @api.post("/purchase-orders", response_model=POOut, status_code=201, tags=["purchasing"])
+    def create_purchase_order(body: POIn):
+        if body.po_id in p2p.pos:
+            raise HTTPException(409, f"Purchase order {body.po_id} already exists.")
+        req = find(p2p.requisitions, body.req_id, "Requisition")
+        find(p2p.suppliers, body.supplier_id, "Supplier")
+        po = p2p.create_po(body.po_id, body.po_date, body.supplier_id, req,
+                           prices=body.unit_prices or None, buyer=body.buyer)
+        return po_out(po)
+
+    @api.get("/purchase-orders/{po_id}", response_model=POOut, tags=["purchasing"])
+    def get_purchase_order(po_id: str):
+        return po_out(find(p2p.pos, po_id, "Purchase order"))
+
+    @api.post("/purchase-orders/{po_id}/receipts", response_model=ReceiptOut,
+              status_code=201, tags=["purchasing"])
+    def post_receipt(po_id: str, body: ReceiptIn):
+        po = find(p2p.pos, po_id, "Purchase order")
+        if body.receipt_id in p2p.receipts:
+            raise HTTPException(409, f"Receipt {body.receipt_id} already exists.")
+        check_lines(po, [l.po_line for l in body.lines])
+        rcv = Receipt(body.receipt_id, body.receipt_date, po)
+        for l in body.lines:
+            rcv.add(l.po_line, l.qty, l.qty_rejected)
+        p2p.receive(rcv)
+        value = sum((rcv.value(l) for l in rcv.lines), Decimal("0.00"))
+        return ReceiptOut(receipt_id=rcv.receipt_id, po_id=po_id, value=value,
+                          entry_id=rcv.entry_id, po_status=po.status)
+```
+
+Notice what the endpoints do **not** check. They do not check that the
+requisition is approved, that the supplier is active, or that the dock
+does not receive more than the PO ordered. `create_po()` and
+`receive()` already check all three (@sec-ch09, @sec-ch10). They raise a
+`ValueError` with a clear message, and the API passes the message on.
+
+Every create endpoint does check that the ID is new. In a web service,
+the same request can arrive twice: the user taps Send twice, or the
+network drops the answer and the app tries again. A second
+`RCV-53001` must not receive the same 300 boxes twice.
+
+### Invoices and the match
+
+Supplier invoices come from three clients: the AP clerk's screen, the
+EDI gateway and an OCR service that reads PDF invoices (@sec-ch29). All
+three use the same endpoint.
+
+```{python}
+class InvoiceLineIn(BaseModel):
+    po_line: int = Field(ge=1)
+    qty: Decimal = Field(gt=0)
+    unit_price: Decimal = Field(ge=0, decimal_places=4)
+
+class InvoiceIn(BaseModel):
+    voucher_id: str = Field(pattern=r"^VCH-\d{5}$")
+    invoice_no: str = Field(min_length=1, max_length=30)
+    invoice_date: date
+    supplier_id: str
+    po_id: str
+    lines: list[InvoiceLineIn] = Field(min_length=1)
+    freight: Decimal = Field(default=Decimal("0"), ge=0)
+
+class InvoiceOut(BaseModel):
+    voucher_id: str
+    invoice_no: str
+    supplier_id: str
+    po_id: str
+    invoice_date: date
+    due_date: date
+    total: Decimal
+    status: str
+    entry_id: int | None
+
+class MatchRow(BaseModel):
+    inv_line: int
+    po_line: int | None
+    check: str
+    ok: bool
+    detail: str
+
+class ExceptionRow(BaseModel):
+    voucher_id: str
+    supplier: str
+    invoice_no: str
+    po_id: str | None
+    check: str
+    detail: str
+    amount: Decimal
+```
+
+The invoice price allows four decimal places. Suppliers sometimes bill a
+unit price like `0.1275` per glove, and the API must not round it away
+before the match compares it with the PO price.
+
+```{python}
+def add_invoice_routes(api: APIRouter, p2p) -> None:
+    def inv_out(inv) -> InvoiceOut:
+        return InvoiceOut(voucher_id=inv.voucher_id, invoice_no=inv.invoice_no,
+                          supplier_id=inv.supplier.supplier_id, po_id=inv.po.po_id,
+                          invoice_date=inv.invoice_date, due_date=inv.due_date,
+                          total=inv.total, status=inv.status, entry_id=inv.entry_id)
+
+    @api.post("/invoices", response_model=InvoiceOut, status_code=201, tags=["invoices"])
+    def enter_invoice(body: InvoiceIn):
+        if body.voucher_id in p2p.invoices:
+            raise HTTPException(409, f"Voucher {body.voucher_id} already exists.")
+        supplier = find(p2p.suppliers, body.supplier_id, "Supplier")
+        po = find(p2p.pos, body.po_id, "Purchase order")
+        if po.supplier.supplier_id != supplier.supplier_id:
+            raise HTTPException(422, f"{po.po_id} was not sent to {supplier.supplier_id}.")
+        check_lines(po, [l.po_line for l in body.lines])
+        inv = SupplierInvoice(body.voucher_id, body.invoice_no, body.invoice_date, supplier,
+                              po, freight=body.freight)
+        for l in body.lines:
+            inv.add(l.po_line, l.qty, l.unit_price)
+        return inv_out(p2p.enter_invoice(inv))     # may raise DuplicateInvoiceError
+
+    @api.get("/invoices/{voucher_id}", response_model=InvoiceOut, tags=["invoices"])
+    def get_invoice(voucher_id: str):
+        return inv_out(find(p2p.invoices, voucher_id, "Voucher"))
+
+    @api.get("/invoices/{voucher_id}/match", response_model=list[MatchRow], tags=["invoices"])
+    def get_match(voucher_id: str):
+        inv = find(p2p.invoices, voucher_id, "Voucher")
+        return match_invoice(inv, p2p.tolerance).to_dict("records")
+
+    @api.get("/match-exceptions", response_model=list[ExceptionRow], tags=["invoices"])
+    def list_exceptions():
+        rows = p2p.exceptions().to_dict("records")
+        return [{**r, "amount": money(r["amount"])} for r in rows]
+```
+
+`enter_invoice` answers 201 whenever the voucher is created, even if the
+three-way match fails. The `status` field says whether it was `posted`
+or parked as an `exception`. A failed match is a normal business
+outcome, not a client error.
+
+The match endpoint returns the same table as `match_invoice()` in
+@sec-ch12, one row per invoice line. `/v1/match-exceptions` is the AP
+team's work queue: every failed check on every invoice that waits for a
+person.
+
+### Payments, and asking twice
+
+A payment is the one request that must never run twice. If the nurse
+taps Send twice, we get two requisitions, and an approver notices. If
+the payment system sends the same payment twice, $9,600 leaves the bank
+twice.
+
+```{python}
+class PaymentIn(BaseModel):
+    payment_id: str = Field(pattern=r"^PAY-\d{5}$")
+    payment_date: date
+    voucher_id: str
+    method: Literal["ACH", "check", "wire", "card"] = "ACH"
+    amount: Decimal | None = Field(default=None, gt=0)   # None pays the full open amount
+
+class PaymentOut(BaseModel):
+    payment_id: str
+    voucher_id: str
+    payment_date: date
+    amount: Decimal
+    discount: Decimal
+    method: str
+    entry_id: int
+    voucher_status: str
+```
+
+The payment endpoint uses the client's `payment_id` as an
+**idempotency key**. An operation is **idempotent** when doing it twice
+has the same effect as doing it once. If a payment with the same ID,
+voucher and date already exists, the endpoint returns the old payment
+with status 200 and pays nothing. If the same ID comes back for a
+different voucher, something is wrong, and the answer is 409.
+
+```{python}
+def add_payment_routes(api: APIRouter, p2p) -> None:
+    def pay_out(p) -> PaymentOut:
+        return PaymentOut(payment_id=p.payment_id, voucher_id=p.invoice.voucher_id,
+                          payment_date=p.payment_date, amount=p.amount, discount=p.discount,
+                          method=p.method, entry_id=p.entry_id, voucher_status=p.invoice.status)
+
+    @api.post("/payments", response_model=PaymentOut, status_code=201, tags=["payments"])
+    def pay_voucher(body: PaymentIn, response: Response):
+        old = p2p.payments.get(body.payment_id)
+        if old is not None:                       # the same request sent twice
+            if old.invoice.voucher_id == body.voucher_id and old.payment_date == body.payment_date:
+                response.status_code = 200        # answer again, do not pay again
+                return pay_out(old)
+            raise HTTPException(409, f"Payment {body.payment_id} already used for another voucher.")
+        find(p2p.invoices, body.voucher_id, "Voucher")
+        return pay_out(p2p.pay(body.payment_id, body.payment_date, body.voucher_id,
+                               method=body.method, amount=body.amount))
+```
+
+`p2p.pay()` keeps all the rules from @sec-ch13: only posted vouchers are
+paid, a supplier on hold blocks the payment, and the early payment
+discount applies only to a full payment inside the discount window.
+
+### Reports: AP open items, the trial balance and the journal
+
+The last group is read-only. It lets a supplier portal show open
+invoices, and lets a controller check the books from any tool.
+
+```{python}
+class OpenItem(BaseModel):
+    voucher_id: str
+    supplier: str
+    invoice_no: str
+    due_date: date
+    open_amount: Decimal
+    days_overdue: int
+
+class TrialBalanceRow(BaseModel):
+    account: str
+    name: str
+    debit: Decimal
+    credit: Decimal
+
+class TrialBalance(BaseModel):
+    as_of: date | None
+    rows: list[TrialBalanceRow]
+    total_debit: Decimal
+    total_credit: Decimal
+    balanced: bool
+
+class EntryLine(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    account: str
+    debit: Decimal
+    credit: Decimal
+
+class Entry(BaseModel):
+    entry_id: int
+    entry_date: date
+    source: str
+    reference: str
+    description: str
+    lines: list[EntryLine]
+```
+
+```{python}
+def add_report_routes(api: APIRouter, p2p) -> None:
+    gl = p2p.gl
+
+    @api.get("/ap/open-items", response_model=list[OpenItem], tags=["reports"])
+    def ap_open_items(as_of: date):
+        rows = p2p.ap_open_items(as_of).to_dict("records")
+        return [{**r, "open_amount": money(r["open_amount"])} for r in rows]
+
+    @api.get("/ledger/trial-balance", response_model=TrialBalance, tags=["reports"])
+    def trial_balance(as_of: date | None = None):
+        rows = [TrialBalanceRow(account=r.account, name=r.name, debit=money(r.debit),
+                                credit=money(r.credit))
+                for r in gl.trial_balance(as_of).itertuples()]
+        debit = sum((r.debit for r in rows), Decimal("0.00"))
+        credit = sum((r.credit for r in rows), Decimal("0.00"))
+        return TrialBalance(as_of=as_of, rows=rows, total_debit=debit,
+                            total_credit=credit, balanced=debit == credit)
+
+    @api.get("/ledger/entries", response_model=list[Entry], tags=["reports"])
+    def journal_entries(source: str | None = None, reference: str | None = None):
+        return [Entry(entry_id=e.entry_id, entry_date=e.entry_date, source=e.source,
+                      reference=e.reference, description=e.description,
+                      lines=[EntryLine.model_validate(l) for l in e.lines])
+                for e in gl.entries
+                if (source is None or e.source == source)
+                and (reference is None or e.reference == reference)]
+```
+
+`as_of: date` has no default, so it is a **required** query parameter.
+An AP open item list without a date has no meaning: an invoice is open
+on one day and paid on the next. Book 1, chapter 11, made the same point
+about sub-ledgers.
+
+The trial balance endpoint adds up both columns with `Decimal` and
+returns `balanced: true` only when they agree to the cent. A **trial
+balance** lists every account with its debit or credit balance; when the
+books are right, the two columns have the same total (book 1, chapter
+10).
+
+### Errors, and the app factory
+
+Our module raises three kinds of errors, and each maps to one status
+code. @fig-ch30-errors shows the whole path from request to answer.
+
+```{mermaid}
+%%| label: fig-ch30-errors
+%%| fig-cap: "How a request becomes a status code. Pydantic catches bad data, the lookups catch unknown IDs, and the module's own exceptions become 403 or 409 with the module's message."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    A["HTTP request"] --> B{"JSON fits the Pydantic model?"}
+    B -- no --> C["422 Unprocessable Content"]
+    B -- yes --> D{"Every ID found?"}
+    D -- no --> E["404 Not Found"]
+    D -- yes --> F["Call ProcureToPay"]
+    F --> G{"Error raised?"}
+    G -- "PermissionError" --> H["403 Forbidden"]
+    G -- "DuplicateInvoiceError" --> I["409 duplicate_invoice"]
+    G -- "other ValueError" --> J["409 business_rule"]
+    G -- none --> K["200 OK or 201 Created"]
+```
+
+FastAPI lets us register an **exception handler** for each exception
+class. When an endpoint raises that exception, the handler writes the
+answer.
+
+```{python}
+def add_error_handlers(app: FastAPI) -> None:
+    """Turn the module's own exceptions into HTTP answers with a clear message."""
+    def answer(status_code: int, error: str):
+        async def handler(request, exc):
+            return JSONResponse(status_code=status_code,
+                                content={"error": error, "detail": str(exc)})
+        return handler
+    app.add_exception_handler(DuplicateInvoiceError, answer(409, "duplicate_invoice"))
+    app.add_exception_handler(PermissionError, answer(403, "not_allowed"))
+    app.add_exception_handler(ValueError, answer(409, "business_rule"))
+
+def create_app(opening_date: date = date(2020, 1, 1), extra_routes=()) -> FastAPI:
+    gl, p2p = new_cedar_valley(opening_date)
+    app = FastAPI(title="Cedar Valley Health procure to pay API", version="1.0.0")
+    app.state.gl, app.state.p2p = gl, p2p
+    add_error_handlers(app)
+    api = APIRouter(prefix="/v1")
+    for add in (add_master_data_routes, add_requisition_routes, add_purchasing_routes,
+                add_invoice_routes, add_payment_routes, add_report_routes):
+        add(api, p2p)
+    for add in extra_routes:
+        add(api)
+    app.include_router(api)
+    return app
+```
+
+`DuplicateInvoiceError` is a subclass of `ValueError`. FastAPI picks the
+handler of the most specific class, so a duplicate gets its own error
+code, `duplicate_invoice`, and every other `ValueError` becomes
+`business_rule`. Every answer has a `detail` field, the same field that
+FastAPI's own 404 and 422 answers use, so a client always knows where to
+find the message.
+
+`create_app()` is an **app factory**: a function that builds a fresh,
+fully wired app. It creates one ledger and one `ProcureToPay` with
+`new_cedar_valley()`, keeps them in `app.state`, registers the error
+handlers and plugs in every group of endpoints. The `extra_routes`
+argument lets us add more groups later without changing the factory. We
+use it for the analytics endpoints at the end of the chapter.
+
+An app factory makes testing easy. Each test calls `create_app()` and
+gets clean books, with no state left over from the last test.
+
+## Walking one order through the API
+
+Now we use the API the way the nurse's app, the buyer, the dock and the
+AP team would. FastAPI's **TestClient** sends real HTTP requests to the
+app in memory, without starting a server or opening a network port. It
+is how FastAPI apps are usually tested, and it lets us run every call
+in this chapter.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. `new_cedar_valley()`
+gives the API a ledger with Cedar Valley's opening balances (cash
+5,000,000, equipment 12,000,000, capital 17,000,000 on January 1, 2020)
+and the sample suppliers and items from part 1, with standard costs like
+those of a real hospital supply catalog. Real ERP APIs carry the same
+documents, the same fields and the same status codes, so everything you
+learn here works on a real system too.
+:::
+
+```{python}
+app = create_app()
+client = TestClient(app)
+
+def show(r, *keys):
+    """Print the status code and a few fields of a JSON answer."""
+    body = r.json()
+    if keys and isinstance(body, dict):
+        body = {k: body[k] for k in keys}
+    print(r.status_code, json.dumps(body, default=str))
+
+spec = app.openapi()                     # the OpenAPI description FastAPI writes for us
+pd.DataFrame([(m.upper(), p, op["summary"]) for p, ops in spec["paths"].items()
+              for m, op in ops.items()], columns=["verb", "path", "summary"])
+```
+
+This table comes from `app.openapi()`, the description FastAPI built
+from our code. Each summary comes from a function name, a good reason
+to name functions well. `show()` prints the status code and a few fields
+of each answer, so the output stays short.
+
+### Step 1: find the item
+
+The nurse's app starts by loading the catalog. It asks only for PPE.
+
+```{python}
+r = client.get("/v1/items", params={"category": "PPE"})
+print(r.status_code, len(r.json()), "PPE items")
+pd.DataFrame(r.json())[["item_id", "description", "uom", "standard_cost", "supplier_id"]]
+```
+
+The N95 respirators are item `ITM-20005`, a box of 20 at a standard cost
+of 24.00, from supplier `SUP-0105`. The cost arrived as the string
+`"24.00"`, as promised.
+
+### Step 2: submit and approve the requisition
+
+The nurse sends the requisition: 400 boxes for the ICU (department
+D130) at North Ridge Hospital (SAC).
+
+```{python}
+r = client.post("/v1/requisitions", json={
+    "req_id": "REQ-33001", "req_date": "2020-03-23", "requester": "SAC ICU charge nurse",
+    "department": "D130", "location": "SAC",
+    "lines": [{"item_id": "ITM-20005", "qty": 400, "need_by": "2020-04-03"}]})
+show(r, "req_id", "status", "value")
+```
+
+The answer is 201 Created. The requisition is `submitted`, and the
+module valued it at 9,600.00: 400 boxes at 24.00.
+
+The ICU nurse manager gets a notification and taps Approve. A manager
+may approve up to 5,000 (@sec-ch08). Then the critical care director
+tries.
+
+```{python}
+r = client.post("/v1/requisitions/REQ-33001/approve",
+                json={"approver": "SAC ICU nurse manager", "role": "manager"})
+show(r)
+r = client.post("/v1/requisitions/REQ-33001/approve",
+                json={"approver": "SAC critical care director", "role": "director"})
+show(r, "req_id", "status", "approved_by")
+```
+
+The manager gets 403 Forbidden with the module's own message: the
+requisition is worth 9,600.00, and a manager may approve up to 5,000.
+The app can show this sentence as it is and offer to send the request
+to the director. The director's approval succeeds with 200 OK, not 201,
+because nothing new was created.
+
+### Step 3: the buyer creates the purchase order
+
+At DC1, the PPE buyer turns the approved requisition into a purchase
+order to Bluewater PPE Imports (`SUP-0105`), the preferred supplier the
+catalog showed.
+
+```{python}
+r = client.post("/v1/purchase-orders", json={
+    "po_id": "PO-103001", "po_date": "2020-03-24", "req_id": "REQ-33001",
+    "supplier_id": "SUP-0105", "buyer": "DC1 PPE buyer"})
+show(r, "po_id", "status", "total")
+r.json()["lines"]
+```
+
+The PO is `open`, with one line of 400 boxes at 24.00. No journal entry
+yet: a purchase order is a promise, not money moved (@sec-ch09).
+
+### Step 4: a short delivery, and an invoice that does not match
+
+On April 2 a truck arrives at the dock with only 300 boxes. The
+receiving clerk scans the PO and enters what arrived.
+
+```{python}
+r = client.post("/v1/purchase-orders/PO-103001/receipts", json={
+    "receipt_id": "RCV-53001", "receipt_date": "2020-04-02",
+    "lines": [{"po_line": 1, "qty": 300}]})
+show(r)
+```
+
+The receipt is worth 7,200.00 and posted journal entry 2 (entry 1 is the
+opening balance). The PO is now `partially_received`.
+
+The next day, Bluewater's invoice arrives through the EDI gateway. It
+bills all 400 boxes.
+
+```{python}
+r = client.post("/v1/invoices", json={
+    "voucher_id": "VCH-23001", "invoice_no": "BW-3001", "invoice_date": "2020-04-03",
+    "supplier_id": "SUP-0105", "po_id": "PO-103001",
+    "lines": [{"po_line": 1, "qty": 400, "unit_price": "24.00"}]})
+show(r, "voucher_id", "status", "total", "due_date", "entry_id")
+show(client.get("/v1/invoices/VCH-23001/match"))
+pd.DataFrame(client.get("/v1/match-exceptions").json())
+```
+
+The voucher was created (201), but its status is `exception` and its
+`entry_id` is `null`: nothing was posted to accounts payable. The match
+endpoint says why: billed 400 but only 300 received and not yet billed.
+The voucher now sits in the AP team's work queue. This is the
+three-way match of @sec-ch12, working through the API exactly as it
+works at the clerk's desk.
+
+### Step 5: the rest arrives, and the invoice posts by itself
+
+On April 9 the last 100 boxes arrive.
+
+```{python}
+r = client.post("/v1/purchase-orders/PO-103001/receipts", json={
+    "receipt_id": "RCV-53002", "receipt_date": "2020-04-09",
+    "lines": [{"po_line": 1, "qty": 100}]})
+show(r)
+show(client.get("/v1/invoices/VCH-23001"), "status", "entry_id")
+print("exceptions waiting:", len(client.get("/v1/match-exceptions").json()))
+```
+
+The PO is now `received`. When goods arrive, `p2p.receive()` tries the
+match again for any invoice of that PO that waits in exception. This
+time the match passes, so the voucher is `posted` with entry 4, and the
+work queue is empty. No person had to touch it. The dock's API call
+cleared the AP team's exception.
+
+### Step 6: pay, and pay again by mistake
+
+Bluewater's terms are net 30, so the voucher is due on May 3. The
+payment run on May 1 pays it. Then the payment system loses the answer
+in a network timeout and sends the same request again.
+
+```{python}
+pay = {"payment_id": "PAY-73001", "payment_date": "2020-05-01",
+       "voucher_id": "VCH-23001", "method": "ACH"}
+r1 = client.post("/v1/payments", json=pay)
+show(r1)
+r2 = client.post("/v1/payments", json=pay)        # the client retries after a timeout
+show(r2, "payment_id", "amount", "entry_id")
+print("payments in the module:", len(app.state.p2p.payments))
+```
+
+The first call answers 201: 9,600.00 by ACH, no discount (Bluewater
+offers none), voucher `paid`, entry 5. The retry answers 200 with the
+same payment and the same entry number. The module holds one payment,
+not two. The bank sends the money once.
+
+### Step 7: check the books
+
+The supplier portal asks which Bluewater invoices are open. We ask on
+two dates, before and after the payment.
+
+```{python}
+open_apr = client.get("/v1/ap/open-items", params={"as_of": "2020-04-15"}).json()
+open_may = client.get("/v1/ap/open-items", params={"as_of": "2020-05-15"}).json()
+print(open_apr)
+print(len(open_may), "open items on 2020-05-15")
+```
+
+On April 15, voucher `VCH-23001` is open for 9,600.00 and not overdue.
+On May 15 nothing is open.
+
+Now the controller looks at the journal entries this order created. We
+skip the opening balance entry.
+
+```{python}
+entries = client.get("/v1/ledger/entries").json()
+lines = pd.DataFrame([{"entry_id": e["entry_id"], "date": e["entry_date"],
+                       "source": e["source"], "reference": e["reference"], **l}
+                      for e in entries if e["reference"] != "OPEN" for l in e["lines"]])
+lines
+```
+
+Four entries, eight lines, and each one is a step we built in part 2:
+
+| Entry | Event | Debit | Credit |
+|---|---|---|---|
+| 2 | First receipt, 300 boxes | 1220 Inventory - Supplies | 2010 GR/IR Clearing |
+| 3 | Second receipt, 100 boxes | 1220 Inventory - Supplies | 2010 GR/IR Clearing |
+| 4 | Invoice BW-3001 | 2010 GR/IR Clearing | 2000 Accounts Payable |
+| 5 | Payment PAY-73001 | 2000 Accounts Payable | 1000 Cash |
+
+Entry 4 carries the invoice date, April 3, even though the module posted
+it on April 9 when the match finally passed. The accounting date of an
+invoice is its invoice date. The match only decided *when* the posting
+was allowed.
+
+Finally, the trial balance.
+
+```{python}
+tb = client.get("/v1/ledger/trial-balance").json()
+print(tb["total_debit"], tb["total_credit"], tb["balanced"])
+pd.DataFrame(tb["rows"])
+```
+
+Debits and credits are both 17,000,000.00, and `balanced` is `true`.
+Cash went down by 9,600.00 to 4,990,400.00, and inventory went up by the
+same amount. GR/IR and accounts payable do not appear at all: each was
+credited and then debited by 9,600.00, so both are back to zero. That
+is the sign of a clean procure to pay cycle: goods in, invoice matched,
+supplier paid, clearing accounts empty. @fig-ch30-sequence sums up the
+whole walk-through.
+
+```{mermaid}
+%%| label: fig-ch30-sequence
+%%| fig-cap: "The N95 order through the API. Clients only talk to the API; only the ProcureToPay module posts to the ledger."
+sequenceDiagram
+    participant App as Nurse app
+    participant API as REST API
+    participant P2P as ProcureToPay
+    participant GL as Ledger
+    App->>API: POST /v1/requisitions (400 boxes N95)
+    API->>P2P: submit(req)
+    API-->>App: 201 Created, value 9600.00
+    App->>API: POST /v1/requisitions/REQ-33001/approve (director)
+    API->>P2P: approve(req_id, approver, role)
+    API-->>App: 200 OK, approved
+    Note over API,P2P: Buyer creates PO-103001 (no journal entry)
+    API->>P2P: receive(RCV-53001, 300 boxes)
+    P2P->>GL: post Dr 1220 Cr 2010
+    API->>P2P: enter_invoice(VCH-23001, 400 boxes)
+    P2P-->>API: status exception (qty)
+    API->>P2P: receive(RCV-53002, 100 boxes)
+    P2P->>GL: post Dr 1220 Cr 2010
+    P2P->>GL: rematch passes, post Dr 2010 Cr 2000
+    API->>P2P: pay(PAY-73001)
+    P2P->>GL: post Dr 2000 Cr 1000
+```
+
+## When the client is wrong
+
+A good API is judged by its errors too. We try three bad requests.
+
+First, a requisition with an impossible date and a negative quantity.
+
+```{python}
+r = client.post("/v1/requisitions", json={
+    "req_id": "REQ-33002", "req_date": "2020-02-30", "requester": "FRE ED nurse",
+    "department": "D110", "location": "FRE",
+    "lines": [{"item_id": "ITM-10001", "qty": -5}]})
+print(r.status_code)
+pd.DataFrame(r.json()["detail"])[["loc", "msg"]]
+```
+
+The answer is 422, and it lists **both** problems, each with its
+location: `req_date` in the body, and `qty` in line 0. Our code never
+ran. Pydantic rejected the request at the door. February 30 does not
+exist, so the text could not become a `date`; and the quantity must be
+greater than zero. An app can put each message next to the right field
+on the screen.
+
+Second, Bluewater's EDI gateway sends invoice BW-3001 again, a week
+later, under a new voucher ID. Someone typed the number in lower case.
+
+```{python}
+r = client.post("/v1/invoices", json={
+    "voucher_id": "VCH-23002", "invoice_no": "bw-3001", "invoice_date": "2020-04-10",
+    "supplier_id": "SUP-0105", "po_id": "PO-103001",
+    "lines": [{"po_line": 1, "qty": 400, "unit_price": "24.00"}]})
+show(r)
+show(client.get("/v1/purchase-orders/PO-999999"))
+```
+
+The answer is 409 with the error code `duplicate_invoice`. The message
+names the voucher that already holds this invoice. `find_duplicate()`
+from @sec-ch11 ignores case and spaces, so `bw-3001` is caught. It
+would not catch `BW3001` without the hyphen. @sec-ch29 looks at
+duplicate invoices in more depth.
+
+The last line asks for a PO that does not exist and gets 404 Not Found,
+with the message from our `find()` helper.
+
+Over-limit approvals (403), duplicates (409), bad data (422) and unknown
+IDs (404) need different fixes, so each gets its own code.
+
+::: {.callout-warning title="Common mistakes"}
+- **Money as a JSON number.** `9600.1` becomes a float in most clients.
+  Send money as a string, or as an integer number of cents.
+- **Returning 200 for everything**, with `"ok": false` inside the body.
+  Monitoring tools, retries and caches all read the status code, not
+  your body.
+- **Putting business rules in the API.** If the API checks the approval
+  limit and the desk screen checks it too, the two will drift apart.
+  Keep the rule in the module.
+- **Leaking internal errors.** A 500 answer that shows a Python stack
+  trace tells an attacker your file paths and library versions. FastAPI
+  hides them by default; keep it that way.
+- **Trusting the client's identity fields.** In our walk-through the
+  approver's name and role come in the JSON body. That is fine for a
+  test, and wrong in production. See the production notes below.
+:::
+
+## Read-only analytics from the reporting database
+
+The endpoints so far work on the live module: they create documents and
+post entries. Dashboards need something else. They ask questions over
+years of history: spend by month, supplier performance by year. Those
+questions belong on the **reporting database** we built in @sec-ch18,
+with the four years of simulated history.
+
+In many ERPs these two sides are kept apart. The **transactional**
+database takes the writes. A copy, often called a **read replica** or a
+reporting database, takes the heavy reads, so a dashboard query never
+slows down a nurse's request.
+
+::: {.callout-note title="This is sample data"}
+The reporting database holds the simulated Cedar Valley Health history
+from @sec-ch17: four years of weekly demand at four sites, purchase
+orders, receipts with realistic lead times, invoices with match
+exceptions and duplicates, and payments, including the COVID-19 waves
+of 2020 and 2021. Real reporting databases have the same tables, so the
+same endpoints work on real data.
+:::
+
+```{python}
+from erp_p2p.db import get_engine, ensure_loaded, query
+
+engine = get_engine()            # P2P_DATABASE_URL, or the SQLite file of this folder
+ensure_loaded(engine)            # loads the simulation once; skips if already there
+print(engine.dialect.name)
+```
+
+### Spend by month, with parameters
+
+The first analytics endpoint returns monthly spend between two dates,
+optionally for one item category. The SQL is the same kind we wrote in
+@sec-ch19 and @sec-ch22. The values a client sends (the dates and the
+category) go into the query as **parameters**: `:start`, `:end` and
+`:category`.
+
+```{python}
+SPEND_SQL = """
+SELECT substr(CAST(h.po_date AS TEXT), 1, 7) AS month,
+       COUNT(*) AS po_lines, SUM(l.amount) AS spend
+FROM po_header h
+JOIN po_line l ON l.po_id = h.po_id
+JOIN items i ON i.item_id = l.item_id
+WHERE substr(CAST(h.po_date AS TEXT), 1, 10) BETWEEN :start AND :end
+{category_filter}
+GROUP BY substr(CAST(h.po_date AS TEXT), 1, 7)
+ORDER BY month
+"""
+
+def spend_by_month(engine, start: date, end: date, category: str | None) -> pd.DataFrame:
+    if category is None:
+        sql = SPEND_SQL.format(category_filter="")
+        return query(engine, sql, start=start.isoformat(), end=end.isoformat())
+    sql = SPEND_SQL.format(category_filter="AND i.category = :category")
+    return query(engine, sql, start=start.isoformat(), end=end.isoformat(),
+                 category=category)
+```
+
+There is one `format()` call in this code. It does not paste the
+client's value into the SQL. It chooses between two fixed pieces of SQL
+that **we** wrote: an empty string, or a filter with a `:category`
+parameter. The client's text only ever travels as a parameter value.
+
+### Why parameters, not string formatting
+
+Suppose we had written the filter the easy way, by pasting the category
+into the SQL text with an f-string. A client sends this category:
+
+```{python}
+evil = "PPE' OR '1'='1"
+unsafe_sql = SPEND_SQL.format(category_filter=f"AND i.category = '{evil}'")
+print(unsafe_sql.split("WHERE")[1].split("GROUP")[0])
+unsafe = query(engine, unsafe_sql, start="2020-01-01", end="2020-01-31")
+safe = spend_by_month(engine, date(2020, 1, 1), date(2020, 1, 31), evil)
+print("pasted into the SQL:", len(unsafe), "months, spend", round(unsafe.spend.sum(), 2))
+print("sent as a parameter:", len(safe), "months")
+```
+
+The printed `WHERE` clause shows what happened. The quote in the
+client's text closed our string, and the rest became SQL: `OR '1'='1'`,
+which is always true. `AND` binds more tightly than `OR`, so the whole
+condition is now always true. The query asked for one month of PPE
+spend, and returned every month of every category. This is **SQL
+injection**: the client's text changed the meaning of our query.
+
+This example only reads data. A worse text could end our statement and
+start a new one that deletes a table.
+
+With a parameter, the same text is just a value. The database looks for
+a category whose name is literally `PPE' OR '1'='1`, finds none, and
+returns zero rows. The driver sends the SQL and the values separately,
+so no value can ever become SQL. The rule is short:
+
+> Never build SQL by pasting text that came from outside. Use parameters.
+
+Pydantic helps as a second line: `start` and `end` must be real dates
+before the query runs. But validation does not replace parameters. A
+category name has no pattern we can check.
+
+### A supplier scorecard
+
+The second endpoint returns a supplier scorecard for one year, like the
+one in @sec-ch22. On-time follows the rule of @sec-ch20: a delivery is
+late when it takes more than 1.5 times the supplier's median lead time
+of 2019, the calm year before the pandemic.
+
+```{python}
+DELIVERY_SQL = """
+SELECT h.po_id, h.po_date, h.supplier_id, s.name AS supplier, l.amount,
+       MIN(rh.receipt_date) AS first_receipt
+FROM po_header h
+JOIN po_line l ON l.po_id = h.po_id
+JOIN suppliers s ON s.supplier_id = h.supplier_id
+LEFT JOIN receipt_header rh ON rh.po_id = h.po_id
+WHERE substr(CAST(h.po_date AS TEXT), 1, 4) IN (:base_year, :year)
+GROUP BY h.po_id, h.po_date, h.supplier_id, s.name, l.amount
+"""
+EXCEPTION_SQL = """
+SELECT supplier_id, COUNT(*) AS vouchers,
+       SUM(CAST(match_exception AS INTEGER)) AS exceptions
+FROM voucher_header
+WHERE CAST(is_duplicate AS INTEGER) = 0
+  AND substr(CAST(invoice_date AS TEXT), 1, 4) = :year
+GROUP BY supplier_id
+"""
+```
+
+```{python}
+def supplier_scorecard(engine, year: int, base_year: int = 2019) -> pd.DataFrame:
+    d = query(engine, DELIVERY_SQL, base_year=str(base_year), year=str(year))
+    d["po_date"] = pd.to_datetime(d.po_date)
+    d["first_receipt"] = pd.to_datetime(d.first_receipt)
+    d["lead_days"] = (d.first_receipt - d.po_date).dt.days
+    normal = d[d.po_date.dt.year == base_year].groupby("supplier_id").lead_days.median()
+    d = d[(d.po_date.dt.year == year) & d.first_receipt.notna()].copy()
+    d["on_time"] = d.lead_days <= 1.5 * d.supplier_id.map(normal)
+    score = (d.groupby(["supplier_id", "supplier"])
+              .agg(pos=("po_id", "count"), spend=("amount", "sum"),
+                   median_lead_days=("lead_days", "median"), on_time_rate=("on_time", "mean"))
+              .reset_index())
+    exc = query(engine, EXCEPTION_SQL, year=str(year))
+    score = score.merge(exc, on="supplier_id", how="left")
+    score["exception_rate"] = score.exceptions / score.vouchers
+    return score
+```
+
+As in part 4, the SQL only picks and joins rows. The date arithmetic
+happens in pandas, because SQLite stores dates as text and Postgres
+stores them as timestamps. The same SQL runs on both.
+
+### Plugging the analytics into the API
+
+Now we wrap the two functions in endpoints. The response models round
+the rates and send spend as a decimal string, like all other money in
+the API.
+
+```{python}
+class SpendMonth(BaseModel):
+    month: str
+    po_lines: int
+    spend: Decimal
+
+class ScoreRow(BaseModel):
+    supplier_id: str
+    supplier: str
+    pos: int
+    spend: Decimal
+    median_lead_days: float
+    on_time_rate: float
+    exception_rate: float | None
+
+def analytics_routes(engine):
+    def add(api: APIRouter) -> None:
+        @api.get("/analytics/spend-by-month", response_model=list[SpendMonth],
+                 tags=["analytics"])
+        def get_spend_by_month(start: date, end: date,
+                               category: str | None = Query(None, max_length=40)):
+            if start > end:
+                raise HTTPException(422, "start must be on or before end.")
+            df = spend_by_month(engine, start, end, category)
+            return [{**r, "spend": money(r["spend"])} for r in df.to_dict("records")]
+
+        @api.get("/analytics/supplier-scorecard", response_model=list[ScoreRow],
+                 tags=["analytics"])
+        def get_scorecard(year: int = Query(ge=2000, le=2100)):
+            df = supplier_scorecard(engine, year).round(3)
+            return [{**r, "spend": money(r["spend"])} for r in df.to_dict("records")]
+    return add
+```
+
+`analytics_routes(engine)` returns a function that adds the endpoints
+to a router. This is the shape `create_app(extra_routes=...)` expects.
+The endpoints use the engine from the enclosing function, and
+SQLAlchemy keeps a **connection pool**, a few open database connections
+that requests share, so each request does not pay to open a new one.
+The first edition's Julia API kept its own connection pool for the same
+reason.
+
+```{python}
+app = create_app(extra_routes=[analytics_routes(engine)])
+client = TestClient(app)
+r = client.get("/v1/analytics/spend-by-month",
+               params={"start": "2019-01-01", "end": "2022-12-31"})
+all_spend = pd.DataFrame(r.json())
+r = client.get("/v1/analytics/spend-by-month",
+               params={"start": "2019-01-01", "end": "2022-12-31", "category": "PPE"})
+ppe = pd.DataFrame(r.json())
+print(r.status_code, len(all_spend), "months in total,", len(ppe), "months with PPE spend")
+all_spend.head(3)
+```
+
+Spend arrives as strings, exactly as a browser dashboard would receive
+it. One month had no PPE purchase order, so the PPE list is one month
+shorter, and the chart fills the gap with zero.
+
+```{python}
+#| label: fig-ch30-spend
+#| fig-cap: "Monthly purchase order spend from the analytics endpoint: all categories and PPE only, 2019 to 2022 (sample data)."
+months = pd.to_datetime(all_spend.month)
+ppe_spend = (all_spend[["month"]].merge(ppe.assign(spend=ppe.spend.astype(float)),
+                                       on="month", how="left").spend.fillna(0.0))
+fig, ax = plt.subplots(figsize=(7, 3.8))
+ax.plot(months, all_spend.spend.astype(float), color=NAVY, label="All categories")
+ax.plot(months, ppe_spend, color=TEAL, label="PPE")
+ax.xaxis.set_major_locator(mdates.YearLocator())
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+ax.set_title("Spend by month, from GET /v1/analytics/spend-by-month")
+ax.set_xlabel("Month of the purchase order")
+ax.set_ylabel("Spend (USD)")
+money_axis(ax)
+ax.legend()
+plt.show()
+```
+
+@fig-ch30-spend is drawn from the API's answer, not from a direct
+database query. A dashboard in any language would see the same numbers:
+the tall peak of the first COVID-19 wave in early 2020, with PPE a large
+part of it, and smaller peaks in the later waves.
+
+Now the scorecard for 2020, the first pandemic year.
+
+```{python}
+r = client.get("/v1/analytics/supplier-scorecard", params={"year": 2020})
+score = pd.DataFrame(r.json())
+print(r.status_code)
+score[["supplier", "pos", "spend", "median_lead_days", "on_time_rate", "exception_rate"]]
+```
+
+Each row is one supplier with its purchase orders, spend, median lead
+time, on-time rate and exception rate for 2020. Bluewater PPE Imports
+had the largest spend, 8,043,110.76, but only 25.5% of its deliveries
+were on time, with a median lead time of 26 days. Valley Medical
+Distributors, the regional distributor in Fresno, kept a median of 3
+days and an on-time rate of 89.0%. Because the rule
+compares each supplier with its own 2019 normal, a long but steady
+supplier can still score well, and a fast supplier that suddenly slowed
+down scores badly. A buyer could ask for 2021 by changing one query
+parameter.
+
+Bad input still gets a 422, now from the analytics endpoints too:
+
+```{python}
+show(client.get("/v1/analytics/supplier-scorecard", params={"year": "2020; DROP TABLE"}))
+show(client.get("/v1/analytics/spend-by-month",
+                params={"start": "2021-01-01", "end": "2020-01-01"}))
+```
+
+The first request never reaches the database: `year` must be an integer,
+so Pydantic answers 422. The second has real dates in the wrong order,
+and our own check answers 422 with a plain message.
+
+## Production notes
+
+Our API runs inside a test client, in memory. These notes list what a
+real service needs. They are a starting point, not a complete security
+design; a real deployment needs a review by people who know your
+network, your identity system and your auditors.
+
+### Running the server
+
+A FastAPI app is served by an **ASGI server**, a program that listens
+on a network port and passes each HTTP request to the app. The usual
+one is **uvicorn**. Put `create_app()` in a module, then run:
+
+```bash
+# development: one process, restarts when the code changes
+uvicorn p2p_api:create_app --factory --reload --port 8000
+
+# production: several worker processes behind a reverse proxy
+uvicorn p2p_api:create_app --factory --host 127.0.0.1 --port 8000 --workers 4
+```
+
+`--factory` tells uvicorn that `create_app` builds the app. One warning:
+our module keeps its documents in memory, so with `--workers 4` each
+worker would have its own separate books. A production service keeps
+its documents in the database and wraps each request in a database
+**transaction**, so two requests never change the same voucher at the
+same time. Book 1, chapters 9 and 12, stored the ledger in SQLite and
+Postgres; that is the place to start.
+
+### Authentication and roles
+
+**Authentication** answers "who is calling?". **Authorization** answers
+"may this caller do this?". In our walk-through the approver's name and
+role came in the JSON body, so anyone could claim to be a director. In
+production:
+
+- The client signs in with the hospital's identity provider and sends a
+  **token** with each request, usually in the `Authorization: Bearer ...`
+  header. A common format is a **JWT** (JSON web token), a signed piece
+  of JSON that says who the user is. The first edition's Julia API used
+  JWTs the same way.
+- The API reads the approver's identity and role from the verified
+  token, never from the body. FastAPI's **dependencies**
+  (`Depends(...)`) are the usual place to do this once for every
+  endpoint.
+- Each endpoint requires a **scope** or role: only buyers create POs,
+  only receiving clerks post receipts, only AP clerks enter invoices,
+  only treasury runs payments.
+
+This is **segregation of duties** from @sec-ch07 and @sec-ch08, enforced
+at the door. The module already refuses a self-approval. The API adds
+the rule that one login cannot hold two conflicting roles, such as
+creating a supplier and paying it.
+
+### Idempotency keys
+
+Our payment endpoint used `payment_id` as its idempotency key. Many
+APIs use a separate `Idempotency-Key` header instead: the client sends a
+random key with every `POST`, and the server stores the key with its
+answer for a day or so. A repeat with the same key gets the stored
+answer. This protects every create endpoint, not only payments.
+
+### OpenAPI docs and versioning
+
+When the server runs, FastAPI serves interactive documentation at
+`/docs` and the raw OpenAPI description at `/openapi.json`. The supplier
+portal team and the EDI vendor read the same page, and many tools can
+generate a client library from the OpenAPI file.
+
+```{python}
+print(client.get("/docs").status_code, client.get("/openapi.json").json()["info"])
+```
+
+All our paths start with `/v1`. When a change would break existing
+clients, such as renaming a field, we publish `/v2` next to `/v1` and
+give clients time to move. Adding a field or an endpoint breaks nobody,
+so it stays in `/v1`. An EDI vendor will not rewrite its gateway because
+we renamed `invoice_no`.
+
+### Logging and the audit trail
+
+Every request should leave a log line: time, user, verb, path, status
+code and duration, but never tokens or bank details. The **audit trail**
+is different: it records who created, approved, changed or paid each
+document, and when. Our module keeps part of it (`approved_by`, the
+supplier log, the PO change log, the `reference` on every journal
+entry). A production API adds the authenticated user to each record.
+
+### HTTPS and the network
+
+An API that carries invoices and payments must only be reachable over
+**HTTPS**, which encrypts the traffic. The usual setup puts uvicorn
+behind a **reverse proxy** or API gateway that holds the certificate,
+limits requests per client (**rate limiting**) and keeps the API off the
+open internet unless a client truly needs it. A supplier should see its
+own open items and nothing else.
+
+## The end of the book
+
+Here is what we built together.
+
+**Part 1, the story and the process.** We started with a question from
+the pandemic spring of 2020: why did essentials like masks and toilet
+paper run out, when hospitals had the data and the technology? We drew a
+first graph of items, suppliers and locations, walked through the
+procure to pay process, set up Python with the two packages, designed
+the data model, and built an item master with real UNSPSC codes and
+GTIN check digits.
+
+**Part 2, buying and paying.** We built every document of procure to
+pay as Python code: suppliers, requisitions with approval limits, purchase
+orders, receipts and GR/IR, supplier invoices, the three-way match,
+payments and payment runs, and the AP aging. Every step that moves money
+posted a balanced journal entry into the general ledger.
+
+**Part 3, inventory and supply.** We added storerooms, par levels and
+doctor carts, auto-replenishment, and a simulation of four years of
+supply data for the pandemic years, with waves, shortages and late
+deliveries.
+
+**Part 4, analytics.** We loaded that history into Postgres and SQLite,
+answered sixteen business questions, analysed spend, measured delays
+and backlogs, drew supplier and item networks in Neo4j, and built
+dashboards for buyers.
+
+**Part 5, machine learning for procure to pay.** We predicted item
+surges, found items bought together, predicted late deliveries,
+forecast material requests by region, predicted lead times, forecast
+expenses and budget variance, caught duplicate invoices and read invoices
+with OCR. This chapter put a REST API in front of all of it, so other
+programs can use the module safely.
+
+The appendix (@sec-appendix-julia) shows the same module in Julia, the
+language of the first edition.
+
+### How procure to pay connects to the ledger
+
+Every chapter of this book came back to one idea: **procure to pay is
+a sub-ledger of the general ledger.** It keeps the details (which PO,
+which box, which invoice number) and posts the money into the ledger
+from book 1. This chapter's walk-through showed the whole cycle: when it
+is complete, GR/IR and accounts payable are back to zero and the trial
+balance still balances. That is the contract between this book and book
+1, and the API keeps it: a client can create documents, but only the
+module posts to the ledger.
+
+### What comes next in the series
+
+This book is the second of four in the **ERP from Scratch** series. As
+the preface says, every module in the series posts journal entries into
+the general ledger from book 1, so all four books share one data model.
+
+1. **General ledger:** the core that every other module posts into.
+2. **Procure to pay** (this book): buying from suppliers and paying them.
+3. **E-commerce:** selling to customers and collecting the cash.
+4. **AI agents:** assistants that read and act across all three.
+
+Book 3 looks at the other side of the business: procure to pay spends
+cash, and selling to customers brings it in, into the same ledger. Book
+4 brings the three modules together. An assistant that acts across all
+three needs a safe way in, and an API with clear resources, strict input
+models and honest status codes is that kind of door.
+
+And the question we started with? The data was always there. In this
+book we learned to read it, write it and understand it: as documents,
+as journal entries, as graphs, as forecasts. The next shortage will
+come. A system that reads its own data can show the warning signs
+early enough for somebody to act before the shelves are empty.
+
+## Summary
+
+- A **REST API** lets other programs (mobile apps, supplier portals,
+  dashboards, punch-out catalogs, EDI gateways) use the ERP without
+  touching its database.
+- REST has four building blocks: **resources** with URLs, **verbs**
+  (`GET`, `POST`, and rarely `PUT`, `PATCH`, `DELETE`), **status codes**
+  (200, 201, 403, 404, 409, 422) and **JSON** bodies. An ERP API has no
+  `DELETE` for posted documents.
+- Money travels as a **decimal string**, dates as **ISO 8601** strings.
+- With **FastAPI**, each endpoint is a Python function, and **Pydantic**
+  models check every request before our code runs (422 on bad input).
+- The API adds no business logic. Approval limits, the three-way match,
+  duplicate checks and payment rules stay in `ProcureToPay`. Its
+  exceptions become 403 or 409 with the module's own message.
+- An **app factory**, `create_app()`, builds a fresh app with its own
+  ledger, which makes testing with `TestClient` easy.
+- A payment endpoint must be **idempotent**: sending the same request
+  twice must pay only once.
+- Analytics endpoints read the **reporting database** and always pass
+  client values as **SQL parameters**, which prevents **SQL injection**.
+- Production needs more: a server like uvicorn, a real database with
+  transactions, **authentication** with tokens and roles that enforce
+  segregation of duties, logging, an audit trail, versioning and HTTPS.
+
+## Try it yourself
+
+1. **A change order.** Add `PATCH /v1/purchase-orders/{po_id}/lines/{line_no}`
+   with a body that may hold `qty` and `unit_price`. Call
+   `p2p.change_po()`. Try to lower the quantity of `PO-103001` below what
+   was received and check that the answer is 409 with the module's
+   message.
+2. **Approve an exception.** Add
+   `POST /v1/invoices/{voucher_id}/approve-exception` with `approved_by`
+   and `reason`, calling `p2p.approve_exception()`. Enter an invoice with
+   a price 10% above the PO price, check that it lands in
+   `/v1/match-exceptions`, approve it, and find the price variance line
+   (account 6710) in `/v1/ledger/entries`.
+3. **A supplier's view.** Add `GET /v1/suppliers/{supplier_id}/open-items`
+   that returns only that supplier's AP open items. Then write one
+   sentence about what must be true of the caller's token before this
+   endpoint may answer.
+4. **An idempotency key header.** Change the payment endpoint so that
+   it reads an `Idempotency-Key` header (`Header()` in FastAPI) and keeps
+   a dict of key to answer. Send the same payment twice with the same key
+   and twice with different keys. What should happen when the same key
+   arrives with a different body?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| API | A set of rules one program uses to ask another program to do something |
+| REST | A style of web API built on resources, HTTP verbs, status codes and JSON |
+| Resource | A thing the API knows about, with its own URL, like a purchase order |
+| Endpoint | One verb on one path, like `POST /v1/requisitions` |
+| Status code | The three-digit number that starts every HTTP answer |
+| JSON | The plain text format of request and response bodies |
+| Pydantic model | A Python class that declares and checks the fields of a request or response |
+| OpenAPI | A standard description of an API, served by FastAPI at `/openapi.json` and `/docs` |
+| App factory | A function that builds a fresh, fully wired app |
+| Idempotent | Doing it twice has the same effect as doing it once |
+| SQL injection | Client text that changes the meaning of a query; prevented by parameters |
+| Authentication | Checking who is calling |
+| Authorization | Checking what the caller may do |
+| Supplier portal | A website where suppliers see their own orders, invoices and payments |
+| Punch-out catalog | A supplier's web shop that sends its cart back to the ERP as a requisition |
+| EDI | Electronic data interchange: a standard format for business documents between companies |

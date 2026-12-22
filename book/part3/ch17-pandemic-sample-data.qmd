@@ -1,0 +1,1061 @@
+# Sample data for the pandemic years {#sec-ch17}
+
+**In this chapter**
+
+- Why a file of uniform random rows cannot teach a model to predict anything.
+- How we simulate the whole Cedar Valley Health network, week by week, from 2019 to 2022.
+- Nine mechanisms inside the simulation: COVID waves, panic requests, the surgery pause, late suppliers, partial deliveries, stockouts and the bullwhip, price spikes, messy invoices and the payment run.
+- A data dictionary and an entity diagram for every table, and a map from the first edition's files.
+- How to check the data, post it to the general ledger, save it as CSV files and run it again with another seed.
+
+## A thousand random rows
+
+Part 5 of this book predicts things. Which items will surge next month?
+Which purchase orders will arrive late? How many gloves will Surgery ask
+for in winter? To learn any of this, a model needs history. It needs
+data where the past really explains the future.
+
+Real hospital data would be ideal, but nobody can publish it. It holds
+patient volumes, supplier prices and contract terms. So every book on
+this topic needs **sample data**: made-up data that we create with code.
+
+The first edition had a Jupyter notebook for this, written in Julia. It
+built a `PO.csv`, an `MSR.csv`, a `VOUCHER.csv`, a `SALES.csv` and a
+`SHIPRECEIPT.csv`. Each file had 1,000 rows. Each row took a random
+date between January 2020 and May 2022, a random unit, a random device
+from the FDA device list, a random quantity from 1 to 150 and a random
+price near $100. A comment in every cell said: "number of rows, scale as
+needed". The text asked readers to make the files larger for meaningful
+results.
+
+That notebook did its job well. It gave readers real-looking files to
+load into a database and to draw as a graph. For queries and graphs,
+random rows are fine. Let us build the same idea in Python and see what
+happens when we ask it a question about time.
+
+```{python}
+import tempfile
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib
+import matplotlib.pyplot as plt
+from erp_p2p.simulate import (simulate_cedar_valley, post_to_ledger, load_csv,
+                              SITE_SCALE, SITE_DEPARTMENTS, NETWORK_WEEKLY_USE,
+                              SUPPLIER_PROFILE, price_index, ELECTIVE_PAUSE)
+from erp_p2p.sample_data import (new_cedar_valley, wave_strength, COVID_WAVES,
+                                 CATEGORY_SHOCK, items_frame, suppliers_frame)
+from erp_p2p.statements import income_statement, account_balances
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+pd.set_option("display.float_format", "{:,.2f}".format)
+```
+
+```{python}
+#| label: fig-random-rows
+#| fig-cap: "One thousand random purchase order lines, in the style of the first edition. The weekly quantity jumps up and down with no season, no waves and no pattern to learn."
+rng = np.random.default_rng(1)
+n = 1000
+days = pd.date_range("2020-01-01", "2022-05-01", freq="D")
+random_po = pd.DataFrame({
+    "PO_DATE": rng.choice(days, n),
+    "VENDOR": rng.choice(suppliers_frame().name, n),
+    "ITEM": rng.choice(items_frame().description, n),
+    "QTY": rng.integers(1, 151, n),
+    "UNIT_PRICE": rng.normal(100, 2, n).round(2),
+})
+weekly = random_po.set_index("PO_DATE").QTY.resample("W-MON").sum()
+
+fig, ax = plt.subplots(figsize=(8, 3.2))
+ax.plot(weekly.index, weekly, color=GREY)
+ax.set_title("Random rows: units ordered per week")
+ax.set_ylabel("Units")
+plt.show()
+print(random_po.head(3))
+```
+
+Look at the chart. March 2020 looks like any other month. There is
+nothing to predict, because nothing causes anything. Three things are
+missing.
+
+| What is missing | What it means | Why prediction needs it |
+|---|---|---|
+| Waves | Demand does not rise in winter or in a COVID wave | A forecast learns from shapes over time |
+| Links between tables | A voucher does not point to a receipt, a receipt does not point to a PO | Lead time, match and payment questions need the chain |
+| Cause and effect | A late supplier does not cause a stockout. A stockout does not cause panic | A model learns why, not only what |
+
+Look at the prices too. A ventilator costs about $100 here, and so does a
+box of gloves. Making the files bigger does not help. One million random
+rows have the same flat line, only smoother. Scale gives you more noise,
+not more signal.
+
+## What we do instead: a simulation
+
+This book builds sample data in a different way. We do not draw rows at
+random. We write down the rules of the business, and let a computer play
+them out, one week at a time, for four years. This is called a
+**simulation**: a small program world that behaves like the real one.
+
+Each week, every department at every hospital uses supplies. It asks the
+distribution center (DC1) for them. DC1 issues what it has, then orders
+more from suppliers. Suppliers ship. Receipts lead to invoices, and
+invoices lead to payments. The COVID waves push on this loop from the
+outside.
+
+```{mermaid}
+%%| label: fig-sim-loop
+%%| fig-cap: "One week in the simulation. Every arrow is a rule in erp_p2p.simulate. The COVID waves change usage, requests, lead times, fill rates and prices."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    W["COVID wave strength this week"] -.-> A
+    W -.-> E
+    A["Departments use supplies (true usage)"] --> B["Departments ask DC1 with an MSR"]
+    B --> C["DC1 issues from stock, short lines wait"]
+    C --> D["DC1 reviews stock and orders up to target"]
+    D --> E["Supplier ships, late or partial in a wave"]
+    E --> F["Receipt at DC1"]
+    F --> C
+    F --> G["Supplier invoice, entered as a voucher"]
+    G --> H["Friday payment run"]
+    H --> I["Monthly summary entries in the general ledger"]
+```
+
+The code is in `erp_p2p.simulate`, in one function:
+`simulate_cedar_valley()`. It takes about six seconds. We run it once
+here and use the result for the rest of the chapter.
+
+```{python}
+sim = simulate_cedar_valley()          # 2019-01-07 to 2022-12-26, seed=2020
+items = sim["items"].set_index("item_id")
+cat_of = items.category
+for name, df in sim.tables.items():
+    print(f"{name:20s} {len(df):>7,} rows")
+```
+
+::: {.callout-note title="This is sample data"}
+Everything in these tables is made up. Cedar Valley Health, its
+departments, its suppliers and every number are invented. The *shapes*
+are realistic. Use rises in winter and in five COVID waves. Departments
+over-ask in March 2020. Planned surgery stops for seven weeks. An
+overseas supplier ships later and less in every wave. Glove prices jump
+in 2021. Some invoices come late, some with wrong prices, some twice.
+The *numbers* are not real statistics. Do not quote them as facts about
+any real hospital or any real pandemic. Real ERP data has the same
+tables and the same kinds of events, so everything you learn here works
+on real data too.
+:::
+
+The result is a `SimulationResult`. Its `tables` attribute is a dict of
+pandas DataFrames, and `sim["name"]` is a short way to get one. The
+columns are the same as `to_frames()` from part 2, plus two extra tables:
+true weekly `usage` and weekly `stock_weekly` at DC1.
+
+Now we walk through the mechanisms one by one. Each has a short
+explanation and a chart, so you can see the rule in the data.
+
+## Mechanism 1: true usage and the COVID waves
+
+The simulation starts with **true usage**: how many units each
+department really used each week. In a real ERP you never see this
+number directly. You see requests and issues. Here we know the truth,
+so later chapters can check how close a forecast gets.
+
+The usage of item $i$ in department $d$ in week $t$ is:
+
+$$
+u_{d,i,t} = b_{d,i} \times s_t \times \left(1 + k_c \, w_t\right) \times \varepsilon_{d,i,t}
+$$
+
+where:
+
+- $u_{d,i,t}$ is the number of units used.
+- $b_{d,i}$ is the **base**: normal weekly use. It is the network total
+  in `NETWORK_WEEKLY_USE`, split by site size (`SITE_SCALE`: Fresno 1.0,
+  Sacramento 0.6, each clinic 0.15) and by the department's share of
+  the item.
+- $s_t$ is the **season**: $1 + 0.06\cos\left(2\pi\,(\text{day of year} - 15)/365\right)$.
+  It is 6% above normal in mid-January and 6% below in mid-July.
+- $k_c$ is the **shock** of the item's category $c$: how much use rises
+  at the top of a full wave. PPE has 3.5, so a full wave makes PPE use
+  4.5 times normal. Paper has only 0.15.
+- $w_t$ is the **wave strength**, a number from 0 to 1. Each of the five
+  waves in `COVID_WAVES` is a bell curve with a peak date, a width in
+  weeks and a height. $w_t$ is the highest of the five curves that week.
+- $\varepsilon_{d,i,t}$ is **noise**: a random number near 1 (normal,
+  standard deviation 0.06), so no two weeks are the same.
+
+The same formula in Python, for N95 respirators across the network:
+
+```{python}
+weeks = pd.date_range("2019-01-07", "2022-12-26", freq="W-MON")
+season = 1 + 0.06 * np.cos(2 * np.pi * (weeks.day_of_year.to_numpy() - 15) / 365)
+wave = wave_strength(weeks)
+shock, panic_mult = CATEGORY_SHOCK["PPE"]
+
+simulated = sim["usage"].query("item_id == 'ITM-20005'").groupby("week").used.sum()
+base = simulated.loc["2019"].mean() / season[weeks.year == 2019].mean()
+expected = base * season * (1 + shock * wave)
+print(f"Base (normal week): {base:>6,.0f} boxes")
+print(f"Formula at peak:    {expected.max():>6,.0f} boxes")
+print(f"Simulation at peak: {simulated.max():>6,.0f} boxes")
+```
+
+The sites and departments do not cover the network figure exactly. The
+clinics have no Intensive Care, for example. So we take the base from the
+2019 average, and then the formula and the simulation agree at the peak,
+up to noise. A few items have
+their own extra rule. Dexamethasone use follows the waves only from
+mid-June 2020, the week a large trial reported that it helps very sick
+patients. Syringes
+at the outpatient clinics rise in the first half of 2021, for vaccines.
+
+```{python}
+#| label: fig-usage-waves
+#| fig-cap: "True weekly usage by category across the network, as a share of the 2019 average. The grey bands are the five COVID waves. PPE, cleaning and respiratory supplies rise in every wave. Paper barely moves."
+def shade_waves(ax, start=None, end=None):
+    for peak, width, height in COVID_WAVES:
+        lo, hi = peak - pd.Timedelta(weeks=width), peak + pd.Timedelta(weeks=width)
+        ax.axvspan(lo, hi, color=GREY, alpha=0.12 * height, lw=0)
+
+use = (sim["usage"].assign(category=lambda d: d.item_id.map(cat_of))
+       .groupby(["week", "category"]).used.sum().unstack())
+index = use / use.loc["2019"].mean()
+fig, ax = plt.subplots(figsize=(8, 4))
+colors = {"PPE": BLUE, "Cleaning and Disinfecting": TEAL, "Respiratory": NAVY,
+          "Pharmacy": AMBER, "Medical-Surgical": RED, "Paper and Janitorial": GREY}
+for c, col in colors.items():
+    ax.plot(index.index, index[c], color=col, lw=1.4, label=c)
+shade_waves(ax)
+ax.set_title("True usage by category (2019 average = 1)")
+ax.set_ylabel("Times the 2019 average")
+ax.legend(fontsize=8, ncol=2)
+plt.show()
+```
+
+This is the first thing random rows could never give us: a shape over
+time. A forecasting model in chapter 23 can learn that PPE follows the
+waves and paper does not.
+
+## Mechanism 2: requests are not usage
+
+Departments do not send their true usage to DC1. They send requests, on
+a **material service request (MSR)**, the internal order we met in
+@sec-ch08. In calm weeks a request is close to usage, with a little
+noise. In March 2020 it was not. Every nurse manager saw the news and
+asked for more, just in case.
+
+$$
+q_{d,i,t} = u_{d,i,t} \times \left(1 + m_c \, p_t\right) \times \eta_{d,i,t}
+$$
+
+where:
+
+- $q_{d,i,t}$ is the quantity asked on the MSR line.
+- $u_{d,i,t}$ is the true usage from mechanism 1.
+- $m_c$ is the **panic multiplier** of the category, the second number
+  in `CATEGORY_SHOCK`. Paper has 2.8, cleaning 2.5, PPE 2.0.
+- $p_t$ is the **panic curve**: a bell curve with its peak in the week
+  of 16 March 2020 and a width of two weeks. It is near zero at all
+  other times.
+- $\eta_{d,i,t}$ is noise near 1 (standard deviation 0.08).
+
+```{python}
+panic = np.exp(-0.5 * (((weeks - pd.Timestamp("2020-03-16")).days / 7) / 2.0) ** 2)
+print(f"Toilet tissue at the panic peak: asks {1 + CATEGORY_SHOCK['Paper and Janitorial'][1] * panic.max():.1f} times what it uses")
+```
+
+The `stock_weekly` table has a `requested` column: everything the
+departments asked DC1 for, per item and week. We put it next to true
+usage.
+
+```{python}
+#| label: fig-panic
+#| fig-cap: "Requests to DC1 versus true usage, January to June 2020. Toilet tissue use stays flat while requests rise to four times usage in mid-March. N95 use really rises with the first wave, but requests run ahead of it."
+sw = sim["stock_weekly"]
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), sharex=True)
+for ax, (item_id, title) in zip(axes, [("ITM-10001", "Toilet tissue, 96 rolls"),
+                                       ("ITM-20005", "N95 respirators, box of 20")]):
+    asked = sw[sw.item_id == item_id].set_index("week").requested
+    used = sim["usage"].query("item_id == @item_id").groupby("week").used.sum()
+    window = slice("2020-01-01", "2020-06-30")
+    ax.plot(used.loc[window], color=TEAL, lw=2, label="True usage")
+    ax.plot(asked.loc[window], color=AMBER, lw=2, label="Requested")
+    ax.set_title(title, fontsize=11)
+    ax.set_ylabel("Units per week")
+    ax.tick_params(axis="x", rotation=45)
+axes[0].legend()
+plt.tight_layout()
+plt.show()
+```
+
+This gap is the heart of the "billion dollar toilet paper" question in
+@sec-ch01. The hospital did not use more toilet tissue. It only asked
+for more. A planner who reads requests as demand will order far too
+much. Chapter 23 builds models that try to tell a real surge (N95) from
+panic (toilet tissue) early.
+
+## Mechanism 3: the elective surgery pause
+
+In spring 2020 many hospitals stopped **elective surgery**: planned
+operations that can wait, such as a knee replacement. Operating rooms
+stayed open for emergencies only. In the simulation, Surgery (D120)
+works at 40% of its normal level from 23 March to 10 May 2020. Two items
+are used only by Surgery: sterile surgical gloves (`ITM-20003`) and
+sterile surgical gowns (`ITM-20007`).
+
+```{python}
+#| label: fig-elective-pause
+#| fig-cap: "Surgical gloves and gowns used by Surgery (D120), all sites, 2020. Use first rises with the wave, then drops by more than half during the elective surgery pause (shaded), and comes back in May."
+d120 = (sim["usage"].query("department == 'D120'")
+        .groupby(["week", "item_id"]).used.sum().unstack().loc["2020"])
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.plot(d120.index, d120["ITM-20003"], color=BLUE, lw=2, label="Surgical gloves (boxes of 50 pairs)")
+ax.plot(d120.index, d120["ITM-20007"], color=TEAL, lw=2, label="Surgical gowns (packs of 20)")
+ax.axvspan(*ELECTIVE_PAUSE, color=AMBER, alpha=0.18, lw=0, label="Elective surgery pause")
+ax.set_title("Surgery's use of sterile gloves and gowns, 2020")
+ax.set_ylabel("Units per week")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+A pandemic does not push every item up. Some items go down. A model that
+only learns "COVID means more" will over-order surgical supplies. That
+is why the data must hold both directions.
+
+## Mechanism 4: supplier lead times
+
+The **lead time** is the number of days from the purchase order to the
+receipt. Each supplier has a profile in `SUPPLIER_PROFILE`: a normal
+lead time in days, how much longer it gets at the top of a wave, and the
+smallest share it can ship at worst.
+
+```{python}
+profiles = pd.DataFrame({sid: vars(p) for sid, p in SUPPLIER_PROFILE.items()}).T
+profiles.insert(0, "name", suppliers_frame().set_index("supplier_id").name)
+profiles
+```
+
+The lead time of an order placed in week $t$ is:
+
+$$
+L_t = L_0 \times \left(1 + (M - 1)\, w_t\right) \times e^{z}, \quad z \sim N(0,\ 0.25^2)
+$$
+
+where:
+
+- $L_t$ is the lead time in days.
+- $L_0$ is the supplier's normal lead time (`lead_days`).
+- $M$ is how many times longer it gets at a full wave (`lead_mult`).
+- $w_t$ is the wave strength from mechanism 1.
+- $e^{z}$ is a **lognormal** noise factor: usually near 1, sometimes much
+  larger, never negative. Real delays look like this: most are short, a
+  few are very long.
+
+Bluewater PPE Imports (`SUP-0105`) ships from overseas. It also gets 40%
+slower during the shipping crisis from August 2021 to March 2022, when
+ports were full. We do not store lead time as a column. We compute it,
+as you would in a real ERP: receipt date minus PO date.
+
+```{python}
+rcv = sim["receipt_header"].merge(sim["po_header"][["po_id", "po_date", "supplier_id"]],
+                                  on="po_id")
+rcv["lead_days"] = (rcv.receipt_date - rcv.po_date).dt.days
+rcv["po_year"] = rcv.po_date.dt.year
+rcv.pivot_table(index="supplier_id", columns="po_year", values="lead_days",
+                aggfunc="median")
+```
+
+```{python}
+#| label: fig-lead-times
+#| fig-cap: "Lead time in days from PO to receipt, by supplier and by the year of the PO. Bluewater PPE Imports (SUP-0105) goes from about 12 days in 2019 to more than a month in 2020 and 2021. Local distributors barely change."
+fig, ax = plt.subplots(figsize=(9, 4))
+years, sups = [2019, 2020, 2021, 2022], sorted(rcv.supplier_id.unique())
+year_colors = [GREY, AMBER, RED, BLUE]
+for j, (y, col) in enumerate(zip(years, year_colors)):
+    data = [rcv.query("supplier_id == @s and po_year == @y").lead_days for s in sups]
+    pos = np.arange(len(sups)) * 5 + j
+    bp = ax.boxplot(data, positions=pos, widths=0.8, patch_artist=True, showfliers=False)
+    for box in bp["boxes"]:
+        box.set(facecolor=col, alpha=0.7, edgecolor=col)
+    for med in bp["medians"]:
+        med.set(color="white")
+    ax.plot([], [], color=col, lw=6, label=str(y))
+ax.set_xticks(np.arange(len(sups)) * 5 + 1.5, sups, rotation=30)
+ax.set_title("Lead time by supplier and year")
+ax.set_ylabel("Days from PO to receipt")
+ax.legend(ncol=4)
+plt.tight_layout()
+plt.show()
+```
+
+The **planners** at DC1 learn from this. They plan with the average of
+the last ten lead times of each supplier. So the plan always runs a few
+weeks behind the truth. This lag is real, and it is part of what we try
+to fix in chapter 27.
+
+## Mechanism 5: fill rate and partial receipts
+
+A late order is bad. A short order is worse. The **fill rate** is the
+share of the ordered quantity that the supplier ships in the first
+delivery. In a calm week it is 100%. At the top of a wave it falls
+towards the supplier's `worst_fill`:
+
+$$
+f_t = 1 - (1 - F) \times \min\left(1,\ 1.15\, w_t\right)
+$$
+
+where $f_t$ is the fill rate, $F$ is the supplier's worst fill rate and
+$w_t$ is the wave strength. The paper and cleaning suppliers can also
+ship only about half an order in the panic weeks, when shops everywhere
+emptied their shelves. The rest of the order comes later, in a second receipt, seven
+times in ten. Three times in ten it never comes, and the buyer closes the
+PO short.
+
+```{python}
+rl = sim["receipt_line"].merge(sim["receipt_header"][["receipt_id", "receipt_date"]],
+                               on="receipt_id")
+rl["shipped"] = rl.qty + rl.qty_rejected
+first = rl.sort_values("receipt_date").groupby("po_id").first()
+dc_po = sim["po_line"].merge(sim["po_header"][["po_id", "po_date", "supplier_id", "buyer"]],
+                             on="po_id").query("buyer == 'buyer-dc'")
+dc_po = dc_po.assign(first_shipped=dc_po.po_id.map(first.shipped).fillna(0),
+                     receipts=dc_po.po_id.map(rl.groupby("po_id").receipt_id.nunique()).fillna(0))
+dc_po["fill"] = dc_po.first_shipped / dc_po.qty
+dc_po["year"] = dc_po.po_date.dt.year
+dc_po["two_receipts"] = dc_po.receipts == 2
+dc_po["received_short"] = dc_po.qty_received < dc_po.qty
+dc_po.groupby("year").agg(pos=("po_id", "count"), share_two_receipts=("two_receipts", "mean"),
+                          share_received_short=("received_short", "mean")).round(2)
+```
+
+In 2019 almost every PO arrives in one delivery. In 2020 more than half
+need two. The chart shows the fill rate of four suppliers by month.
+
+```{python}
+#| label: fig-fill-rate
+#| fig-cap: "Average fill rate of the first delivery, by supplier and month of the PO. Bluewater PPE Imports and Clearbrook Cleaning Products ship less than half of what was ordered at the worst moments. Valley Medical Distributors stays at 90% or above. POs from December 2022 are left out, because most have no delivery yet."
+monthly = (dc_po[dc_po.po_date < "2022-12-01"].groupby([pd.Grouper(key="po_date", freq="MS"), "supplier_id"])
+           .fill.mean().unstack())
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for sid, col in [("SUP-0105", BLUE), ("SUP-0107", TEAL), ("SUP-0101", AMBER), ("SUP-0102", NAVY)]:
+    ax.plot(monthly.index, monthly[sid] * 100, color=col, lw=1.8,
+            label=f"{sid} {suppliers_frame().set_index('supplier_id').name[sid]}")
+shade_waves(ax)
+ax.set_ylim(0, 105)
+ax.set_title("Fill rate of the first delivery")
+ax.set_ylabel("Percent of PO quantity")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+Partial receipts matter for accounting too. Each delivery is its own
+receipt and its own invoice. So one PO can have two vouchers, and the
+three-way match from @sec-ch12 must add them up.
+
+## Mechanism 6: stockouts and the bullwhip at DC1
+
+DC1 holds stock for the whole network. Each Monday it does three things,
+in this order. It books the deliveries that arrived. It issues the
+week's MSR lines from stock, first come, first served. If an item runs
+out, the line gets only part of its quantity, and the MSR is
+**backordered**. Then DC1 reviews every item and orders up to a target:
+
+$$
+T = \bar{q} \times (L + 1) + 1.65 \, \sigma_q \sqrt{L + 1}
+$$
+
+where:
+
+- $T$ is the target stock position (on hand plus on order).
+- $\bar{q}$ is the forecast: the average of the requests of the last eight weeks.
+- $\sigma_q$ is the standard deviation of those requests.
+- $L$ is the planned lead time in weeks, from the last ten receipts.
+- 1.65 gives about 95% service if requests follow a normal curve.
+
+The order quantity is the target minus what DC1 already has on hand and
+on order. This is the **order-up-to policy** from @sec-ch16. It is a
+good rule in calm times. In a panic it is a trap: it trusts requests,
+and in March requests went up two to four times. So DC1 orders far more,
+and the long lead time makes it order again before anything arrives.
+
+```{python}
+#| label: fig-bullwhip-n95
+#| fig-cap: "N95 respirators at DC1, January to September 2020. Top: what departments asked for and what DC1 could issue. Bottom: stock on hand and on order. DC1 runs out for nine weeks, while months of normal use sit on order. When it all arrives, stock piles up."
+n95 = sw[sw.item_id == "ITM-20005"].set_index("week").loc["2020-01-01":"2020-09-30"]
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 5.5), sharex=True)
+ax1.plot(n95.index, n95.requested, color=AMBER, lw=2, label="Requested")
+ax1.bar(n95.index, n95.issued, width=5, color=TEAL, alpha=0.7, label="Issued")
+ax1.set_title("N95 respirators at DC1, 2020")
+ax1.set_ylabel("Boxes per week")
+ax1.legend()
+ax2.plot(n95.index, n95.on_hand, color=BLUE, lw=2, label="On hand")
+ax2.plot(n95.index, n95.on_order, color=GREY, lw=2, ls="--", label="On order")
+ax2.set_ylabel("Boxes")
+ax2.legend()
+ax2.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
+plt.show()
+```
+
+Count the **stockout** weeks: weeks where DC1 issued less than was
+asked.
+
+```{python}
+sw = sw.assign(short=sw.requested - sw.issued, year=sw.week.dt.year)
+stockouts = sw[sw.short > 0].pivot_table(index="item_id", columns="year", values="short",
+                                        aggfunc="count", fill_value=0)
+stockouts.assign(description=items.description).sort_values(2020, ascending=False).head(6)
+```
+
+Then measure the **bullwhip effect** from @sec-ch01, the ratio of the
+variance of orders to the variance of true usage. We compute it for
+2020 at two links: what departments asked of DC1, and what DC1 ordered
+from suppliers.
+
+```{python}
+def bullwhip(ordered, used):
+    return np.var(ordered, ddof=1) / np.var(used, ddof=1)
+
+po_week = (sim["po_line"].merge(sim["po_header"][["po_id", "po_date", "buyer"]], on="po_id")
+           .query("buyer == 'buyer-dc'")
+           .assign(week=lambda d: d.po_date - pd.Timedelta(days=1), category=lambda d: d.item_id.map(cat_of))
+           .groupby(["week", "category"]).qty.sum().unstack().reindex(use.index).fillna(0))
+req_week = (sw.assign(category=sw.item_id.map(cat_of))
+            .groupby(["week", "category"]).requested.sum().unstack())
+y2020 = slice("2020-01-01", "2020-12-31")
+pd.DataFrame({c: {"requests vs usage": bullwhip(req_week.loc[y2020, c], use.loc[y2020, c]),
+                  "DC1 orders vs usage": bullwhip(po_week.loc[y2020, c], use.loc[y2020, c])}
+              for c in use.columns}).T.round(1)
+```
+
+Each link makes the swings bigger. Paper and janitorial supplies show it
+best: true use hardly moves, so the panic is a huge swing next to it. This
+is the bullwhip of chapter 1, but now it comes out of the business
+rules. Nobody typed it in.
+
+## Mechanism 7: prices
+
+Prices also follow the waves. `price_index(category, item_id, weeks)`
+returns how far each week's price is above the item's standard cost. A
+value of 1.0 means the normal price. Three rules build it.
+
+- The first wave lifts prices by a category **lift**: 2.5 for PPE, 0.5
+  for cleaning, 0.4 for respiratory, and much less for paper and
+  pharmacy. The lift follows a slow moving average of the wave, with a
+  half-life of 12 weeks, because contracts take months to reset. So
+  prices rise later than the wave and fall back slowly. Surgical masks
+  reach about twice their normal price in May 2020.
+- Later waves add a smaller lift, a fifth of the first.
+- Exam gloves (`ITM-20001`, `ITM-20002`) add 0.9 from January to
+  September 2021, the year of the global glove shortage. From 2022,
+  general inflation adds up to 6% to every item.
+
+Every PO line uses the index of its week, so the PO prices carry the
+same story. We plot the index and add the real PO prices of medium exam
+gloves as dots.
+
+```{python}
+#| label: fig-price-index
+#| fig-cap: "Price index by category (1.0 = standard cost). PPE prices jump in spring 2020 and fall back slowly. Exam gloves jump again in 2021. The dots are the unit prices on actual POs for medium exam gloves."
+series = {"Surgical masks (PPE)": ("PPE", "ITM-20004", BLUE),
+          "Exam gloves (PPE)": ("PPE", "ITM-20001", RED),
+          "Disinfectant": ("Cleaning and Disinfecting", "ITM-10005", TEAL),
+          "Oxygen masks": ("Respiratory", "ITM-40001", NAVY),
+          "Toilet tissue": ("Paper and Janitorial", "ITM-10001", GREY)}
+fig, ax = plt.subplots(figsize=(8, 4))
+for label, (cat, item_id, col) in series.items():
+    ax.plot(weeks, price_index(cat, item_id, weeks), color=col, lw=1.8, label=label)
+gloves = sim["po_line"].merge(sim["po_header"][["po_id", "po_date"]], on="po_id").query("item_id == 'ITM-20001'")
+ax.scatter(gloves.po_date, gloves.unit_price / items.loc["ITM-20001", "standard_cost"],
+           s=8, color=RED, alpha=0.5)
+ax.set_title("Price index by category")
+ax.set_ylabel("Times standard cost")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+A higher price on the PO is not a variance. The buyer agreed to it. The
+price variance in the next section is different: it is a supplier
+billing more than the PO says.
+
+## Mechanism 8: invoices
+
+Every receipt leads to a supplier invoice, which AP enters as a
+**voucher** (@sec-ch11). The simulation makes the invoices messy on
+purpose, in four ways that every AP team knows.
+
+- **Late invoices.** A supplier bills between 0 and 14 days after the
+  goods arrive. Until the bill comes, the receipt sits in GR/IR
+  (@sec-ch10).
+- **Invoices before the receipt.** Three in a hundred invoices are dated
+  one to five days before the goods arrive. Some suppliers bill when
+  they ship.
+- **Price variances.** On 6% of lines, the supplier bills 0.5% to 8%
+  more than the PO price. When the difference is more than $5 and more
+  than 2%, the match fails (`match_exception` is true). AP needs 5 to 14
+  more days to fix it, so the voucher posts later.
+- **Duplicates.** About one bill in a hundred comes twice, with the
+  invoice number typed a little differently: without the dash, with an
+  extra letter, in lower case or with a leading space. The copy has
+  `is_duplicate` set to true.
+
+A few receipts (2%) are never billed at all.
+
+```{python}
+vh = sim["voucher_header"].merge(sim["receipt_header"][["receipt_id", "receipt_date"]],
+                                 on="receipt_id")
+vh["days_after_receipt"] = (vh.invoice_date - vh.receipt_date).dt.days
+vh["days_to_post"] = (vh.posted_date - vh.invoice_date).dt.days
+counts = pd.Series({
+    "vouchers": len(vh),
+    "invoice more than 10 days after receipt": (vh.days_after_receipt > 10).sum(),
+    "invoice dated before receipt": (vh.days_after_receipt < 0).sum(),
+    "price variance (match exception)": vh.match_exception.sum(),
+    "duplicate invoice": vh.is_duplicate.sum(),
+    "receipts never billed": len(sim["receipt_header"]) - vh.query("~is_duplicate").receipt_id.nunique(),
+})
+print(counts.to_string())
+print(vh.groupby("match_exception").days_to_post.mean().round(1))
+```
+
+```{python}
+#| label: fig-invoice-lag
+#| fig-cap: "Days from the receipt to the invoice date, all vouchers. Most invoices come within two weeks. The bars left of zero are invoices dated before the goods arrived."
+fig, ax = plt.subplots(figsize=(8, 3.2))
+ax.hist(vh.days_after_receipt, bins=np.arange(-6, 34) - 0.5, color=BLUE, alpha=0.8)
+ax.axvline(0, color=RED, lw=1)
+ax.set_title("Days from receipt to invoice")
+ax.set_xlabel("Days (negative = invoice before receipt)")
+ax.set_ylabel("Vouchers")
+plt.show()
+```
+
+Here are a few duplicates next to their originals. We print the copy's
+number with quotes, so you can see a leading space. A lower-case copy
+of a number with only digits and a dash looks the same as the original.
+All other copies differ a little, so a simple check on the invoice
+number misses most of them.
+
+```{python}
+keys = ["supplier_id", "po_id", "receipt_id", "total"]
+dups = vh[vh.is_duplicate].merge(vh[~vh.is_duplicate], on=keys, suffixes=("_copy", "_original"))
+paid = sim["payment"].voucher_id.isin(dups.voucher_id_copy).sum()
+shown = dups[["supplier_id", "invoice_no_original", "invoice_no_copy", "total"]].head(5)
+print(shown.assign(invoice_no_copy=shown.invoice_no_copy.map(lambda x: f"'{x}'")).to_string(index=False))
+exact = (dups.invoice_no_copy == dups.invoice_no_original).sum()
+print(f"Copies with exactly the same number: {exact} of {len(dups)}")
+print(f"Duplicates paid by the payment run: {paid} of {len(dups)}")
+```
+
+The weekly payment run in the simulation does not check for duplicates,
+so most copies get paid. This is exactly the kind of money chapter 29
+tries to save. When we post to the ledger below, we leave the duplicates
+out, as if AP caught them in time.
+
+## Mechanism 9: the weekly payment run
+
+Cedar Valley pays suppliers once a week, on Friday, in a **payment run**
+(@sec-ch13). The rule is simple. For each voucher, take the day six
+days before its due date, and pay it in the first Friday run on or after
+that day. If the supplier offers an early payment discount, take the
+day four days before the discount window ends instead. Never pay before
+the voucher is posted. Payments
+above $100,000 go by wire, the rest by ACH.
+
+```{python}
+pay = sim["payment"].merge(sim["voucher_header"][["voucher_id", "invoice_date"]], on="voucher_id")
+pay["days_to_pay"] = (pay.payment_date - pay.invoice_date).dt.days
+sup = suppliers_frame().set_index("supplier_id")[["name", "terms_days", "discount_pct", "discount_days"]]
+sup.join(pay.groupby("supplier_id").agg(payments=("payment_id", "count"),
+                                        avg_days_to_pay=("days_to_pay", "mean"),
+                                        discount_taken=("discount", "sum")))
+```
+
+Harborview (2% in 10 days) and Meridian (1% in 15 days) are paid early
+to earn the discount. The others are paid close to their terms. On
+average the two discount suppliers are paid inside the window. But an
+average hides the misses, so we count them.
+
+```{python}
+eligible = pay[pay.supplier_id.isin(["SUP-0103", "SUP-0106"])].merge(
+    sim["voucher_header"][["voucher_id", "match_exception"]], on="voucher_id")
+missed = eligible[eligible.discount == 0]
+print(f"Payments to discount suppliers: {len(eligible):,}")
+print(f"Discount missed:                {len(missed):,} ({len(missed) / len(eligible):.0%})")
+print(f"  of which after a match exception: {missed.match_exception.sum():,}")
+```
+
+More than a quarter of the discounts are lost, and most of them have
+nothing to do with match exceptions. The cause is the calendar. The rule
+aims four days before the window closes, then waits for the next Friday.
+If the target day is a Saturday or a Sunday, the next Friday is already
+past the window. That is two days in seven, close to the share we see. A weekly run is cheaper to manage than a daily one,
+but it costs discounts. You can measure that cost with this data.
+
+```{python}
+#| label: fig-payment-runs
+#| fig-cap: "Total paid in each Friday payment run, 2019 to 2022. Payments rise with the panic orders of spring 2020 and the high PPE prices. They fall back in 2022, but stay above 2019, because prices and inflation stay higher."
+runs = sim["payment"].groupby("payment_date").amount.sum()
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.bar(runs.index, runs, width=5, color=TEAL)
+money_axis(ax)
+ax.set_title("Weekly payment runs")
+ax.set_ylabel("Amount paid")
+plt.tight_layout()
+plt.show()
+print(sim["payment"].groupby(sim["payment"].payment_date.dt.year)
+      .agg(payments=("payment_id", "count"), amount=("amount", "sum"), discount=("discount", "sum")))
+```
+
+## The data dictionary
+
+A **data dictionary** lists every table, what one row means (its
+**grain**), how many rows it has and its key columns. Write it down
+before you query a new data set. Most wrong answers in analytics come
+from a wrong idea of the grain.
+
+```{python}
+grain = {
+    "items": ("one row per item", "item_id; supplier_id"),
+    "suppliers": ("one row per supplier", "supplier_id"),
+    "usage": ("one row per week, site, department and item (true use)", "week, location, department, item_id"),
+    "opening_stock": ("one row per stocked item at DC1 on 6 Jan 2019", "item_id"),
+    "stock_weekly": ("one row per week and stocked item at DC1", "week, item_id"),
+    "msr_header": ("one row per material service request", "msr_id"),
+    "msr_line": ("one row per MSR line", "msr_id, line_no; item_id"),
+    "requisition_header": ("one row per requisition", "req_id"),
+    "requisition_line": ("one row per requisition line", "req_id, line_no; item_id"),
+    "po_header": ("one row per purchase order", "po_id; req_id, supplier_id"),
+    "po_line": ("one row per PO line", "po_id, line_no; item_id"),
+    "receipt_header": ("one row per delivery", "receipt_id; po_id"),
+    "receipt_line": ("one row per received line", "receipt_id, line_no; po_id, po_line, item_id"),
+    "voucher_header": ("one row per supplier invoice", "voucher_id; supplier_id, po_id, receipt_id"),
+    "voucher_line": ("one row per invoice line", "voucher_id, line_no; po_line"),
+    "payment": ("one row per payment", "payment_id; voucher_id, supplier_id"),
+}
+dictionary = pd.DataFrame([(name, g, len(sim[name]), k) for name, (g, k) in grain.items()],
+                          columns=["table", "grain", "rows", "keys (primary; foreign)"])
+print(dictionary.to_string(index=False))
+```
+
+Two facts stand out. Every PO in the simulation has one line, so
+`po_header` and `po_line` have the same row count. And in this run
+`usage` has as many rows as `msr_line`: each department sends one MSR a
+week, with one line for each item it used.
+
+The diagram shows how the tables link.
+
+```{mermaid}
+%%| label: fig-sim-erd
+%%| fig-cap: "How the simulation tables link. Department requests (MSRs) do not point to purchase orders: stock at DC1 sits in between. Usage, opening_stock and stock_weekly link to items by item_id."
+erDiagram
+    suppliers ||--o{ items : "supplier_id"
+    items ||--o{ msr_line : "item_id"
+    items ||--o{ po_line : "item_id"
+    msr_header ||--|{ msr_line : "msr_id"
+    requisition_header ||--|{ requisition_line : "req_id"
+    requisition_header ||--|| po_header : "req_id"
+    suppliers ||--o{ po_header : "supplier_id"
+    po_header ||--|{ po_line : "po_id"
+    po_header ||--o{ receipt_header : "po_id"
+    receipt_header ||--|{ receipt_line : "receipt_id"
+    po_line ||--o{ receipt_line : "po_id, po_line"
+    receipt_header ||--o{ voucher_header : "receipt_id"
+    po_header ||--o{ voucher_header : "po_id"
+    voucher_header ||--|{ voucher_line : "voucher_id"
+    voucher_header ||--o| payment : "voucher_id"
+    suppliers ||--o{ payment : "supplier_id"
+```
+
+Notice what is missing. No key links an MSR line to a PO. The department
+asks DC1, DC1 issues from stock, and DC1 orders on its own schedule.
+This is how a real hospital works, and it makes one question hard:
+"which department caused this order?" You answer it through the item
+and the week, not through a key. Chapter 20 comes back to this question.
+
+## From the first edition's files to the new tables
+
+If you used the first edition, here is where each of its files went.
+
+| First edition file | Columns (short) | New table(s) | What changed |
+|---|---|---|---|
+| `PO.csv` | UNIT, PO_DATE, VENDOR, GUDID, QTY, UNIT_PRICE | `po_header`, `po_line` | Split into header and line. `supplier_id` and `item_id` instead of names and device ids. Each PO points to a requisition |
+| `MSR.csv` | UNIT, MSR_DATE, FROM_UNIT, TO_UNIT, GUDID, QTY | `msr_header`, `msr_line` | Real quantities asked and issued. From DC1 to a hospital or clinic |
+| `VOUCHER.csv` | UNIT, VCHR_DATE, STATUS, VENDOR_INVOICE_NUM, VENDOR, GUDID, QTY, UNIT_PRICE | `voucher_header`, `voucher_line` | Points to the PO and the receipt. Due date, match exception, duplicate flag |
+| `SHIPRECEIPT.csv` | UNIT, SHIP_DATE, STATUS, SHIPMENT_NUM, CUSTOMER, ... | `receipt_header`, `receipt_line` | Goods coming in from suppliers, not going out to customers. Points to the PO |
+| `SALES.csv` | UNIT, SALES_DATE, CUSTOMER, ... | none (monthly GL entries) | A hospital bills patients, not customers of devices. Revenue is posted by `post_to_ledger` |
+| `ORG_MASTER.csv` | ENTITY, GROUP, DEPARTMENT, UNIT | `DEPARTMENTS` in `sample_data`; `department` columns | Nine hospital departments, D110 to D900 |
+| `LOCATION_MASTER.csv` | US cities with population | `LOCATIONS` in `sample_data`; `location` columns | Five Cedar Valley sites instead of every US city |
+| `VENDOR.csv` | brandName, dunsNumber, companyName | `suppliers` | Eight made-up suppliers with terms, discounts and tax ids |
+| `itemmaster.csv` | unit, drug, category, essentials | `items` | 33 items with UNSPSC, GTIN, standard cost, accounts and supplier |
+| `UNSPSC.csv` | Key, Parent key, Code, Title | `items.unspsc`; `unspsc_codes()` | Only the codes we use, with their four levels (@sec-ch06) |
+| (none) | | `usage`, `stock_weekly`, `opening_stock`, `requisition_*`, `payment` | New: the truth behind the requests, the warehouse, and the money going out |
+
+The first edition used real device ids and real company names from the
+public FDA device database. This edition does not. Every supplier and
+item is made up, so nobody can mistake a simulated late delivery for a
+fact about a real company.
+
+## Data quality checks
+
+Never trust a data set, even one you made yourself. Before any analysis,
+run a few checks that must always be true. If a check fails, stop and
+find out why. Here are four.
+
+```{python}
+t = sim.tables
+checks = {
+    "every receipt has a PO":
+        t["receipt_header"].po_id.isin(t["po_header"].po_id).all(),
+    "every payment has a voucher":
+        t["payment"].voucher_id.isin(t["voucher_header"].voucher_id).all(),
+    "qty issued never exceeds qty asked":
+        (t["msr_line"].qty_issued <= t["msr_line"].qty).all(),
+    "on_hand is never negative":
+        (t["stock_weekly"].on_hand >= 0).all(),
+}
+for name, ok in checks.items():
+    print(f"{'PASS' if ok else 'FAIL'}  {name}")
+assert all(checks.values())
+```
+
+In a real data pipeline you put these checks in code that runs after
+every load, and the load fails if one is false. In chapter 18 you can
+write the same checks in SQL.
+
+## Post it to the general ledger
+
+The tables are documents. Accounting needs journal entries. The function
+`post_to_ledger(sim, gl)` turns four years of documents into monthly
+summary entries, one per month and source:
+
+| Source | Entry | From table |
+|---|---|---|
+| PO | Dr inventory or equipment, Cr GR/IR clearing | `receipt_line` |
+| AP | Dr GR/IR at PO price, Dr purchase price variance and freight, Cr accounts payable | `voucher_header`, `voucher_line` |
+| AP | Dr accounts payable, Cr cash and Cr discounts taken | `payment` |
+| IN | Dr supplies expense by department, Cr inventory | `msr_line` (issued value) |
+| GL | Patient revenue and collections, payroll, rent, utilities and services | made-up monthly amounts |
+
+Book 1 explains debits and credits in full. In short, every entry has
+equal debits and credits, so the trial balance must balance. A **summary
+entry** posts the total of many documents at once. Many ERPs do this
+for high-volume sub-ledgers, to keep the ledger small.
+
+The hospital side follows the waves too. Inpatient revenue rises a
+little in a wave. Outpatient revenue drops 35% during the spring 2020
+pause. Payroll rises 12% at the top of a wave, for overtime and agency
+nurses.
+
+```{python}
+gl, p2p = new_cedar_valley(opening_date=date(2019, 1, 1))
+post_to_ledger(sim, gl)
+tb = gl.trial_balance()
+print(f"Journal entries: {len(gl.lines_frame().entry_id.unique()):,}")
+print(f"Total debits:    {tb.debit.sum():>18,.2f}")
+print(f"Total credits:   {tb.credit.sum():>18,.2f}")
+assert round(tb.debit.sum() - tb.credit.sum(), 2) == 0
+```
+
+Now the income statement for each year, with `income_statement()` from
+@sec-ch14. The **net margin** is net income divided by total revenue: how
+many cents of every revenue dollar are left after all costs.
+
+```{python}
+rows = []
+for year in range(2019, 2023):
+    inc = income_statement(gl, date(year, 1, 1), date(year, 12, 31)).set_index("line").amount
+    rows.append({"year": year, "revenue": inc["Total revenue"],
+                 "supplies": inc[["Medical and Surgical Supplies Expense", "Pharmaceuticals Expense",
+                                  "Housekeeping and Paper Supplies Expense"]].sum(),
+                 "net_income": inc["Net income"]})
+margins = pd.DataFrame(rows).set_index("year")
+margins["net_margin_pct"] = margins.net_income / margins.revenue * 100
+margins
+```
+
+```{python}
+#| label: fig-net-margin
+#| fig-cap: "Net margin by year at Cedar Valley Health (simulated). In 2020 outpatient revenue fell during the surgery pause, while payroll and supply costs rose. The margin drops to about a quarter of its normal level."
+fig, ax = plt.subplots(figsize=(6, 3.4))
+bar_colors = [AMBER if y == 2020 else BLUE for y in margins.index]
+ax.bar(margins.index.astype(str), margins.net_margin_pct, color=bar_colors)
+for x, v in zip(margins.index.astype(str), margins.net_margin_pct):
+    ax.text(x, v + 0.1, f"{v:.1f}%", ha="center", color=NAVY)
+ax.set_title("Net margin by year")
+ax.set_ylabel("Net income / revenue (%)")
+plt.show()
+```
+
+Last, the most important check: the ledger must agree with the
+documents. The accounts payable balance in the ledger on 31 December
+2022 must equal the vouchers that were posted but not yet paid on that
+day. Duplicates are left out, because `post_to_ledger` leaves them out.
+
+```{python}
+as_of = pd.Timestamp("2022-12-31")
+v = sim["voucher_header"]
+open_vouchers = v[~v.is_duplicate & (v.posted_date <= as_of)
+                  & (v.paid_date.isna() | (v.paid_date > as_of))]
+ap_gl = account_balances(gl, as_of.date()).set_index("account").balance["2000"]
+print(f"Open vouchers:       {open_vouchers.total.sum():>14,.2f}  ({len(open_vouchers)} vouchers)")
+print(f"GL accounts payable: {ap_gl:>14,.2f}")
+assert abs(open_vouchers.total.sum() - ap_gl) < 0.01
+```
+
+They agree to the cent. This is the same reconciliation as in @sec-ch14,
+now on four years of data.
+
+## Save it as CSV files
+
+Other tools need files. `sim.save_csv(folder)` writes one CSV file per
+table. `load_csv(folder)` reads them back and turns the date columns into
+real dates. In the book we write to a temporary folder, so the book's own
+folder stays clean. On your machine, use `data/cedar_valley`.
+
+```{python}
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp) / "data" / "cedar_valley"
+    paths = sim.save_csv(folder)
+    size_mb = sum(p.stat().st_size for p in paths) / 1e6
+    print(f"{len(paths)} files, {size_mb:.1f} MB in data/cedar_valley")
+    back = load_csv(folder)
+
+same_rows = all(len(back[k]) == len(sim[k]) for k in sim.keys())
+print("Same row counts after reload:", same_rows)
+print("po_date type after reload:", back["po_header"].po_date.dtype)
+```
+
+Chapter 18 loads these files into a Postgres database, and asks sixteen
+business questions of them in SQL.
+
+## Seeds, periods and your own runs
+
+Random numbers in a computer come from a **seed**: a starting number for
+the random number generator. The same seed always gives the same
+numbers. `simulate_cedar_valley()` uses `seed=2020` by default, so your
+tables are exactly the same as ours, row by row. That is why the numbers
+in this chapter match what you see when you run it.
+
+The function takes three arguments:
+
+| Argument | Default | What it does |
+|---|---|---|
+| `start` | `"2019-01-07"` | First Monday of the simulation |
+| `end` | `"2022-12-26"` | Last Monday |
+| `seed` | `2020` | Starting number for all random draws |
+
+A different seed gives different noise, but the same story: the waves,
+the panic and the pause are in the rules, not in the noise. A different
+period gives a shorter or longer run. The waves stay on their dates, and
+DC1 always starts with three weeks of normal stock.
+
+```{python}
+a = simulate_cedar_valley(start="2020-01-06", end="2020-06-29", seed=7)
+b = simulate_cedar_valley(start="2020-01-06", end="2020-06-29", seed=7)
+c = simulate_cedar_valley(start="2020-01-06", end="2020-06-29", seed=8)
+print("Same seed, same tables:", all(a[k].equals(b[k]) for k in a.keys()))
+for name, run in [("seed 7", a), ("seed 8", c)]:
+    n95 = run["usage"].query("item_id == 'ITM-20005'").groupby("week").used.sum()
+    print(f"{name}: N95 peak week {n95.idxmax():%d %b %Y}, {n95.max():,} boxes")
+```
+
+The peak lands in the same week, at the end of March, with both seeds. Only the exact
+count moves a little. Note that a short run with seed 7 is not a slice of
+a long run with seed 7. The random draws start at a different point, so
+the numbers differ.
+
+::: {.callout-tip title="In the real world"}
+A real ERP extract has the same tables: requisitions, PO headers and
+lines, receipts, vouchers and payments. The keys are the same too. What
+real data adds is mess.
+
+- Free-text item descriptions instead of item ids for non-catalog buys.
+- Units of measure that change between the PO (case) and the receipt
+  (each).
+- Vendor master records created twice for the same supplier.
+- Receipts entered days after the truck came, or never, so the voucher
+  waits.
+- Cancelled lines, PO change orders and returns to the supplier.
+- Invoice numbers with spaces, dashes and leading zeros, much like our
+  duplicates.
+
+There is also no `usage` table. Real hospitals only see requests and
+issues. That is the hardest part of forecasting: you learn from what
+people asked for, not from what they really used. The simulation lets us
+measure how much that costs.
+:::
+
+## Summary
+
+- The first edition made 1,000 uniform random rows per file. Random rows
+  are fine for queries and graphs, but they have no waves, no links
+  between tables and no cause and effect, so they cannot teach
+  prediction. More rows only add noise.
+- `simulate_cedar_valley()` plays out the whole network week by week
+  from 2019 to 2022 and returns 16 linked tables.
+- True usage follows base, season, category shock times COVID wave
+  strength, and noise. Requests add a panic curve in March 2020.
+  Surgery drops during the elective pause.
+- Supplier lead times and fill rates get worse in each wave, most for
+  the overseas PPE supplier. DC1's order-up-to policy turns panic
+  requests into huge orders: the bullwhip effect, now coming out of the
+  rules.
+- Prices follow the waves, with a glove spike in 2021. Invoices come
+  late, early, with price variances or twice. A Friday payment run pays
+  them and takes discounts.
+- A data dictionary gives each table's grain and keys. Data quality
+  checks must pass before any analysis.
+- `post_to_ledger()` turns the documents into monthly journal entries.
+  The trial balance balances, the 2020 net margin dips, and GL accounts
+  payable equals the open vouchers to the cent.
+- `save_csv()` and `load_csv()` move the data to files. The seed makes
+  every run repeatable.
+
+## Try it yourself
+
+1. Run `simulate_cedar_valley(seed=1)` and draw @fig-panic again. Does
+   the panic peak move? Does the size of the gap change much? Explain
+   why with the request formula.
+2. Find the item with the most backordered MSR lines in 2021. Which
+   supplier provides it, and what was that supplier's median lead time
+   in 2021?
+3. Compute the share of discount dollars Cedar Valley *missed*: vouchers
+   from suppliers with a discount that were paid after the discount
+   window. Which mechanism causes most of them?
+4. The first edition said "scale as needed". Make the network ten times
+   bigger: multiply every value in `NETWORK_WEEKLY_USE` by 10 (keep a
+   copy of the old values and put them back after). Run the simulation
+   again. Which charts in this chapter change shape, and which only
+   change scale?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Sample data | Made-up data created with code, used to learn and test |
+| Simulation | A small program world that plays out business rules over time |
+| True usage | What a department really used, as opposed to what it asked for |
+| Season | The small rise and fall of use over the year |
+| Wave strength | A number from 0 to 1 for how strong COVID was in a week |
+| Panic curve | The short burst of over-asking around mid-March 2020 |
+| Elective surgery | Planned operations that can wait |
+| Lead time | Days from the purchase order to the receipt |
+| Lognormal noise | Random delay that is usually small and sometimes very large |
+| Fill rate | Share of the ordered quantity shipped in the first delivery |
+| Backordered | An MSR that DC1 could only fill in part |
+| Order-up-to policy | Order enough to bring stock on hand plus on order up to a target |
+| Stockout | A week when DC1 issued less than was asked |
+| Bullwhip effect | Orders swing more than real use, more at each link of the chain |
+| Price index | Price in a week divided by the normal (standard) price |
+| Duplicate invoice | The same bill entered twice, often with a slightly different number |
+| Payment run | A scheduled batch that pays all vouchers due |
+| Data dictionary | A list of tables with their grain, size and keys |
+| Grain | What one row of a table means |
+| Summary entry | One journal entry that posts the total of many documents |
+| Net margin | Net income divided by total revenue |
+| Seed | The starting number of a random number generator |

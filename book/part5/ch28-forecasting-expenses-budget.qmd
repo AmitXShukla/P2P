@@ -1,0 +1,1205 @@
+# Forecasting expenses and budget variance {#sec-ch28}
+
+**In this chapter**
+
+- How a finance forecast differs from a supply forecast: dollars, months and account groups instead of boxes, weeks and items.
+- How to build a simple budget from last year's actuals, and how to measure variance to budget in dollars and percent.
+- How to forecast monthly expense with seasonal naive, Holt-Winters and SARIMA, and how to test them by time.
+- How the full-year outlook gets better as each month of actuals comes in.
+- How to forecast one site's supply cost and the hospital's net worth with an interval, and how to write the rolling forecast a controller sends each month.
+
+## "Will we finish the year on budget?"
+
+It is the middle of October at Cedar Valley Health. The chief financial
+officer has a board meeting next week. The board will ask one question
+first: will we finish the year on budget? If not, by how much, and why?
+
+The **controller** owns the answer. A controller is the person who runs
+accounting: the monthly close, the financial statements and the reports
+to management. The controller's team has closed September. They have nine
+months of actual numbers. They need three more months that have not
+happened yet. So they forecast them.
+
+@sec-ch23 and @sec-ch26 forecast supply. They answer a buyer's
+question: how many boxes of gloves will Surgery ask for next week? This
+chapter answers the controller's question with the same tools. The
+numbers are dollars, the period is a month, and the unit is an account
+group in the general ledger.
+
+The first edition of this book listed three ideas for this topic, in a
+short note at the end of its machine learning page: predict operating and
+non-operating expense for the year, predict the variance of actuals to
+budget, and use a SARIMA model to predict the net worth of a region. We
+keep all three ideas. We also check, for each one, what our data can
+really support.
+
+## Finance forecasting is not supply forecasting
+
+A supply planner and a controller both look at the future. They look at
+different things.
+
+| | Supply forecast (chapters 23 and 26) | Finance forecast (this chapter) |
+|---|---|---|
+| Unit | Boxes, cases, each | Dollars |
+| Grain | Item, department, site | Account group, business unit |
+| Period | Week | Month (the accounting period) |
+| Horizon | A few weeks, one lead time | The rest of the fiscal year, often 12 months |
+| Source | MSRs, issues, stock | The general ledger |
+| Used for | Orders and par levels | Budget, cash, board reports, staffing |
+| Compared with | What was used | The budget |
+
+An **account group** is a set of accounts that management reads as one
+line. Cedar Valley's chart has three supplies accounts: 6750 medical and
+surgical, 6760 pharmaceuticals and 6770 housekeeping and paper. The CFO
+reads them as one line, "Supplies". Payroll, rent, utilities and purchased
+services are other lines. Revenue is the top line.
+
+A finance forecast needs less detail than a supply forecast. Nobody at the
+board meeting asks about N95 masks in Sacramento. But a finance forecast
+must add up. The groups must sum to total expense, and revenue minus total
+expense must give net income. That is why we forecast each group and add
+them, instead of forecasting net income alone.
+
+### The rolling year
+
+A **budget** is the plan for the year, approved before the year starts.
+Many hospitals build it in the autumn and the board approves it in
+December. Once approved, it does not change. A **forecast** is the best
+guess of the future, made again every month.
+
+Most controllers keep a **rolling forecast**. After each monthly close,
+they replace one month of forecast with one month of actuals, and forecast
+the rest again. The **full-year outlook** is the actual year to date plus
+the forecast of the remaining months. Some teams also roll the horizon:
+they always look 12 months ahead, so in October they already forecast
+next September. Both ideas share one rule. The forecast uses every
+actual month that exists, and it is made again when a new month closes.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A["Last year's actuals"] --> B["Budget, set once before the year"]
+    C["Monthly close: new actuals"] --> D["Forecast the remaining months"]
+    D --> E["Full-year outlook = actual YTD + forecast"]
+    B --> F["Variance report to the CFO"]
+    E --> F
+    C --> F
+    F --> C
+```
+
+The loop on the right turns once a month. The budget on the left is set
+once a year. The variance report compares three things: what happened
+(actuals), what we planned (budget) and what we now expect (outlook).
+
+## Four years of ledger
+
+We need the general ledger for 2019 to 2022. We build it as in
+@sec-ch17: simulate the whole network once, then post the documents to a
+fresh ledger with `post_to_ledger()`.
+
+```{python}
+import warnings
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from matplotlib.colors import LinearSegmentedColormap
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from threadpoolctl import threadpool_limits
+from erp_p2p.simulate import simulate_cedar_valley, post_to_ledger
+from erp_p2p.sample_data import new_cedar_valley, cedar_valley_chart
+from erp_p2p.statements import balance_sheet
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+threadpool_limits(1)       # small models: one CPU thread keeps the run time steady
+warnings.filterwarnings("ignore", module="statsmodels")
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+pd.set_option("display.float_format", "{:,.1f}".format)
+```
+
+The call to `threadpool_limits(1)` tells numpy to use one CPU thread. We
+fit a few hundred very small models in this chapter. For small models,
+one thread is faster and the run time stays steady. We also hide the
+warnings from statsmodels. With two or three years of monthly data, its
+optimizer often warns that it stopped early or had to guess starting
+values. The fits still work, but in your own projects read those warnings
+once before you hide them.
+
+```{python}
+sim = simulate_cedar_valley()
+gl, p2p = new_cedar_valley(opening_date=date(2019, 1, 1))
+post_to_ledger(sim, gl)
+lines = gl.lines_frame()
+print(f"{len(lines):,} ledger lines, {lines.date.min():%d %b %Y} to {lines.date.max():%d %b %Y}")
+```
+
+The last date is in January 2023. A few receipts and invoices for late
+December orders post in the next month. We keep 2019 to 2022, four full
+years.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We generate these
+numbers with Python so they look like the ledger of a real hospital
+group. Supplies expense comes from the simulated material service
+requests, so it follows the COVID waves, the panic of March 2020 and the
+price spikes of @sec-ch17. Revenue and payroll grow 3% a year and rise
+in each wave. Outpatient revenue dips during the spring 2020 surgery
+pause. Rent is a fixed
+lease. Utilities and purchased services are a steady amount with random
+noise. Real ledgers have the same shape: a few large, steady lines and a
+few small, jumpy ones. One thing is missing on purpose. Real hospitals
+have a calendar season in payroll and utilities: overtime in flu season,
+air conditioning in a Central Valley summer, holiday weeks in December.
+Our simulator only gives supplies a small winter season, so the seasonal
+models below have less to find than they would in real data.
+:::
+
+### Account groups
+
+The ledger has one line per account per entry. We map each revenue and
+expense account to a group. We also look at the whole chart, so we see
+which accounts exist but never get a posting.
+
+```{python}
+GROUP = {"4000": "Revenue", "4100": "Revenue", "4200": "Revenue",
+         "6000": "Payroll", "6100": "Rent", "6200": "Utilities", "6700": "Services",
+         "6750": "Supplies", "6760": "Supplies", "6770": "Supplies",
+         "6710": "Other purchasing", "6720": "Other purchasing", "6730": "Other purchasing"}
+
+pl = lines[lines.account_type.isin(["revenue", "expense"]) & (lines.date <= "2022-12-31")].copy()
+pl["amount"] = np.where(pl.account_type == "revenue", pl.credit - pl.debit, pl.debit - pl.credit)
+posted = pl.groupby("account").amount.sum()
+
+chart = pd.DataFrame([(a.number, a.name, a.type.value) for a in cedar_valley_chart().values()
+                      if a.type.value in ("revenue", "expense")],
+                     columns=["account", "name", "type"])
+chart["group"] = chart.account.map(GROUP).fillna("(nothing posted)")
+chart["total_2019_2022_m"] = chart.account.map(posted).fillna(0) / 1e6
+chart
+```
+
+The `amount` column puts every account on its normal side. Revenue is a
+credit, so we take credit minus debit. Expense is a debit, so we take
+debit minus credit. Then all amounts are positive in a normal month, and
+a bigger number always means more of that thing.
+
+The last column is the total for four years, in millions of dollars.
+Payroll is the largest expense by far. Revenue is split into inpatient,
+outpatient and pharmacy. Supplies are a small line in our sample, because
+the simulation only stocks 33 items. In a real hospital, supplies are
+often the second largest cost after labor.
+
+Accounts 6710, 6720 and 6730 hold purchase price variance, discounts
+taken and freight. They come from the accounts payable entries of
+@sec-ch11 and @sec-ch13. Over four years they almost cancel out. We keep
+them in a small group called "Other purchasing", so the totals still
+match the ledger, but we will not spend effort forecasting them.
+
+### Operating and non-operating
+
+The first edition asked for a forecast of operating *and* non-operating
+expense. The split matters in hospital reports, so here is the idea.
+
+**Operating** revenue and expense come from the hospital's main work:
+caring for patients. Patient revenue, payroll, supplies, rent and
+utilities are operating. **Non-operating** items come from other
+activities: interest on a bank loan, income from investments, gifts and
+donations, and gains or losses when the hospital sells a building or a
+machine. Hospital reports show an **operating margin** (operating income
+divided by operating revenue) before the non-operating lines. A hospital
+can lose money on patient care and still show a profit because its
+investments did well. The operating margin makes that visible.
+
+Our chart has two accounts that would hold non-operating items: 6500
+Bank Fees and Interest, and the bank loan 2500 that would cause the
+interest. The table above shows that nothing posts to 6500. There is no
+investment income account and no gift account. Depreciation (6400) and
+office and software (6600) are empty too. So in our data, every posted
+revenue and expense line is operating, and net income equals operating
+income. We say this plainly and keep to operating lines for the rest of
+the chapter. If your ledger has non-operating lines, forecast them on
+their own: interest follows the loan schedule and investment income
+follows the markets, not patient volume.
+
+### Monthly amounts
+
+Now we turn the lines into one row per month and one column per group.
+
+```{python}
+pl["group"] = pl.account.map(GROUP)
+pl["month"] = pl.date.dt.to_period("M").dt.to_timestamp()
+ORDER = ["Revenue", "Payroll", "Rent", "Utilities", "Services", "Supplies", "Other purchasing"]
+EXPENSES = ORDER[1:]
+monthly = pl.pivot_table(index="month", columns="group", values="amount", aggfunc="sum")[ORDER]
+monthly.index.freq = "MS"
+(monthly.groupby(monthly.index.year).sum() / 1e6).round(2)
+```
+
+The table shows yearly totals in millions. Revenue grows every year.
+Payroll jumps in 2020. Rent is the same every year. Supplies double in
+2020 and then fall back each year, but 2022 is still above 2019. The
+frequency `"MS"` means "month start": each row is labeled with the first
+day of its month. The forecasting tools need to know that the rows are
+one month apart.
+
+```{python}
+#| label: fig-ch28-groups
+#| fig-cap: "Monthly amounts by account group, 2019 to 2022. Revenue, payroll and services are large and fairly steady. Rent is a flat lease payment. Supplies are small but jump in every COVID wave, most of all in March 2020."
+fig, axes = plt.subplots(2, 3, figsize=(10, 5.2), sharex=True)
+for ax, g in zip(axes.flat, ["Revenue", "Payroll", "Services", "Rent", "Utilities", "Supplies"]):
+    ax.plot(monthly.index, monthly[g] / 1e6, color=TEAL if g == "Revenue" else BLUE, lw=1.6)
+    ax.set_title(g, fontsize=11)
+    ax.set_ylim(0, monthly[g].max() / 1e6 * 1.15)
+    ax.xaxis.set_major_locator(mdates.YearLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+for ax in axes[:, 0]:
+    ax.set_ylabel("$ million per month")
+fig.suptitle("Monthly amounts by account group, Cedar Valley Health", color=NAVY, fontweight="bold")
+fig.tight_layout()
+plt.show()
+```
+
+@fig-ch28-groups shows what a controller sees. Every panel starts at
+zero, so you can judge the size of each move. Revenue, payroll and
+services move a few percent from month to month. Supplies move by a
+factor of three or more. This is the line that breaks budgets, and it is
+the line that the rest of this book has been about.
+
+## A budget to compare against
+
+Variance needs a budget. Cedar Valley's data has no budget table, so we
+build one. We use a method that many hospitals use, at least as a first
+draft: take last year's actuals, month by month, and add a planned growth
+rate for each account group.
+
+::: {.callout-important title="This budget is our assumption"}
+The simulated data has no budget. The budget in this chapter is one we
+build ourselves, with growth rates that we choose. A real budget comes
+from a planning process: patient volume targets, wage contracts, new
+services, supplier price increases. Our method copies only its simplest
+form. Treat every variance below as "actual against last year plus a
+planned growth", not as a real hospital's plan.
+:::
+
+The formula for the budget of group $g$ in month $m$ of year $y$:
+
+$$
+B_{y,m,g} = A_{y-1,m,g}\,(1 + r_g)
+$$
+
+- $B_{y,m,g}$ is the budget amount.
+- $A_{y-1,m,g}$ is the actual amount in the same month one year earlier.
+- $r_g$ is the planned growth rate for the group, for example 0.03 for 3%.
+
+The budget for 2020 comes from 2019 actuals. The budget for 2021 comes
+from 2020 actuals, and so on. Each one is set at the start of its year
+and never changes. We have no budget for 2019, because there is no 2018.
+
+```{python}
+PLAN_GROWTH = {"Revenue": 0.03, "Payroll": 0.03, "Rent": 0.00, "Utilities": 0.02,
+               "Services": 0.02, "Supplies": 0.03, "Other purchasing": 0.00}
+
+def build_budget(actuals, year, growth):
+    """Budget for `year`: last year's actual month by month, times (1 + planned growth)."""
+    last = actuals.loc[str(year - 1)]
+    budget = last * (1 + pd.Series(growth))[last.columns]
+    budget.index = budget.index + pd.DateOffset(years=1)
+    return budget
+
+budget = pd.concat([build_budget(monthly, y, PLAN_GROWTH) for y in (2020, 2021, 2022)])
+budget.index.freq = "MS"
+actual = monthly.loc["2020":"2022"].copy()
+march = pd.DataFrame({"budget": budget.Supplies, "actual": actual.Supplies})
+march.loc[["2020-03-01", "2021-03-01"]].round(0)
+```
+
+The growth rates are a planner's choice. Revenue and payroll get 3%, the
+usual size of a price and wage increase. Rent gets 0%, because the lease
+is fixed. Utilities and services get 2%. Supplies get 3%. Note that 3% for
+revenue and payroll happens to be the growth the simulator uses. A real
+planner does not know the true growth rate. That makes our budget a
+little better than a real one in a calm year.
+
+The small table shows the weakness of this method. The budget for March
+2020 is March 2019 plus 3%: a normal month. Then the pandemic came and
+actual supplies were about five times the budget. The budget for March
+2021 is March 2020 plus 3%. It copies last year's panic into this year.
+Actual supplies in March 2021 were far below it. A budget built from last
+year carries last year's accidents into the new year. Many hospitals
+**normalize** the base year first: they replace one-time events with a
+normal amount before they add growth. We do not, so you can see the
+effect.
+
+## Budget versus actual
+
+**Variance** is the difference between actual and budget:
+
+$$
+V = A - B, \qquad V_{\%} = \frac{A - B}{|B|} \times 100
+$$
+
+- $V$ is the variance in dollars.
+- $A$ is the actual amount and $B$ the budget amount.
+- $V_{\%}$ is the variance as a percent of the budget. We divide by the
+  absolute value $|B|$, so the sign stays right when a budget is
+  negative, for example a budgeted loss.
+
+A positive variance means "more than planned". Whether that is good
+depends on the line. More revenue than planned is **favorable** (F).
+More expense than planned is **unfavorable** (U). Variance reports mark
+each line F or U, so the reader does not have to think about signs.
+
+```{python}
+for df in (actual, budget):
+    df["Total expense"] = df[EXPENSES].sum(axis=1)
+    df["Net income"] = df["Revenue"] - df["Total expense"]
+
+def variance_report(actual, budget):
+    """Variance in dollars and percent, and favorable (F) or unfavorable (U)."""
+    out = pd.DataFrame({"budget": budget, "actual": actual})
+    out["variance"] = out.actual - out.budget
+    out["variance_pct"] = out.variance / out.budget.abs() * 100
+    good_if_higher = out.index.isin(["Revenue", "Net income"])
+    favorable = np.where(good_if_higher, out.variance >= 0, out.variance <= 0)
+    out["F/U"] = np.where(favorable, "F", "U")
+    return out
+
+year = lambda df, y: df.loc[str(y)].sum()
+v2020 = variance_report(year(actual, 2020), year(budget, 2020))
+v2020[["budget", "actual", "variance"]] /= 1e3       # $ thousands
+v2020
+```
+
+This is the year-end variance report for 2020, in thousands of dollars.
+Revenue came in slightly below budget, because outpatient revenue fell
+during the surgery pause. Payroll was over budget by 4.6%: overtime and
+agency nurses in the waves. Supplies were double the budget. Total
+expense was over by 5.7%, and net income fell short of budget by more than
+three quarters.
+
+Note the last line. A 5.7% miss on expense became a 75.5% miss on net
+income. Net income is a small number left over after subtracting two
+large numbers. A small percent error on either large number is a large
+percent error on what is left. Keep this in mind when you read forecast
+errors for net income later in the chapter.
+
+```{python}
+#| label: fig-ch28-budget-supplies
+#| fig-cap: "Supplies expense, budget against actual, 2020 to 2022. The budget is last year's same month plus 3%. In 2020 the waves push actuals far over budget (red). In 2021 the budget copies the 2020 spikes into months where they did not happen again, so actuals fall under budget (teal)."
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(monthly.index, monthly.Supplies / 1e6, color=BLUE, lw=1.8, label="Actual")
+ax.plot(budget.index, budget.Supplies / 1e6, color=AMBER, lw=1.8, ls="--",
+        label="Budget (last year + 3%)")
+over = actual.Supplies > budget.Supplies
+ax.fill_between(budget.index, budget.Supplies / 1e6, actual.Supplies / 1e6, where=over,
+                color=RED, alpha=0.15, label="Over budget")
+ax.fill_between(budget.index, budget.Supplies / 1e6, actual.Supplies / 1e6, where=~over,
+                color=TEAL, alpha=0.15, label="Under budget")
+ax.set(title="Supplies expense (6750, 6760, 6770): budget and actual",
+       ylabel="$ million per month")
+ax.legend(loc="upper right", fontsize=9)
+plt.show()
+```
+
+@fig-ch28-budget-supplies tells the story of a "last year plus growth"
+budget in a pandemic. In 2020 the budget is calm and the year is not. In
+2021 the budget remembers the 2020 waves, but the 2021 waves came in
+other months. The spike in the budget in March 2021 is the panic of
+March 2020, plus 3%. By 2022 the two lines are closer, but the budget
+still carries the January and August 2021 waves.
+
+A controller looks at all lines and all months at once. A **heatmap**
+does that: one row per
+group, one column per month, and a color for the size of the variance.
+We color by favorable and unfavorable, not by sign, so red always means
+bad news.
+
+```{python}
+#| label: fig-ch28-variance-heatmap
+#| fig-cap: "Variance to budget in percent, by month and account group. Red is unfavorable, teal is favorable, and the scale stops at 40% either way. Supplies drive the pattern: red through 2020, teal in most of 2021 and 2022. Net income is the most extreme row, because it is the small difference of two large numbers."
+var_pct = (actual - budget) / budget.abs() * 100
+signed = var_pct.copy()
+for g in ["Revenue", "Net income"]:
+    signed[g] = -signed[g]                 # higher revenue or income is good, so flip
+rows = ["Revenue", "Payroll", "Utilities", "Services", "Supplies", "Total expense", "Net income"]
+cmap = LinearSegmentedColormap.from_list("fu", [TEAL, "white", RED])
+fig, ax = plt.subplots(figsize=(10, 3.8))
+im = ax.imshow(signed[rows].T.values, aspect="auto", cmap=cmap, vmin=-40, vmax=40)
+ax.set_yticks(range(len(rows)), rows)
+ticks = range(0, 36, 3)
+ax.set_xticks(ticks, [signed.index[i].strftime("%b %Y") for i in ticks], rotation=45,
+              ha="right", fontsize=9)
+ax.grid(False)
+fig.colorbar(im, ax=ax, label="Variance % (red = unfavorable)")
+ax.set_title("Variance to budget by month and account group")
+fig.tight_layout()
+plt.show()
+```
+
+@fig-ch28-variance-heatmap shows that the large lines stay pale. Revenue,
+payroll and services mostly miss by small amounts. Utilities show a little
+more color, because their monthly noise is larger. Supplies are bright in
+most months. Total expense is paler, because supplies are a small part of
+it, but it shows the payroll overruns of 2020. Net income swings between
+deep red and deep teal. This is the honest picture of variance at Cedar
+Valley: one small, volatile line, and a bottom line that magnifies every
+miss.
+
+### Price or volume?
+
+When supplies miss the budget, the CFO asks the next question from
+@sec-ch19: did we use more, or did we pay more? @sec-ch19 split spend
+growth into a **volume effect** and a **price effect**. We use the same
+split for variance to budget. For each item:
+
+$$
+A - B = \underbrace{p_b\,(q_a - q_b)}_{\text{volume effect}}
+      + \underbrace{(p_a - p_b)\,q_a}_{\text{price effect}}
+$$
+
+- $q_a$ is the actual quantity issued in the year, $p_a$ the actual average cost per unit.
+- $q_b$ is the budget quantity: last year's quantity times $(1 + r)$.
+- $p_b$ is the budget price: last year's average cost per unit.
+- So $B = p_b\, q_b$ is last year's value times $(1+r)$, the same budget as above.
+
+We take quantities and values from the MSR lines, where issues are
+recorded at average cost. Then we add up over all items.
+
+```{python}
+ml = sim["msr_line"].merge(sim["msr_header"][["msr_id", "msr_date"]], on="msr_id")
+ml["year"] = ml.msr_date.dt.year
+by_item = ml.groupby(["year", "item_id"]).agg(qty=("qty_issued", "sum"),
+                                              value=("issued_value", "sum"))
+rows = []
+for y in (2020, 2021, 2022):
+    a, last = by_item.loc[y], by_item.loc[y - 1]
+    q_b = last.qty * (1 + PLAN_GROWTH["Supplies"])        # budget quantity
+    p_b = last.value / last.qty                           # budget price: last year's average
+    p_a = a.value / a.qty                                 # actual average price
+    rows.append({"year": y,
+                 "volume_effect": (p_b * (a.qty - q_b)).sum() / 1e3,
+                 "price_effect": ((p_a - p_b) * a.qty).sum() / 1e3,
+                 "gl_variance": (year(actual, y) - year(budget, y))["Supplies"] / 1e3})
+pv = pd.DataFrame(rows).set_index("year")
+pv["check"] = pv.volume_effect + pv.price_effect - pv.gl_variance
+pv
+```
+
+The `check` column is zero: the two effects add up exactly to the
+supplies variance in the ledger. The table is in thousands of dollars.
+In 2020, about two thirds of the overrun was volume and one third was
+price. In 2021 volume fell back under budget, but prices still rose a
+little. In 2022 both effects were favorable, as volume and PPE prices came
+down from their peaks. This split turns "supplies are over budget" into
+two separate conversations: one with the clinical teams about use, and
+one with the buyers about price.
+
+## Forecasting monthly expense
+
+A variance report looks back. The CFO's question looks forward. We now
+forecast each account group month by month. We try three methods and
+compare them with each other and with the budget itself.
+
+### Three methods
+
+**Seasonal naive.** Each future month equals the same month one year
+earlier.
+
+$$
+\hat{y}_{t+h} = y_{t+h-12} \qquad (h \le 12)
+$$
+
+- $\hat{y}_{t+h}$ is the forecast for $h$ months after the last actual month $t$.
+- $y_{t+h-12}$ is the actual amount in the same month one year earlier.
+
+This is the baseline. It knows the season and nothing else. Note that our
+budget is the seasonal naive forecast made in December, times
+$(1 + r_g)$. So the budget is a forecast too, and we can score it.
+
+**Holt-Winters.** Exponential smoothing keeps a running **level** (the
+normal amount right now) and a **seasonal** pattern (how much each
+calendar month sits above or below the level). After each new month, it
+moves both a little toward what it just saw. Book 1 explains smoothing in
+more depth. We use the additive form without a trend:
+
+$$
+\begin{aligned}
+\ell_t &= \alpha\,(y_t - s_{t-12}) + (1-\alpha)\,\ell_{t-1} \\
+s_t &= \gamma\,(y_t - \ell_{t-1}) + (1-\gamma)\,s_{t-12} \\
+\hat{y}_{t+h} &= \ell_t + s_{t+h-12}
+\end{aligned}
+$$
+
+- $\ell_t$ is the level after month $t$.
+- $s_t$ is the seasonal amount for the calendar month of $t$.
+- $\alpha$ and $\gamma$ are numbers between 0 and 1. They say how fast the
+  level and the season follow new data. The fit chooses them.
+
+We leave the trend out. Our growth is small, a few percent a year, and
+with only two or three years of history a trend term can mistake a wave
+for growth and carry it forward.
+
+**SARIMA.** The name stands for Seasonal AutoRegressive Integrated Moving
+Average. It is a family of models, written with seven numbers:
+$(p, d, q) \times (P, D, Q)_s$.
+
+| Number | Plain meaning |
+|---|---|
+| $p$ | How many recent months the model looks at (autoregressive terms) |
+| $d$ | How many times we take month-to-month differences first, to remove a trend |
+| $q$ | How many recent forecast errors the model corrects for (moving average terms) |
+| $P$ | Like $p$, but for the same month in earlier years |
+| $D$ | Like $d$, but differences against the same month last year |
+| $Q$ | Like $q$, but for errors in the same month in earlier years |
+| $s$ | The length of the season: 12 for monthly data |
+
+We pick a small model, $(1,0,0)\times(1,0,0)_{12}$ with a constant. In
+words: this month is pulled toward last month, toward the same month last
+year, and toward a long-run average. In a formula:
+
+$$
+y_t - \mu = \phi\,(y_{t-1} - \mu) + \Phi\,(y_{t-12} - \mu) - \phi\,\Phi\,(y_{t-13} - \mu) + \varepsilon_t
+$$
+
+- $\mu$ is the long-run average of the series.
+- $\phi$ is the weight on last month ($p = 1$).
+- $\Phi$ is the weight on the same month last year ($P = 1$).
+- The $\phi\,\Phi$ term keeps the two effects from being counted twice.
+- $\varepsilon_t$ is the random part that no model can predict.
+
+Why no differencing ($d = 0$, $D = 0$)? A seasonal difference ($D = 1$)
+compares every month with the same month last year. With three years of
+history, that throws away a whole year of data before the model starts.
+It also turns one wave into two shocks: once when it comes, and once a
+year later when it does not. A long-run average fits a hospital that
+drifts back to normal after each wave.
+The exercises ask you to try the seasonal difference and compare.
+
+In Python, `SARIMAX` from statsmodels takes `order=(p, d, q)` and
+`seasonal_order=(P, D, Q, s)`. The X stands for extra input columns, which
+we do not use. We divide each series by one million before fitting. The
+optimizer works better on numbers near 1 than on numbers near 25,000,000.
+
+```{python}
+def seasonal_naive(y, h):
+    """Each future month = the same month one year earlier."""
+    return np.resize(y.iloc[-12:].to_numpy(), h)
+
+def holt_winters(y, h):
+    fit = ExponentialSmoothing(y / 1e6, trend=None, seasonal="add", seasonal_periods=12,
+                               initialization_method="estimated").fit()
+    return fit.forecast(h).to_numpy() * 1e6
+
+def sarima_fit(y):
+    return SARIMAX(y / 1e6, order=(1, 0, 0), seasonal_order=(1, 0, 0, 12),
+                   trend="c").fit(disp=False)
+
+def sarima(y, h):
+    return sarima_fit(y).forecast(h).to_numpy() * 1e6
+
+METHODS = {"Seasonal naive": seasonal_naive, "Holt-Winters": holt_winters, "SARIMA": sarima}
+
+def forecast(group, y, h, method):
+    """Forecast h months of one account group from its history y."""
+    if group == "Rent":                       # a lease: the contract is the forecast
+        return np.repeat(y.iloc[-1], h)
+    if group == "Other purchasing":           # tiny and noisy: last 12 months' average
+        return np.repeat(y.iloc[-12:].mean(), h)
+    return METHODS[method](y, h)
+```
+
+The function `forecast()` treats two groups differently. Rent is a
+contract. Nobody fits a model to a lease. The forecast is the lease
+amount, until the lease changes. The "Other purchasing" group is tiny, so
+we use its average over the last 12 months. In a real forecast you make
+the same choice for many lines: model what moves, and use the contract or
+a simple average for the rest.
+
+### Testing by time
+
+To test a forecast, we pretend it is the end of 2021. We fit each method
+on 2019 to 2021, forecast the 12 months of 2022, and compare with what
+really happened in 2022. The model never sees 2022 while it learns. This
+is a **backtest**: a test on the past, done as if the past were the
+future.
+
+The split must follow time. If we picked random months for the test, the
+model would learn from March 2022 and then "forecast" February 2022. It
+would know the future of the month it predicts. In a time series, the
+months next to each other look alike, so this leak makes a model look far
+better than it can ever be in real use. A controller in December 2021 has
+no 2022 numbers at all. The backtest must give the model the same
+information, and no more.
+
+We score the forecasts with two metrics. The **mean absolute error**
+(MAE) is the average size of the miss, in dollars:
+
+$$
+\text{MAE} = \frac{1}{n} \sum_{t=1}^{n} \left| y_t - \hat{y}_t \right|
+$$
+
+The **mean absolute percentage error** (MAPE) is the average miss as a
+percent of the actual:
+
+$$
+\text{MAPE} = \frac{100}{n} \sum_{t=1}^{n} \frac{\left| y_t - \hat{y}_t \right|}{\left| y_t \right|}
+$$
+
+- $n$ is the number of months in the test, here 12.
+- $y_t$ is the actual amount in month $t$, $\hat{y}_t$ the forecast.
+
+MAE is easy to explain in money. MAPE lets us compare groups of very
+different size. A MAPE of 2% on payroll and 2% on utilities means the
+same quality, even though the dollars differ by a factor of more than
+thirty.
+
+```{python}
+def mae(a, f):
+    return np.mean(np.abs(np.asarray(a) - np.asarray(f)))
+
+def mape(a, f):
+    a, f = np.asarray(a), np.asarray(f)
+    return np.mean(np.abs(a - f) / np.abs(a)) * 100
+
+train, test = monthly.loc[:"2021-12"], monthly.loc["2022"]
+rows = []
+for g in ["Revenue", "Payroll", "Utilities", "Services", "Supplies"]:
+    preds = {m: forecast(g, train[g], 12, m) for m in METHODS}
+    preds["Budget"] = budget.loc["2022", g].to_numpy()
+    for m, p in preds.items():
+        rows.append({"group": g, "method": m, "MAE_k": mae(test[g], p) / 1e3,
+                     "MAPE": mape(test[g], p)})
+scores = pd.DataFrame(rows)
+scores.pivot(index="group", columns="method", values="MAPE")[["Budget", *METHODS]]
+```
+
+The table shows MAPE in percent for each group and method. The same
+scores as MAE, in thousands of dollars:
+
+```{python}
+scores.pivot(index="group", columns="method", values="MAE_k")[["Budget", *METHODS]].round(0)
+```
+
+Read the two tables honestly. No method wins everywhere.
+
+- For payroll, the budget and the seasonal naive forecast are best, with
+  a MAPE near 2.3% to 2.4%. SARIMA is the worst at 5.4%.
+- For revenue, Holt-Winters is best at 2.0%. SARIMA is again the worst.
+- For services and utilities, the best model beats the baseline by a
+  little. Services has SARIMA at 2.9% against 3.0% for seasonal naive.
+  Utilities has Holt-Winters at 5.0% against 7.0%.
+- For supplies, every method misses by 35% to 43% a month. The seasonal
+  naive forecast is the least bad.
+
+Why is SARIMA weak on payroll and revenue? Our model pulls toward a
+long-run average. Payroll and revenue grow every year and stayed high
+after 2020, so the long-run average of 2019 to 2021 sits below 2022. The
+seasonal naive forecast starts from last year's level, which is closer.
+A trend or a difference term would help SARIMA here. That is a real
+lesson: the right model order depends on the line.
+
+Why does everybody fail on supplies? Look at the picture.
+
+```{python}
+#| label: fig-ch28-backtest
+#| fig-cap: "Supplies expense: forecasts for 2022 made at the end of 2021. Seasonal naive repeats the 2021 waves. Holt-Winters repeats a smoothed version. SARIMA forecasts a calm average with a wide 80% interval. The real 2022 had a January wave, then calm months near the 2019 level."
+y = monthly.Supplies
+res = sarima_fit(train.Supplies)
+band = res.get_forecast(12).conf_int(alpha=0.2) * 1e6
+colors = {"Seasonal naive": AMBER, "Holt-Winters": TEAL, "SARIMA": BLUE}
+fig, ax = plt.subplots(figsize=(8, 3.8))
+ax.plot(y.index, y / 1e6, color=GREY, lw=1.4, label="Actual")
+ax.plot(test.index, test.Supplies / 1e6, color=NAVY, lw=2, label="Actual 2022 (test)")
+ax.fill_between(test.index, band.iloc[:, 0] / 1e6, band.iloc[:, 1] / 1e6, color=BLUE,
+                alpha=0.15, label="SARIMA 80% interval")
+for m, c in colors.items():
+    ax.plot(test.index, forecast("Supplies", train.Supplies, 12, m) / 1e6, color=c, lw=1.6,
+            ls="--", label=m)
+ax.axvline(pd.Timestamp("2022-01-01"), color=NAVY, lw=1, ls=":")
+ax.set(title="Supplies expense: forecasts made at the end of 2021", ylabel="$ million per month")
+ax.legend(loc="upper left", fontsize=8, ncol=2)
+plt.show()
+```
+
+@fig-ch28-backtest shows the problem. Supplies at Cedar Valley are
+driven by COVID waves. A wave does not come back in the same month each
+year. The seasonal methods repeat last year's waves in this year's
+calendar: August 2021 becomes a forecast spike in August 2022 that never
+came. SARIMA does not repeat the waves. It forecasts something close to
+the average of the last three years, and it says how unsure it is: the
+**80% interval** is the range where the model expects the actual to fall
+in about 8 months out of 10. That band is wide. It reaches from below the
+2019 level to more than twice that level. The model is telling the controller "I do
+not know", which is the right answer.
+
+This is the limit of any forecast built only from the history of one
+series. It cannot see a new wave coming. Inside the hospital, other data
+can: rising admissions, public health reports, the MSR requests of
+@sec-ch26. A real finance team often takes the supply chain team's
+forecast as an input for this one line. The ledger history alone cannot
+do it.
+
+::: {.callout-warning title="The simulator helps the large lines"}
+Payroll, revenue, utilities and services in our ledger are a fixed
+formula plus random noise of a few percent. A real payroll line has pay
+periods that fall unevenly across months, raises on contract dates,
+bonuses, and holidays. Real MAPEs on these lines are often higher than
+ours. The supplies result, on the other hand, is realistic: a shock that
+does not repeat on the calendar beats every method that only looks at
+the calendar.
+:::
+
+### The full-year outlook at month 3, 6 and 9
+
+The board does not ask about each month. It asks about the year. The
+full-year outlook made after $k$ months of actuals is:
+
+$$
+\widehat{FY}_k = \sum_{m=1}^{k} y_m + \sum_{m=k+1}^{12} \hat{y}_m
+$$
+
+- $\widehat{FY}_k$ is the full-year outlook made after the close of month $k$.
+- The first sum is the actual year to date. It has no error.
+- The second sum is the forecast of the months that remain.
+- At $k = 0$ (before the year starts) the outlook is all forecast.
+  At $k = 11$ only December is left.
+
+As the year goes on, the actual part grows and the forecast part shrinks.
+So the outlook should get closer to the final number each month, whatever
+method we use. The question is how fast, and which method gets there
+first.
+
+We run the outlook after every month close from December 2020 to
+November 2022. That is 12 outlooks for 2021 and 12 for 2022. Each time,
+we refit every model on the data up to that month only.
+
+```{python}
+def outlook(data, as_of, method):
+    """Full-year outlook per group: actual year to date + forecast of the rest."""
+    as_of = pd.Timestamp(as_of)
+    fy = as_of.year if as_of.month < 12 else as_of.year + 1
+    history = data.loc[:as_of]
+    done = as_of.month % 12                    # months of actuals in the fiscal year
+    ytd = history.loc[str(fy)].sum() if done else history.iloc[0] * 0
+    rest = {g: forecast(g, history[g], 12 - done, method).sum() for g in ORDER}
+    return fy, done, ytd + pd.Series(rest)
+
+rows = []
+for as_of in pd.date_range("2020-12-01", "2022-11-01", freq="MS"):
+    for m in METHODS:
+        fy, done, out = outlook(monthly, as_of, m)
+        out["Total expense"] = out[EXPENSES].sum()
+        rows.append({"year": fy, "months_actual": done, "method": m, **out.to_dict()})
+outlooks = pd.DataFrame(rows)
+print(len(outlooks), "outlooks, each with", len(ORDER), "groups")
+```
+
+Now we compare each outlook with the final full-year number, as an
+absolute percent error. We average the two years.
+
+```{python}
+full_year = monthly.groupby(monthly.index.year).sum()
+full_year["Total expense"] = full_year[EXPENSES].sum(axis=1)
+budget_fy = budget.groupby(budget.index.year).sum()
+
+def abs_pct_error(df, col):
+    truth = df.year.map(full_year[col])
+    return (df[col] - truth).abs() / truth * 100
+
+for col in ["Supplies", "Total expense"]:
+    outlooks[col + " error"] = abs_pct_error(outlooks, col)
+err = (outlooks.groupby(["months_actual", "method"])[["Supplies error", "Total expense error"]]
+       .mean().unstack("method"))
+budget_err = ((budget_fy.loc[[2021, 2022], ["Supplies", "Total expense"]]
+               - full_year.loc[[2021, 2022], ["Supplies", "Total expense"]]).abs()
+              / full_year.loc[[2021, 2022], ["Supplies", "Total expense"]] * 100).mean()
+print("Budget error (fixed all year):", budget_err.round(1).to_dict())
+err.loc[[0, 3, 6, 9]].round(1)
+```
+
+The printed line is the error of the budget. It is the same all year,
+because the budget never changes. The table shows the outlook error after
+0, 3, 6 and 9 months of actuals, in percent.
+
+```{python}
+#| label: fig-ch28-outlook-error
+#| fig-cap: "Error of the full-year outlook against the final number, by how many months of actuals are in, averaged over 2021 and 2022. Left: supplies. Right: total expense. The red line is the budget, which never changes. Every method gets closer as actuals replace forecasts, but not smoothly."
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
+for ax, col in zip(axes, ["Supplies", "Total expense"]):
+    for m, c in colors.items():
+        ax.plot(err.index, err[(col + " error", m)], marker="o", ms=4, color=c, label=m)
+    ax.axhline(budget_err[col], color=RED, ls="--", lw=1.4, label="Budget (fixed for the year)")
+    ax.set(title=col, xlabel="Months of actuals in the year", ylabel="Full-year error (%)",
+           xticks=range(0, 12))
+    ax.set_ylim(bottom=0)
+axes[0].legend(fontsize=9)
+fig.suptitle("How far the full-year outlook is from the final number (2021 and 2022)",
+             color=NAVY, fontweight="bold")
+fig.tight_layout()
+plt.show()
+```
+
+@fig-ch28-outlook-error shows three things.
+
+First, the error shrinks as the year goes on, for every method. For
+supplies, the SARIMA outlook is off by 16.4% before the year starts,
+7.9% after six months and 3.4% after nine. This is mostly not the model
+getting smarter. It is arithmetic: each closed month replaces a guess
+with a fact. This is why controllers love the rolling forecast. Even a
+plain method becomes useful by the third quarter.
+
+Second, on supplies SARIMA has the best start. Before the year begins,
+its outlook misses by 16.4%, against 29.5% for seasonal naive and 33.5%
+for Holt-Winters. Its calm average is a better bet for a whole year than
+last year's waves. The monthly MAPE above said the opposite. The two
+measures ask different questions. Monthly MAPE punishes every month that
+is off. A full-year total lets a month that is too high cancel a month
+that is too low. A forecast of a calm average is wrong in most single
+months, but right on the total more often. Decide which question you are
+answering before you pick a method.
+
+Third, on total expense the seasonal naive forecast is the best almost
+everywhere, with errors under 1%. Total expense is mostly payroll, and
+last year's payroll is a good guess for this year's. Holt-Winters jumps
+around in the first months. With only two or three years of history, it
+can overreact to one strong month. The budget, fixed all year, ends up
+beaten by every rolling outlook from month 5 on.
+
+The lesson for a controller: keep the simple method as a baseline in the
+report, always. If a model cannot beat "same as last year" on a line,
+use "same as last year" on that line.
+
+## A region view: supplies by site
+
+The first edition wanted to predict the net worth of "Region A". What
+can our ledger say about a region?
+
+Less than we would like. @sec-ch18 noted that the ledger does not split
+payroll, rent or utilities by site. Those entries post to the business
+unit as a whole. The only expense with a location on every line is
+supplies: `post_to_ledger()` posts each month's issues with the
+department and the location that received the goods. So we can build a
+supply cost by site from the ledger itself.
+
+```{python}
+supply_lines = pl[pl.group == "Supplies"]
+by_site = supply_lines.pivot_table(index="month", columns="location", values="amount",
+                                   aggfunc="sum").fillna(0)
+by_site.index.freq = "MS"
+(by_site.groupby(by_site.index.year).sum() / 1e3).round(0)
+```
+
+The table shows yearly supplies expense by site in thousands of dollars.
+FRE, the large Fresno hospital, uses the most, and SAC, North Ridge
+Hospital in Sacramento, is second. All four sites follow the same waves.
+
+We forecast SAC, the northern site, as our "region". We fit SARIMA on 2019
+to 2021 and compare 2022 with the seasonal naive baseline.
+
+```{python}
+sac = by_site["SAC"]
+sac_train, sac_test = sac.loc[:"2021-12"], sac.loc["2022"]
+sac_fc = sarima_fit(sac_train).get_forecast(12)
+sac_mean = sac_fc.predicted_mean.to_numpy() * 1e6
+sac_band = sac_fc.conf_int(alpha=0.2).to_numpy() * 1e6
+sac_naive = seasonal_naive(sac_train, 12)
+inside = (sac_test.to_numpy() >= sac_band[:, 0]) & (sac_test.to_numpy() <= sac_band[:, 1])
+print(f"SARIMA         MAE ${mae(sac_test, sac_mean):,.0f}   MAPE {mape(sac_test, sac_mean):.1f}%")
+print(f"Seasonal naive MAE ${mae(sac_test, sac_naive):,.0f}   MAPE {mape(sac_test, sac_naive):.1f}%")
+print(f"Months inside the 80% interval: {inside.sum()} of 12")
+```
+
+```{python}
+#| label: fig-ch28-region
+#| fig-cap: "Monthly supplies expense at North Ridge Hospital (SAC), with forecasts for 2022 made at the end of 2021. SARIMA forecasts a level near the three-year average with a wide 80% interval. The seasonal naive forecast repeats the 2021 waves. Actual 2022 sits near the bottom of the interval after January."
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(sac.index, sac / 1e3, color=GREY, lw=1.4, label="Actual")
+ax.plot(sac_test.index, sac_test / 1e3, color=NAVY, lw=2, label="Actual 2022 (test)")
+ax.plot(sac_test.index, sac_mean / 1e3, color=BLUE, ls="--", lw=1.8, label="SARIMA")
+ax.fill_between(sac_test.index, sac_band[:, 0] / 1e3, sac_band[:, 1] / 1e3,
+                color=BLUE, alpha=0.15, label="80% interval")
+ax.plot(sac_test.index, sac_naive / 1e3, color=AMBER, ls="--", lw=1.4, label="Seasonal naive")
+ax.set(title="Supplies issued to North Ridge Hospital (SAC)", ylabel="$ thousand per month")
+ax.legend(loc="upper left", fontsize=8, ncol=2)
+plt.show()
+```
+
+Both forecasts miss SAC by more than a third a month. The seasonal naive
+forecast is slightly better on MAE and MAPE. The interval is the useful
+part of the SARIMA result. It covers the actual in 11 of the 12 months,
+which is about what an 80% interval should do. A site manager cannot plan
+on the dashed line. They can plan on the band: "next year's supplies at
+SAC will most likely fall between these two numbers." For budgeting,
+that range is often more useful than a single number that is sure to be
+wrong.
+
+Two honest notes. First, this is the supply cost *issued to* SAC, valued
+at DC1's average cost. It is not SAC's full cost and not a net worth.
+Second, a site has less volume than the network, so random noise is a
+larger part of each month. Site forecasts are usually less accurate in
+percent than the network forecast, and their intervals are wider.
+
+## Net worth: the whole hospital
+
+A region has no balance sheet in our data. The whole hospital does. The
+**net worth** of a business is its total equity: assets minus
+liabilities. Many US hospitals are non-profit, and their statements call
+the same number **net assets**. It grows by net income each year, plus
+any gifts or capital the owners add.
+
+At Cedar Valley, nothing is added after the opening entries, and nothing
+is paid out. So equity at each month end is the opening equity plus the
+sum of net income so far. We check that against the balance sheet from
+@sec-ch14 before we use it.
+
+```{python}
+ni = monthly.Revenue - monthly[EXPENSES].sum(axis=1)
+bs = balance_sheet(gl, date(2021, 12, 31)).set_index("line").amount
+equity_2021 = bs["Total equity"]
+start_equity = equity_2021 - ni.loc[:"2021"].sum()        # capital and opening stock
+equity = start_equity + ni.cumsum()
+print(f"Equity on 31 Dec 2021, balance sheet:   ${equity_2021:,.0f}")
+print(f"Equity on 31 Dec 2021, from net income: ${equity.loc['2021-12-01']:,.0f}")
+```
+
+The two numbers agree. Now we forecast monthly net income for 2022 with
+the same SARIMA model, fit on 2019 to 2021.
+
+Equity is a running sum, so its forecast is a sum of 12 monthly
+forecasts. The uncertainty of a sum is not the sum of the uncertainties:
+a bad month can be followed by a good one. The cleanest way to get an
+interval for the sum is to **simulate**. We ask the fitted model to play
+out 2,000 possible years, each with its own random monthly surprises. For
+each path we add up net income month by month. Then we read the middle
+path and the 10th and 90th percentiles at each month end. This is a
+**Monte Carlo** simulation: many random runs of the same model, summed
+up as a distribution.
+
+```{python}
+ni_res = sarima_fit(ni.loc[:"2021-12"])
+paths = ni_res.simulate(nsimulations=12, repetitions=2000, anchor="end",
+                        rng=np.random.default_rng(28))
+paths = np.asarray(paths).reshape(12, -1) * 1e6              # 12 months x 2000 paths
+eq_paths = equity_2021 + paths.cumsum(axis=0)
+eq_mid = np.median(eq_paths, axis=1)
+eq_lo, eq_hi = np.percentile(eq_paths, [10, 90], axis=1)
+eq_actual = equity.loc["2022"]
+print(f"Forecast equity 31 Dec 2022: ${eq_mid[-1]:,.0f} "
+      f"(80% range ${eq_lo[-1]:,.0f} to ${eq_hi[-1]:,.0f})")
+print(f"Actual equity 31 Dec 2022:   ${eq_actual.iloc[-1]:,.0f}")
+```
+
+The argument `anchor="end"` starts every path after the last actual
+month. The seed in `default_rng(28)` makes the 2,000 paths the same on
+every run.
+
+```{python}
+#| label: fig-ch28-equity
+#| fig-cap: "Total equity (net worth) of Cedar Valley Health at each month end. Grey is history, with the dip of spring 2020. For 2022, the dashed line is the middle of 2,000 simulated SARIMA paths and the band holds 80% of them. The actual path stays inside the band, in its upper half."
+fig, ax = plt.subplots(figsize=(8, 3.6))
+hist = equity.loc[:"2021"]
+ax.plot(hist.index, hist / 1e6, color=GREY, lw=1.6, label="Actual")
+ax.plot(equity.loc["2021-12":].index, equity.loc["2021-12":] / 1e6, color=NAVY, lw=2,
+        label="Actual 2022 (test)")
+ax.plot(eq_actual.index, eq_mid / 1e6, color=BLUE, ls="--", lw=1.8, label="SARIMA middle path")
+ax.fill_between(eq_actual.index, eq_lo / 1e6, eq_hi / 1e6, color=BLUE, alpha=0.15,
+                label="80% of simulated paths")
+ax.set(title="Total equity (net worth) at each month end", ylabel="$ million")
+ax.legend(loc="upper left", fontsize=9)
+plt.show()
+```
+
+The forecast for the end of 2022 is below the actual, but the actual is
+inside the 80% band. The middle path is too low for the same reason as
+payroll: our SARIMA pulls net income toward its 2019 to 2021 average,
+and that average includes the weak spring of 2020. The band widens month
+by month, because each month adds its own uncertainty to the running
+sum.
+
+Be careful with what this interval covers. It includes the random monthly
+surprises the model has seen. It does not include the chance that the
+model itself is wrong, or the chance of a new kind of event. A real
+board would also want scenarios: "what if another wave comes in the
+autumn?" A simulation answers "how much noise", not "what if".
+
+## The rolling forecast a controller sends
+
+Now we put it together. It is early October 2021. September is closed.
+The controller sends the CFO a one-page table: actual year to date,
+forecast for the fourth quarter, full-year outlook, budget, and variance
+of the outlook to budget.
+
+We use SARIMA for the modeled groups, the lease for rent and the
+12-month average for other purchasing. In our backtest the simple methods
+did as well or better on some large lines. A team could choose a method
+per line. Strictly, a controller in 2021 would make that choice with
+backtests on earlier years only, not with the 2022 results we saw above.
+Here we keep one method to keep the table easy to follow.
+
+```{python}
+as_of = pd.Timestamp("2021-09-01")
+fy, done, fy_outlook = outlook(monthly, as_of, "SARIMA")
+ytd = monthly.loc["2021-01":"2021-09"].sum()
+report = pd.DataFrame({"actual_ytd": ytd, "forecast_q4": fy_outlook - ytd,
+                       "outlook_fy": fy_outlook, "budget_fy": budget.loc["2021"].sum()[ORDER]})
+report.loc["Total expense"] = report.loc[EXPENSES].sum()
+report.loc["Net income"] = report.loc["Revenue"] - report.loc["Total expense"]
+vr = variance_report(report.outlook_fy, report.budget_fy)
+report[["variance", "variance_pct", "F/U"]] = vr[["variance", "variance_pct", "F/U"]]
+money = ["actual_ytd", "forecast_q4", "outlook_fy", "budget_fy", "variance"]
+report[money] = report[money] / 1e3                       # $ thousands
+report
+```
+
+This is the table, in thousands of dollars. Read it as the CFO would.
+
+- **Revenue** is on track to beat budget by 1.6%.
+- **Payroll** will come in 0.9% under budget. The 2021 budget was built
+  on 2020, which had the overtime of the first waves.
+- **Supplies** will come in about 20% under budget. Again, the budget
+  remembered 2020.
+- **Total expense** is 1.8% under budget, and **net income** is far
+  above it. The outlook is 158% better than budget, because the budget
+  for net income was small.
+
+Every line is favorable. That is unusual in real life, and it comes from
+the budget method: a budget built on the worst year of the pandemic is
+easy to beat. A good controller says so in the cover note. A favorable
+variance against a weak budget is not the same as a good year.
+
+Then the controller's favorite question: how good was this outlook? We
+know how 2021 really ended, so we can check.
+
+```{python}
+final = full_year.loc[2021, ORDER + ["Total expense"]].copy()
+final["Net income"] = final["Revenue"] - final["Total expense"]
+check = pd.DataFrame({"outlook_fy_k": report.outlook_fy, "actual_fy_k": final / 1e3})
+check["miss_pct"] = (check.outlook_fy_k - check.actual_fy_k) / check.actual_fy_k * 100
+check.round(1)
+```
+
+With nine months of actuals in, the outlook for every expense line is
+within a few percent of the final number. Supplies miss by 2.2%: the
+outlook expected a heavier fourth quarter than the one that came.
+Revenue misses by 0.8% and total expense by 0.6%, yet net income misses
+by 20.2%: the same effect as in the 2020 variance report. This is why
+many controllers report net income with a range, even in October.
+
+::: {.callout-tip title="In the real world"}
+- **Budgets are built bottom up as well as top down.** Departments plan
+  their staff, volumes and supplies. Finance adds the totals and checks
+  them against a top-down target. Our "last year plus growth" is only
+  the top-down part.
+- **Many ERPs keep budgets in their own ledger.** Oracle and PeopleSoft
+  have budget ledgers next to the actuals ledger, with the same accounts
+  and periods. SAP keeps plan versions in its controlling module. Reports
+  then join actual, budget and forecast by account and period. A
+  forecast is often stored as a new version of the budget, for example
+  "Forecast after September".
+- **Volume drives most lines.** Hospital finance teams forecast patient
+  days, visits and surgeries first, then expense per patient day. A
+  supplies forecast from volume beats one from the expense history alone,
+  because volume is planned and known earlier.
+- **Rent and other contracts come from the contract system,** not from a
+  model. So do loan interest and depreciation.
+- **Explain, do not only report.** A variance over a set limit, often 5%
+  or a fixed dollar amount, needs a written reason from the budget owner.
+  The price and volume split above is the start of that reason.
+:::
+
+::: {.callout-warning title="Common mistakes"}
+- **Testing on random months.** It leaks the future into training and
+  makes every model look good. Always split by date.
+- **Forecasting net income directly.** You lose the reason for the
+  change, and the forecast does not add up to the lines. Forecast the
+  lines and add them up.
+- **Comparing MAPE across measures.** A model that wins on monthly MAPE
+  can lose on the full-year total, and the other way round. Pick the
+  measure that matches the decision.
+- **Dropping the baseline.** Keep "same as last year" in every
+  comparison. If the model cannot beat it, say so and use it.
+:::
+
+## Summary
+
+- A finance forecast works in dollars, months and account groups. It
+  forecasts each line and adds them up, so totals and net income always
+  agree with the lines.
+- A budget is set once before the year. A rolling forecast is made again
+  after every month close. The full-year outlook is actual year to date
+  plus the forecast of the months left.
+- Cedar Valley has no budget table. We built one as last year's actuals
+  plus a planned growth rate per group. This is our assumption, and it
+  copies last year's waves into the new year.
+- Variance is actual minus budget, in dollars and percent, marked
+  favorable or unfavorable. A price and volume split explains a supplies
+  variance, and it adds up exactly to the ledger.
+- We compared seasonal naive, Holt-Winters and SARIMA $(1,0,0)\times(1,0,0)_{12}$
+  in a backtest by time. No method won on every line. Seasonal naive was
+  hard to beat on payroll and total expense. On supplies every method
+  missed by more than a third a month, because waves do not repeat on the
+  calendar. SARIMA gave the best full-year supplies outlook before the
+  year started.
+- The outlook error shrinks as actuals replace forecasts. By month nine,
+  most of the year is fact.
+- The ledger splits only supplies by site. A SARIMA forecast for SAC was
+  no better than the baseline, but its 80% interval covered 11 of 12
+  months.
+- Net worth (total equity) is opening equity plus cumulative net income.
+  A Monte Carlo simulation of a SARIMA model gives an interval for it.
+- Every posted line in our chart is operating. Non-operating lines like
+  interest and investment income exist in real hospitals and are
+  forecast separately.
+
+## Try it yourself
+
+1. Change the SARIMA order to $(1,0,0)\times(0,1,1)_{12}$ with a constant:
+   one seasonal difference and one seasonal moving average term. Run the
+   backtest table and @fig-ch28-outlook-error again. Which lines get
+   better and which get worse? Explain the change for supplies in plain
+   words.
+2. Normalize the base year. Build the 2021 budget for supplies from the
+   2019 actuals times $1.03^2$ instead of 2020 times 1.03. Draw
+   @fig-ch28-budget-supplies again and recompute the supplies variance for
+   2021. Is the 2021 variance still favorable?
+3. Make the rolling forecast table for March 2022 and for June 2022. How
+   does the supplies outlook change between the two? Compare both with the
+   final 2022 number.
+4. Forecast FRE's monthly supplies instead of SAC's. Is the 80% interval
+   still right about 8 times out of 10? Then add up the four site
+   forecasts and compare the sum with a forecast of the network total.
+   Which is closer to the 2022 actual?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Controller | The person who runs accounting, the close and management reports |
+| Account group | A set of accounts that management reads as one line |
+| Budget | The plan for the year, set once before the year starts |
+| Forecast | The best guess of future months, made again each month |
+| Rolling forecast | A forecast updated after every month close |
+| Full-year outlook | Actual year to date plus the forecast of the remaining months |
+| Normalize | Replace one-time events in a base year with a normal amount |
+| Variance | Actual minus budget, in dollars or percent |
+| Favorable / unfavorable | A variance that helps (F) or hurts (U) net income |
+| Volume effect | The part of a variance from using more or fewer units |
+| Price effect | The part of a variance from paying more or less per unit |
+| Operating | Revenue and expense from the main work: caring for patients |
+| Non-operating | Interest, investments, gifts and asset sales |
+| Operating margin | Operating income divided by operating revenue |
+| Seasonal naive | Forecast each month as the same month last year |
+| Holt-Winters | Exponential smoothing with a level and a seasonal pattern |
+| SARIMA | A model of a series from its recent past and its past seasons |
+| Backtest | A test on past data, done as if the past were the future |
+| MAE | Average size of the miss, in the unit of the data |
+| MAPE | Average size of the miss, as a percent of the actual |
+| 80% interval | A range that should hold the actual about 8 times in 10 |
+| Net worth | Total equity: assets minus liabilities |
+| Net assets | The name for net worth in a non-profit's statements |
+| Monte Carlo simulation | Many random runs of a model, read as a distribution |

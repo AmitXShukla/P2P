@@ -1,0 +1,665 @@
+# Setting up Python and the two packages {#sec-ch04}
+
+**In this chapter**
+
+- What you need on your computer to run every example in this book.
+- How to get the book's repository from GitHub and what lives in each folder.
+- How to create a virtual environment, install the two packages and run the tests.
+- Why this repository carries its own copy of `erp_gl`, the general ledger from book 1.
+- How to write a first program: open the Cedar Valley Health ledger and buy one case of toilet tissue.
+
+## Monday morning at the distribution center
+
+Picture a new developer on the supply chain team at a hospital network.
+The team wants a report on how fast toilet paper, gloves and masks leave
+the storeroom. The data is in the ERP. The developer has a laptop.
+
+Before the first useful line of code, there is setup. Which version of
+Python? Where is the code? Why does the import fail? Why does the
+program find an old copy of a library? Many teams lose the first days of
+a project on small problems like these.
+
+None of them is hard. Each one is a small step, and one missed step can
+cost an afternoon. This chapter gives you the steps in order. At the end
+you will have a working setup and a first program. That program opens
+the books of Cedar Valley Health, buys one case of toilet tissue and
+proves that the books still balance.
+
+If you followed book 1 (General Ledger from Scratch), much of this will
+look familiar. Book 1, chapter 3, covers the same tools in more detail,
+including cloud virtual machines and working from a tablet. Here we keep
+the general parts short and spend more time on the two packages.
+
+## What you need
+
+| Tool | Why you need it | Version |
+|------|-----------------|---------|
+| Python | Runs all the code in this book | 3.10 or newer |
+| Git | Downloads the repository and switches between chapter versions | Any recent version |
+| An editor | Where you read and write code: VS Code or Jupyter | Any recent version |
+| Quarto | Builds the book website from the chapter files | Optional, 1.6 or newer |
+
+**Python** is the language. The program that runs Python code is called
+the **interpreter**. Check which version you have. Open a **terminal**, a
+window where you type commands. On Windows, open "Terminal" or
+"PowerShell". On macOS, open "Terminal".
+
+```bash
+py --version             # Windows
+python3 --version        # macOS and Linux
+```
+
+If you see `Python 3.10` or a higher number, you are ready. If not,
+install a new Python from python.org. On Windows you can also use
+`winget install Python.Python.3.12`. On macOS you can use
+`brew install python@3.12`. On Ubuntu or Debian, run
+`sudo apt install python3 python3-venv python3-pip git`.
+
+**Git** is a version control tool. It saves the full history of every
+change to a folder. On Windows, install it with `winget install Git.Git`.
+On macOS, run `xcode-select --install` or `brew install git`.
+
+For an editor, pick one or both:
+
+- **VS Code** is a free code editor. Add the Python and Jupyter
+  extensions from Microsoft. It is the better choice when you change the
+  package code in `src/`.
+- **Jupyter** runs Python in your web browser, one small box of code at a
+  time. Each box is a **cell**. It is the better choice when you explore
+  data. We install it with the other tools below.
+
+**Quarto** turns the chapter files into the book website. You only need
+it if you want to build the book yourself. You can run all the code
+without it.
+
+::: {.callout-tip title="No laptop setup? Use the cloud"}
+You can run this book in a web browser with **GitHub Codespaces**. A
+codespace is a small Linux computer in the cloud, with VS Code already
+open on the repository. Open the repository on GitHub, press the green
+**Code** button, pick the **Codespaces** tab and create a codespace.
+Then run the same commands as below, in the codespace terminal. Free
+accounts get a limited number of hours each month, so stop the
+codespace when you finish. Book 1, chapter 3, shows another cloud option:
+your own virtual machine reached through an SSH tunnel.
+:::
+
+## The repository
+
+All the chapters, all the code and all the tests of this book live in
+one **repository** on GitHub. A repository (or "repo") is a folder whose
+full history Git saves. The address is:
+
+<https://github.com/AmitXShukla/P2P>
+
+Here is what is inside.
+
+| Path | What it holds |
+|------|---------------|
+| `book/` | The chapters you are reading. One Quarto file (`.qmd`) per chapter: text and Python code in one file. Also `_quarto.yml`, the book's table of contents and settings. |
+| `src/erp_gl/` | The general ledger package from book 1. A copy, unchanged. |
+| `src/erp_p2p/` | The procure to pay package we build in this book. |
+| `tests/` | Automatic checks. They prove the code still works after a change. |
+| `pyproject.toml` | The package name, the Python version it needs and the libraries it depends on. pip reads this file. |
+| `requirements.txt` | Extra tools for the whole book: Jupyter, pytest, the Postgres driver and the machine learning libraries. |
+| `.github/workflows/publish-book.yml` | A GitHub Actions workflow. On every push to `main` it installs the packages, runs the tests, builds the book and publishes it to the `gh-pages` branch. |
+| `README.md` | A short front page for the repository, with links to the book website. |
+
+The `.github/workflows/publish-book.yml` file deserves one more line.
+A **workflow** is a list of steps that GitHub runs for you on its own
+computers. Ours does the same steps you will do in this chapter: install,
+test, build. If the tests fail, the book is not published. So the website
+never shows code that does not run.
+
+### Tags: one for each chapter
+
+Each chapter has a YouTube episode. The code grows as the book goes on,
+so the repository has a **tag** for each chapter: `ch01`, `ch02`, `ch03`
+and so on. A tag is a fixed name for one moment in the repository's
+history. The latest version lives on the **main branch**. A branch is a
+separate line of work inside one repository.
+
+```bash
+git tag                          # list all tags
+git switch --detach ch04         # see the code as it was at this chapter
+git switch main                  # go back to the latest version
+```
+
+## Install in five commands
+
+Run these commands one by one. First, **clone** the repository. Cloning
+downloads the folder with its full history.
+
+```bash
+git clone https://github.com/AmitXShukla/P2P.git
+cd P2P
+```
+
+Next, create a **virtual environment**. This is a private folder of
+Python packages for one project. Without it, every project on your
+computer shares one set of packages, and one project's upgrade can break
+another. Python has a tool for this built in, called **venv**.
+
+::: {.panel-tabset}
+
+## Windows
+
+```bash
+py -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install -e .
+pip install -r requirements.txt
+pytest -q
+```
+
+## macOS and Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e .
+pip install -r requirements.txt
+pytest -q
+```
+
+:::
+
+Here is what each line does.
+
+1. `venv .venv` creates the environment in a folder called `.venv`.
+2. `activate` turns the environment on. Your prompt now starts with
+   `(.venv)`, and `python` and `pip` point to the copies inside `.venv`.
+   You must activate it again in every new terminal. In PowerShell, if
+   scripts are blocked, run `.venv\Scripts\Activate.ps1` instead.
+3. **pip** is Python's package installer. We upgrade it first, because
+   old versions of pip cannot do editable installs from `pyproject.toml`.
+4. `pip install -e .` installs our code. The dot means "the package in
+   this folder". The `-e` flag means **editable**: pip does not copy the
+   code, it links to the `src/` folder. When you change a file in
+   `src/erp_p2p/`, Python uses your change at once. This one command
+   installs **both** `erp_gl` and `erp_p2p`, plus pandas, numpy,
+   matplotlib and the other libraries they need.
+5. `pip install -r requirements.txt` adds the tools that the whole book
+   uses: Jupyter, pytest, the Postgres driver and the libraries for the
+   machine learning chapters.
+6. `pytest -q` runs the tests in `tests/`. **pytest** is the most common
+   test tool for Python. `-q` means "quiet": it prints one dot per test
+   and a short summary. The last line should say how many tests `passed`, with no failures.
+
+If you installed Quarto, you can now build the book and read it in your
+browser. Run this from the `P2P` folder:
+
+```bash
+quarto preview book
+```
+
+Quarto runs every code cell, builds the website and opens it. When you
+save a chapter file, the page reloads. Press `Ctrl+C` in the terminal to
+stop it.
+
+To start Jupyter, run `jupyter lab` in the same folder, with the
+environment active. In VS Code, open the `P2P` folder, press
+`Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac), choose "Python: Select
+Interpreter" and pick the one inside `.venv`.
+
+## Why this repository carries its own copy of `erp_gl`
+
+You may wonder why `src/erp_gl/` is here at all. It is book 1's package.
+Why not install it from book 1's repository?
+
+The answer is the idea behind the whole series. **Every module posts into
+one general ledger.** A **general ledger** (GL) is the book of accounts
+of a company. Every money event becomes a **journal entry**: a dated
+record with two or more lines. Each line **debits** (adds to the left
+side of) or **credits** (adds to the right side of) one account. Total
+debits must equal total credits. Book 1 builds all of this from scratch.
+
+Procure to pay does not keep its own money records. When a box of
+gloves arrives, procure to pay writes a journal entry into the GL. When
+we pay the supplier, it writes another one. The series keeps one data
+model, and the GL sits at its center.
+
+So we keep a copy of `erp_gl` next to `erp_p2p`, for three reasons:
+
+- **One clone, one install.** You get everything with one `git clone` and
+  one `pip install -e .`. You do not need book 1's repository.
+- **The same code as book 1.** The copy is book 1's package, unchanged.
+  Every class you meet here, like `Ledger` and `JournalEntry`, works
+  exactly as book 1 describes it.
+- **No version surprises.** If book 1 changes later, this book keeps
+  working, because it carries the version it was tested with.
+
+```{mermaid}
+%%| label: fig-p2p-posts-into-gl
+%%| fig-cap: "The procure to pay package keeps the documents. Only receipts, invoices and payments move money, and each one posts a journal entry into the general ledger from book 1."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    subgraph P2P["erp_p2p (this book)"]
+        REQ["Requisition"] --> PO["Purchase order"]
+        PO --> RCV["Receipt"]
+        RCV --> INV["Supplier invoice"]
+        INV --> PAY["Payment"]
+    end
+    subgraph GL["erp_gl (book 1, unchanged)"]
+        JE["Journal entries"] --> LED["Ledger"]
+        LED --> TB["Trial balance"]
+    end
+    RCV -- "Dr inventory, Cr GR/IR" --> JE
+    INV -- "Dr GR/IR, Cr accounts payable" --> JE
+    PAY -- "Dr accounts payable, Cr cash" --> JE
+```
+
+A requisition and a purchase order do not post anything. They are
+promises, not money. We look at each posting in detail in Part 2.
+
+::: {.callout-note title="In the real world"}
+Large ERPs work the same way. In PeopleSoft, the payables module creates
+accounting lines and a separate process sends them to the general ledger.
+In SAP and Oracle, the purchasing and payables modules post into the same
+ledger that finance closes each month. The modules are separate, but the
+ledger is one.
+:::
+
+## A tour of `erp_p2p`
+
+The `erp_p2p` package is small on purpose. Each file has one job.
+
+| Module | What it holds | First used in |
+|--------|---------------|---------------|
+| `items.py` | The `Item` class, UNSPSC code levels and GTIN barcode check digits | @sec-ch06 |
+| `accounts.py` | `P2P_ACCOUNTS`, `extend_chart()` and `PostingRules`: which GL account each event uses | This chapter |
+| `documents.py` | `Supplier`, `Requisition`, `PurchaseOrder`, `Receipt`, `SupplierInvoice`, `Payment`, and how each one turns into a journal entry | Part 2 |
+| `matching.py` | The three-way match of order, receipt and invoice, with a `Tolerance` for small differences | chapter 12 |
+| `procurement.py` | `ProcureToPay`, the one object that keeps all documents and posts to the GL | This chapter |
+| `tables.py` | `to_frames()`: turns the documents into header and line tables as pandas DataFrames | @sec-ch05 |
+| `sample_data.py` | Cedar Valley Health: chart of accounts, locations, departments, suppliers, items and weekly usage | Every chapter |
+| `charts.py` | The book's chart colours and matplotlib style | Every chapter with a chart |
+
+## The first program
+
+Now we write code. Each cell below runs in order, in Jupyter, in VS Code
+or as one script.
+
+### Check your environment
+
+This cell prints your Python version and checks that the packages load.
+It also checks that `erp_gl` and `erp_p2p` come from the same `src`
+folder. If they do not, you have an old copy of `erp_gl` from somewhere
+else.
+
+```{python}
+import sys
+import platform
+from pathlib import Path
+from importlib.metadata import version
+
+import erp_gl
+import erp_p2p
+
+print(f"Python {platform.python_version()} on {platform.system()}")
+print("Python 3.10 or newer:", sys.version_info >= (3, 10))
+for dist in ["pandas", "numpy", "matplotlib", "faker", "erp-p2p"]:
+    print(f"  {dist:<11} version {version(dist)}")
+
+gl_src = Path(erp_gl.__file__).parent.parent
+p2p_src = Path(erp_p2p.__file__).parent.parent
+print("erp_gl and erp_p2p in the same folder:", gl_src == p2p_src)
+```
+
+If every line prints and the last line says `True`, your setup works.
+
+### Open the Cedar Valley ledger
+
+Our sample company is Cedar Valley Health, a hospital network with two
+hospitals, two clinics and a distribution center. We create its ledger
+with book 1's `Ledger` class and the company's own chart of accounts. A
+**chart of accounts** is the list of every account a company can post
+to, each with a number, a name and a type.
+
+```{python}
+import pandas as pd
+from erp_gl import Ledger
+from erp_p2p.sample_data import cedar_valley_chart, COMPANY, BUSINESS_UNIT
+
+gl = Ledger(chart=cedar_valley_chart(), company=COMPANY,
+            business_unit=BUSINESS_UNIT)
+
+chart_df = pd.DataFrame([{"account": a.number, "name": a.name, "type": a.type.value}
+                         for a in gl.chart.values()])
+print(gl.company, gl.business_unit, gl.currency, "-", len(chart_df), "accounts")
+chart_df.groupby("type", sort=False).agg(
+    accounts=("account", "count"), first=("account", "min"), last=("account", "max"))
+```
+
+The chart follows book 1's numbering. Accounts starting with 1 are
+**assets** (what the company owns). 2 means **liabilities** (what it
+owes). 3 is **equity** (what the owners put in). 4 is **revenue** and 6
+is **expenses**. Here are the accounts that procure to pay cares about
+most:
+
+```{python}
+chart_df[chart_df.account.isin(["1000", "1220", "1500", "2000", "2010", "6710", "6750"])]
+```
+
+Two of these are new if you come from book 1. Account 1220 holds the
+supplies that sit in Cedar Valley's storerooms. Account 2010, **GR/IR
+clearing** (goods received, invoice received), holds the value of goods
+that arrived before the supplier's bill. Chapter 10 explains GR/IR in
+full.
+
+### How `ProcureToPay` extends the chart
+
+Book 1's sample company was a coffee roaster. Its chart had no GR/IR
+account and no purchase price variance account. Procure to pay needs
+them. So `erp_p2p` carries a short list of the accounts it needs,
+`P2P_ACCOUNTS`, and a function `extend_chart()` that adds any of them
+that are missing.
+
+```{python}
+from erp_gl import default_chart_of_accounts
+from erp_p2p import P2P_ACCOUNTS, extend_chart
+
+print(pd.DataFrame(P2P_ACCOUNTS, columns=["account", "name", "type"])
+        .assign(type=lambda d: d.type.map(lambda t: t.value)).to_string(index=False))
+
+coffee = default_chart_of_accounts()                     # book 1's chart
+print("\nBook 1 chart:", len(coffee), "accounts,",
+      "after extend_chart:", len(extend_chart(coffee)))
+print("Cedar Valley chart:", len(gl.chart), "accounts,",
+      "after extend_chart:", len(extend_chart(gl.chart)))
+```
+
+The coffee roaster's chart grows by seven accounts. Cedar Valley's chart
+does not grow at all, because it already has them. `extend_chart()`
+never replaces an account that exists, so it is safe to run twice.
+
+When we create a `ProcureToPay` object, it calls `extend_chart()` on the
+ledger for us. It also takes a `PostingRules` object. `PostingRules` is a
+frozen **dataclass**: a small Python class that only holds named values
+and cannot change after you create it. It answers one question: which
+account does each procure to pay event use?
+
+```{python}
+from erp_p2p import ProcureToPay, PostingRules
+
+p2p = ProcureToPay(gl)
+print(p2p.rules)
+```
+
+The same rules as a table, with the account names from the chart:
+
+```{python}
+from dataclasses import asdict
+
+pd.DataFrame([{"event": k, "account": v, "name": gl.chart[v].name}
+              for k, v in asdict(p2p.rules).items()])
+```
+
+Why keep the numbers in one place? Because every company numbers its
+accounts differently. A company can pass its own `PostingRules(...)` and
+the posting code does not change. Large ERPs have the same idea under
+other names, such as "account determination" in SAP and "accounting
+templates" in many other systems.
+
+### Post an opening balance
+
+A new ledger is empty. Before we buy anything, we give Cedar Valley some
+money and equipment to start with. This is an **opening balance**: one
+journal entry that brings the balances from the old system into the new
+one. We write it by hand with book 1's `JournalEntry` class.
+
+```{python}
+from datetime import date
+from erp_gl import JournalEntry
+
+opening = JournalEntry(date(2020, 1, 1), "Opening balances for Cedar Valley Health",
+                       source="GL", reference="OPEN-2020")
+opening.debit("1000", 5_000_000, memo="Operating bank account")
+opening.debit("1500", 12_000_000, memo="Medical equipment at cost")
+opening.credit("3000", 17_000_000, memo="Capital contributed by the owners")
+gl.post(opening)
+
+print(f"Entry {opening.entry_id} is {opening.status}, balanced: {opening.is_balanced()}")
+print(f"Cash: {gl.balance('1000'):,}  Equipment: {gl.balance('1500'):,}  "
+      f"Capital: {gl.balance('3000'):,}")
+```
+
+The entry has two debits and one credit. Debits total 17,000,000 and
+credits total 17,000,000, so `post()` accepts it. If the two sides did
+not match, `post()` would raise an `UnbalancedEntryError` and nothing
+would be saved. That one check is the heart of book 1.
+
+### Load the suppliers and the item master
+
+Now we give procure to pay its **master data**. Master data is the
+information that changes slowly and that every document points to. For
+procure to pay the two most important lists are the **suppliers** (the
+companies we buy from) and the **item master** (one row for every item
+we buy).
+
+```{python}
+from erp_p2p.sample_data import SUPPLIERS, item_master, suppliers_frame, items_frame
+
+for s in SUPPLIERS:
+    p2p.add_supplier(s)
+for it in item_master():
+    p2p.add_item(it)
+
+print(len(p2p.suppliers), "suppliers,", len(p2p.items), "items")
+suppliers_frame()[["supplier_id", "name", "terms_days", "city", "state"]].head(4)
+```
+
+The column `terms_days` is the supplier's **payment terms**: how many
+days after the invoice date we have to pay. Now a few rows of the item
+master:
+
+```{python}
+items = items_frame()
+items[["item_id", "description", "uom", "standard_cost", "category", "supplier_id"]].head(5)
+```
+
+Each item has a **unit of measure** (`uom`): `CS` is a case, `EA` is
+each, `BX` is a box. The **standard cost** is the price we expect to pay
+for one unit. @sec-ch06 explains the other columns, such as the UNSPSC
+code and the GTIN barcode.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its eight suppliers are not real. The item list
+follows what a real hospital buys every week: toilet tissue and paper
+towels, disinfectant and hand sanitizer, gloves, masks and gowns,
+syringes and IV sets, oxygen masks, a few pieces of equipment and a few
+common medicines. Prices are close to typical list prices from before
+2020. The UNSPSC codes are real, and the GTIN barcodes use an internal
+prefix so they never match a real product. Real ERP data has the same
+shape, so everything you learn here works on real data too.
+:::
+
+Let us see how the item master splits by category. This is also our
+first chart in the book's style.
+
+```{python}
+#| label: fig-items-by-category
+#| fig-cap: "Number of items in the Cedar Valley item master, by category."
+import matplotlib.pyplot as plt
+from erp_p2p.charts import use_book_style, BLUE
+
+use_book_style()
+counts = items.category.value_counts().sort_values()
+fig, ax = plt.subplots(figsize=(7, 3.5))
+ax.barh(counts.index, counts.values, color=BLUE)
+ax.set_title("Items by category")
+ax.set_xlabel("Number of items")
+ax.set_ylabel("")
+plt.tight_layout()
+plt.show()
+```
+
+### Buy one case of toilet tissue
+
+Now the real test. The Environmental Services team at the Fresno
+hospital needs one case of toilet tissue, item `ITM-10001`. The usual
+supplier is Sierra Paper and Janitorial, `SUP-0101`. We follow the
+procure to pay process from @sec-ch03 in five short steps.
+
+**Step 1: request and approve.** A **requisition** is an internal
+request to buy something. Someone in the department asks, and a manager
+approves. The code does not let anyone approve their own request.
+
+```{python}
+from erp_p2p import Requisition
+
+req = Requisition("REQ-30001", date(2020, 1, 6), requester="m.reyes",
+                  department="D310", location="FRE").add("ITM-10001", 1)
+p2p.submit(req)
+p2p.approve("REQ-30001", approver="s.patel")
+print(req.req_id, req.status, "by", req.approved_by)
+```
+
+**Step 2: order.** A **purchase order** (PO) is the official order we
+send to the supplier. `create_po()` copies the lines from the approved
+requisition and uses the standard cost as the price.
+
+```{python}
+po = p2p.create_po("PO-100231", date(2020, 1, 7), "SUP-0101", req=req, buyer="a.kim")
+line = po.line(1)
+print(po.po_id, po.supplier.name, "total", f"{po.total:,}")
+print("Line 1:", line.item_id, line.qty, "x", line.unit_price, "-> account", line.account)
+```
+
+The PO line goes to account 1220, inventory, because toilet tissue is a
+**stocked** item. It sits in a storeroom until a unit uses it.
+
+**Step 3: receive.** The case arrives at the dock. A **goods receipt**
+records what arrived. This is the first step that moves money in the GL.
+
+```{python}
+from erp_p2p import Receipt
+
+rcv = p2p.receive(Receipt("RCV-50001", date(2020, 1, 10), po).add(1, 1))
+print(rcv.receipt_id, "posted as entry", rcv.entry_id, "- PO status:", po.status)
+```
+
+**Step 4: enter the supplier's invoice.** The supplier sends a bill. In
+many ERPs the entered invoice is called a **voucher**. `enter_invoice()`
+first checks the invoice against the PO and the receipt. If they agree,
+it posts.
+
+```{python}
+from erp_p2p import SupplierInvoice
+
+inv = SupplierInvoice("VCH-20451", "SPJ-88120", date(2020, 1, 12),
+                      p2p.suppliers["SUP-0101"], po).add(1, 1, "58.00")
+p2p.enter_invoice(inv)
+print(inv.voucher_id, inv.status, "total", f"{inv.total:,}", "due", inv.due_date)
+```
+
+**Step 5: pay.** Sierra Paper's terms are 30 days, so we pay on the due
+date.
+
+```{python}
+pay = p2p.pay("PAY-70001", inv.due_date, "VCH-20451", method="ACH")
+print(pay.payment_id, "paid", f"{pay.amount:,}", "on", pay.payment_date, "- voucher", inv.status)
+```
+
+Five steps, three journal entries. Here are all the lines that procure to
+pay wrote into the ledger:
+
+```{python}
+lines = gl.lines_frame()
+lines[lines.source != "GL"][["entry_id", "date", "source", "reference",
+                             "account", "account_name", "debit", "credit"]]
+```
+
+Follow the money. The receipt debits inventory and credits GR/IR. The
+invoice debits GR/IR and credits accounts payable, so GR/IR goes back to
+zero. The payment debits accounts payable and credits cash, so the debt
+goes back to zero. At the end, Cedar Valley has one more case of toilet
+tissue on the shelf and 58 dollars less in the bank.
+
+### The trial balance
+
+The last check is the one book 1 ends every chapter with. A **trial
+balance** lists every account with its total debit or credit balance. If
+every entry was balanced, the two columns add up to the same number.
+
+```{python}
+tb = gl.trial_balance()
+print(tb.to_string(index=False, float_format=lambda x: f"{x:,.2f}"))
+
+total_dr, total_cr = tb.debit.sum(), tb.credit.sum()
+print(f"\nDebits {total_dr:,.2f}  Credits {total_cr:,.2f}  Balanced: {total_dr == total_cr}")
+```
+
+The books balance. GR/IR and accounts payable do not appear, because
+their balances are back to zero. Inventory shows 58.00 and cash shows
+5,000,000 minus 58.00.
+
+::: {.callout-warning title="Common setup mistakes"}
+- **Wrong Python.** `python --version` shows 3.9 or older, or you have two
+  Pythons and the wrong one runs. On Windows, use `py -3.12 -m venv .venv`
+  to pick a version.
+- **Virtual environment not active.** The prompt does not start with
+  `(.venv)`. Then `pip` installs into the system Python and `import
+  erp_p2p` fails in your notebook. Activate it in every new terminal.
+- **Editable install missing.** You ran `pip install -r requirements.txt`
+  but not `pip install -e .`. The libraries are there, but `erp_gl` and
+  `erp_p2p` are not. Run `pip install -e .`.
+- **Wrong folder.** `pip install -e .`, `pytest -q` and `quarto preview
+  book` must run in the `P2P` folder, the one that holds `pyproject.toml`.
+- **An old `erp_gl`.** You installed book 1's package into the same
+  environment. Then Python may load that copy instead of this one. Use a
+  fresh virtual environment for each book. The environment check above
+  prints `False` when this happens.
+- **Wrong kernel.** In Jupyter or VS Code, the **kernel** (the Python that
+  runs the notebook) must be the one inside `.venv`.
+:::
+
+## Summary
+
+- You need Python 3.10 or newer, Git and an editor (VS Code or Jupyter).
+  Quarto is optional and only builds the book. GitHub Codespaces runs it
+  all in a browser.
+- The repository at <https://github.com/AmitXShukla/P2P> holds the
+  chapters, both packages, the tests and the workflow that publishes the
+  book. Tags `ch01`, `ch02` and so on match the videos.
+- Create a virtual environment, activate it, then run `pip install -e .`,
+  `pip install -r requirements.txt` and `pytest -q`.
+- The repository carries an unchanged copy of book 1's `erp_gl`, because
+  every module in the series posts into one general ledger.
+- `ProcureToPay` adds the accounts it needs with `extend_chart()` and
+  reads its account numbers from `PostingRules`.
+- In our first program, one case of toilet tissue went through five steps
+  and three journal entries, and the trial balance still balanced.
+
+## Try it yourself
+
+1. Buy two cases of paper towels, `ITM-10002`, from `SUP-0101` for the
+   Sacramento hospital (`SAC`). Before you run it, write down which
+   accounts you expect to change. Then check with `gl.trial_balance()`.
+2. Try to approve a requisition with the same name as the requester.
+   Which error do you get, and why does an ERP need this rule?
+3. Create a `PostingRules` object with `inventory="1230"` and pass it to a
+   new `ProcureToPay` with a fresh ledger. Buy one box of heparin,
+   `ITM-60002`. Where does it post now?
+4. Open `src/erp_p2p/sample_data.py` and change the standard cost of
+   `ITM-10001` to 60.00. Restart your kernel and run this chapter again.
+   Did you need to install again? Undo the change afterwards.
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Repository (repo) | A folder whose full history Git saves |
+| Tag | A fixed name for one moment in a repository's history |
+| Virtual environment | A private folder of Python packages for one project |
+| Editable install | An install that links to your source folder instead of copying it |
+| pytest | A tool that runs automatic tests |
+| Workflow | A list of steps that GitHub runs for you, such as test, build and publish |
+| General ledger (GL) | The book of accounts that every module posts into |
+| Chart of accounts | The list of every account a company can post to |
+| Opening balance | A journal entry that brings starting balances into a new ledger |
+| Master data | Slow-changing data that documents point to, like suppliers and items |
+| Posting rules | The table that says which account each procure to pay event uses |
+| GR/IR clearing | An account for goods received before the supplier's invoice |
+| Trial balance | A list of all account balances; debits must equal credits |

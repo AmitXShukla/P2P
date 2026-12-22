@@ -1,0 +1,1244 @@
+# Predicting item surges {#sec-ch23}
+
+**In this chapter**
+
+- What machine learning adds to the reports of Part 4, the plan of Part 5 and the rules every chapter of this part follows.
+- How to turn "will this item surge soon?" into a label that a computer can learn, from weekly material service requests in the database.
+- How to build features from the past only, and what happens to the score when the future leaks in.
+- How to compare a simple rule, logistic regression and a random forest with honest metrics: precision, recall, F1 and ROC AUC.
+- How to choose a warning threshold from the cost of a missed surge and a false alarm, and turn the model into a weekly watch list for buyers.
+
+## Part 5: from "what happened" to "what will happen next"
+
+Part 4 answered questions about the past. Which items surged in 2020?
+Which supplier was late? Every answer was a report: a look in the
+rear-view mirror.
+
+A buyer also needs to look ahead. The Monday question is not only "what
+happened last week?". It is "what will happen in the next few weeks, and
+what should I order today?". **Machine learning** helps with that
+question. It is a set of methods that learn a pattern from past
+examples and apply it to new cases. The pattern is a **model**. The past
+examples are the **training data**.
+
+Machine learning is built on the reports of Part 4, not instead of
+them. Every model in this part starts with a SQL query like those of
+@sec-ch18. What it adds is a number for the future, a probability or a
+forecast, with an honest measure of how often it is right.
+
+The first edition of this book closed with six machine learning
+notebooks. Part 5 keeps their ideas and rewrites them in Python, on the
+database we built in Part 4.
+
+| Chapter | Question | Kind of model |
+|---|---|---|
+| @sec-ch23 | Will an item's demand surge in the next 2 to 4 weeks? | Classification |
+| @sec-ch24 | Which items are bought together? | Association rules |
+| @sec-ch25 | Will this purchase order arrive late? | Classification |
+| @sec-ch26 | How many units will each region request? | Time series forecast |
+| @sec-ch27 | How many days will this order take? | Regression |
+| @sec-ch28 | What will we spend, and how far from budget? | Time series forecast |
+| @sec-ch29 | Is this invoice a duplicate? What does the scanned invoice say? | Matching and text |
+| @sec-ch30 | How do other systems ask our models a question? | A REST API |
+
+The appendix (@sec-appendix-julia) shows one module of the book in
+Julia, the language of the first edition.
+
+Book 1 (General Ledger from Scratch) has a full machine learning part,
+with the statistics behind it. We do not teach that again. We explain
+each idea in plain words when we first need it.
+
+### The rules of Part 5
+
+A model can look perfect in a notebook and fail on the first real
+Monday. So every chapter of this part follows the same rules.
+
+1. **Split by time.** Train on earlier weeks, test on later weeks. The
+   test weeks play the role of the future.
+2. **Use only what you knew then.** A feature for week $t$ may use data
+   up to week $t$ and nothing after it.
+3. **Beat a baseline.** Compare every model with a simple rule, such as
+   "always no", and report the gap honestly, even when the model loses.
+4. **Name the metric.** Say which score we use and what it means in
+   plain words.
+5. **Fix the seeds.** Every random step has a fixed seed, so you get the
+   same numbers as the book.
+6. **Remember the data is simulated.** A model can learn the rules of
+   our simulator. We say where that flatters a result.
+
+@fig-ml-workflow shows the steps of a typical machine learning project
+on procure to pay data. This chapter walks through every box.
+
+```{mermaid}
+%%| label: fig-ml-workflow
+%%| fig-cap: "A typical machine learning workflow on procure to pay data. The last arrow matters: a model is never finished."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A[ERP tables in the database] --> B[SQL query]
+    B --> C[Weekly table in pandas]
+    C --> D[Features from the past]
+    C --> E[Label from the future]
+    D --> F[Split by time]
+    E --> F
+    F --> G[Baseline rule]
+    F --> H[Model]
+    G --> I[Score on the test weeks]
+    H --> I
+    I --> J[Choose a threshold by cost]
+    J --> K[Watch list for buyers]
+    K --> L[Check results and retrain]
+    L --> B
+```
+
+## The question: will this item surge soon?
+
+It is Monday, 6 December 2021, at the Central Distribution Center (DC1)
+in Fresno. The buyers remember spring 2020 well. Demand for gloves,
+masks and hand sanitizer doubled, then tripled, within weeks. The
+overseas supplier of protective equipment, Bluewater PPE Imports,
+normally delivers in about 12 days. In a wave its lead time grew to
+several weeks (@sec-ch16, @sec-ch20).
+
+The lesson of @sec-ch16 was simple. A replenishment rule that plans
+with last month's demand is always late in a crisis. Its order arrives
+after the surge has peaked. To be in time, the buyer must order
+**before** the surge shows up in the numbers. That needs a warning two
+to four weeks ahead.
+
+- One week ahead is too late. The overseas lead time alone is longer.
+- Two to four weeks ahead is enough to place an extra order, call a
+  second supplier, or move stock between sites.
+- More than four weeks ahead is a forecast of the whole season, which
+  is the job of @sec-ch26.
+
+So the question of this chapter is:
+
+> For each item at each location, will weekly demand surge to more than
+> twice its recent average at some point two to four weeks from now?
+
+This is a **classification** question: the answer is one of two
+classes, surge or no surge. A model for it is a **classifier**. A good
+classifier gives a probability, such as "0.32 chance of a surge", and we
+decide where to draw the line.
+
+## Getting the data
+
+Departments ask DC1 for supplies on material service requests (MSRs),
+as in @sec-ch08. Each MSR has a header with the date, department and
+location, and lines with the item and the quantity asked. The quantity
+asked is the best signal of demand that an ERP has. It is not true use,
+since departments ask for more than they use in a panic (@sec-ch20).
+But it is what the buyer sees.
+
+We start as in Part 4. `get_engine()` opens the database named by
+`P2P_DATABASE_URL`, or the SQLite file `cedar_valley.db`.
+`ensure_loaded(engine)` loads the simulated data only if it is not there
+yet.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score,
+                             roc_auc_score, roc_curve, precision_recall_curve,
+                             average_precision_score, confusion_matrix)
+from sklearn.inspection import permutation_importance
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+
+engine = get_engine()
+ensure_loaded(engine)
+print(engine.dialect.name)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health, its suppliers and every request in this database
+are made up. The simulation of @sec-ch17 creates them week by week. True
+use rises a little in winter and much more in five COVID waves, by a
+different amount for each category of item. Departments ask for more
+than they use in the panic of March 2020. Each department's request has
+a few percent of random noise. Real MSR data has the same tables and
+the same shape, so the method in this chapter works on real data too.
+But real demand is noisier and its waves are less regular, which we
+discuss near the end of the chapter.
+:::
+
+One query sums the quantity asked per location, item and day. We do the
+rest in pandas: turn each date into the Monday of its week, and pivot
+to a table with one row per week and one column per item and location.
+We call each column a **series**: the weekly demand of one item at one
+location.
+
+```{python}
+raw = query(engine, """
+SELECT h.to_location AS location, l.item_id, h.msr_date, SUM(l.qty) AS qty
+FROM msr_line l
+JOIN msr_header h ON h.msr_id = l.msr_id
+GROUP BY h.to_location, l.item_id, h.msr_date
+""")
+items = query(engine, """
+SELECT item_id, description, category,
+       CAST(essential AS INTEGER) AS essential,
+       CAST(critical AS INTEGER) AS critical
+FROM items
+""")
+raw["week"] = pd.to_datetime(raw.msr_date).dt.to_period("W-SUN").dt.start_time
+q = raw.pivot_table(index="week", columns=["item_id", "location"],
+                    values="qty", aggfunc="sum")
+weeks = pd.date_range(q.index.min(), q.index.max(), freq="W-MON")
+q = q.reindex(weeks).fillna(0)
+print(f"{len(raw):,} rows from the database -> {q.shape[0]} weeks x {q.shape[1]} series")
+q.loc["2020-02-24":"2020-03-23", [("ITM-20005", "FRE"), ("ITM-20005", "SAC"), ("ITM-10008", "BAK")]]
+```
+
+The database returned 30,813 rows. After the pivot we have 208 weeks
+and 98 series. Equipment is bought on requisitions, not MSRs, so it is
+not here. Respiratory supplies, pharmacy medicines and the two surgery
+items go only to the hospitals, so the clinics have fewer series. The
+small table shows the panic of March 2020: N95 requests in Fresno grew
+from 541 to 1,728 boxes in four weeks.
+
+`to_period("W-SUN").dt.start_time` maps every date to the Monday that
+starts its week. `reindex(weeks).fillna(0)` adds a week with no request
+as zero, because no request is real information. `pd.to_datetime`
+handles dates that come back as text on SQLite and as timestamps on
+Postgres.
+
+## What is a surge?
+
+We use the rule in the question: demand more than twice the recent
+average. Two choices hide in that sentence.
+
+- **Recent** is the last eight weeks: long enough to smooth the noise of
+  one week, short enough to follow a slow change.
+- **More** is twice. A rise of 20 or 30 percent happens in a normal
+  winter, and the order-up-to rule of @sec-ch16 copes with it. A
+  doubling breaks the rule, because the safety stock was sized for
+  normal ups and downs.
+
+Now we can write the **label**: the answer we want the model to learn,
+for each series and each week. A label is 1 when a surge is coming and 0
+when it is not.
+
+$$
+y_{i,t} =
+\begin{cases}
+1 & \text{if } \max\left(q_{i,t+2},\ q_{i,t+3},\ q_{i,t+4}\right) > 2\,\bar{q}_{i,t} \\
+0 & \text{otherwise}
+\end{cases}
+\qquad
+\bar{q}_{i,t} = \frac{1}{8}\sum_{k=0}^{7} q_{i,t-k}
+$$
+
+- $i$ is one series: one item at one location.
+- $t$ is the week in which we make the prediction. We make it when the
+  week is over, with all of its requests known.
+- $q_{i,t}$ is the quantity asked in series $i$ in week $t$.
+- $\bar{q}_{i,t}$ is the average of the last eight weeks we know, week
+  $t$ included.
+- $y_{i,t}$ is the label: 1 if any of the weeks two, three or four ahead
+  is more than twice that average.
+
+The label compares the future with the average we know *today*. A
+steady climb counts as soon as it reaches twice today's level, even if
+no single week doubles the week before.
+
+In pandas, `shift(-2)` moves a column two weeks back, so row $t$ sees
+week $t+2$. We also keep `surging`: was week $t$ itself more than twice
+the eight weeks *before* it? That is known at week $t$, and we use it
+later.
+
+```{python}
+prior8 = q.shift(1).rolling(8).mean()        # average of the 8 weeks before week t
+surging = (q > 2 * prior8).where(prior8.notna())
+avg8 = q.rolling(8).mean()                   # average of the last 8 weeks we know, t included
+ahead = np.maximum(np.maximum(q.shift(-2), q.shift(-3)), q.shift(-4))
+label = (ahead > 2 * avg8).astype(float).where(ahead.notna() & avg8.notna())
+series = ("ITM-20005", "FRE")
+pd.DataFrame({"asked": q[series], "avg8": avg8[series].round(0),
+              "max_in_2_to_4_weeks": ahead[series],
+              "label": label[series]}).loc["2020-10-12":"2020-12-07"]
+```
+
+This is N95 respirators in Fresno in the fall of 2020, as the winter
+wave began. On 26 October nothing is coming yet. In the week of 2
+November the departments asked for 181 boxes against an average of 151.
+Two to four weeks later one week would reach 330 boxes, more than twice
+151. So the label for 2 November is 1. The surge is still weeks away,
+and this is exactly the moment when a warning is useful.
+
+`where(...)` leaves the label empty for the first seven weeks, which
+have no full average, and for the last four weeks, whose future is not
+in the data. We never guess a label. We drop those rows.
+
+```{python}
+#| label: fig-n95-surge
+#| fig-cap: "N95 respirators asked by Fresno departments each week, 2020 to 2021. The dashed line is twice the average of the eight weeks before. A red dot marks a week above it. The shaded weeks have label 1: a surge comes two to four weeks later."
+s = q[series].loc["2020":"2021"]
+line = 2 * prior8[series].loc["2020":"2021"]
+hit = surging[series].loc["2020":"2021"] == 1
+warn = label[series].loc["2020":"2021"].fillna(0)
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.fill_between(warn.index, 0, warn * s.max(), step="mid", color=AMBER, alpha=0.3, lw=0,
+                label="Label 1: surge in 2 to 4 weeks")
+ax.plot(s.index, s, color=BLUE, lw=1.6, label="Boxes asked")
+ax.plot(line.index, line, color=GREY, lw=1.2, ls="--", label="2 x average of the 8 weeks before")
+ax.scatter(s.index[hit], s[hit], color=RED, zorder=3, s=22, label="Surge week")
+ax.set_title("N95 respirators, Fresno: weekly MSR quantity")
+ax.set_ylabel("Boxes of 20 asked")
+ax.legend(fontsize=8)
+plt.show()
+```
+
+In @fig-n95-surge the shaded weeks come *before* the steepest climbs.
+In spring 2020 the panic was so fast that the red dots sit inside the
+shading. In the winter of 2020 to 2021 there is shading but no red dot.
+Demand climbed for two months without any single week doubling the
+eight before it. The label still caught the climb.
+
+### Rare events and class balance
+
+How often is the label 1? The answer matters for everything that
+follows.
+
+```{python}
+TEST_START = pd.Timestamp("2021-07-05")
+VAL_START = pd.Timestamp("2020-09-07")
+per_week = label.sum(axis=1)
+known = label.notna().sum(axis=1)
+print(f"Rows with a label: {int(known.sum()):,}, surges ahead: {int(per_week.sum()):,} "
+      f"({per_week.sum() / known.sum():.1%})")
+```
+
+Of 19,306 rows with a label, 1,294 have a surge ahead: 6.7%. This is a
+**rare event**. The share of each class is the **class balance**, and
+with 6.7% positives the data is **imbalanced**. Fraud and late
+deliveries are rare events too, with the same traps.
+
+```{python}
+#| label: fig-label-balance
+#| fig-cap: "Number of item and location series with a surge ahead (label 1), week by week. Out of 98 series, most weeks have none. The shading shows the three periods we use: fit, validation and test."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.bar(per_week.index, per_week, width=6, color=BLUE)
+ax.axvspan(VAL_START, TEST_START, color=AMBER, alpha=0.15, lw=0)
+ax.axvspan(TEST_START, per_week.index.max(), color=TEAL, alpha=0.15, lw=0)
+for x, text in [(pd.Timestamp("2019-06-01"), "fit"), (VAL_START + pd.Timedelta(weeks=12), "validation"),
+                (TEST_START + pd.Timedelta(weeks=30), "test")]:
+    ax.text(x, per_week.max() * 0.95, text, fontsize=9, color=NAVY)
+ax.set_title("Series with a surge 2 to 4 weeks ahead")
+ax.set_ylabel("Series (of 98)")
+plt.show()
+```
+
+@fig-label-balance shows that surges come in clusters, one per wave.
+The largest is the panic of early 2020, when even toilet tissue surged.
+Then come the winters of 2020 to 2021 and 2021 to 2022, and the summer
+of 2021. The summer wave of 2020 left almost no surges, because demand
+was still high from the spring. 2019 and 2022 are calm. Rows in the
+same week are not independent: if one PPE item surges, the others surge
+with it. That matters when we split the data.
+
+## Features: what we know on Monday morning
+
+A model cannot see the future. It sees **features**: numbers we compute
+for each row from data we already have. It learns how features relate
+to the label in the training weeks, then uses them to predict new
+weeks. A feature for week $t$ may use weeks up to $t$ and nothing
+later. Breaking this rule is **leakage**: information from the future
+leaks into the past. We build a leak on purpose later.
+
+We use three groups of features. The first group describes the series
+itself.
+
+| Feature | Meaning | Why it may help |
+|---|---|---|
+| `ratio_0` | This week divided by the average of the 8 weeks before | Is demand already above normal? |
+| `ratio_1`, `ratio_2` | The same ratio one and two weeks ago | **Lags**: values from earlier weeks. Was it above normal last week too? |
+| `growth_1w` | Change from last week, as a fraction | Is it rising right now? |
+| `growth_4w` | Average of the last 4 weeks against the 4 before | A smoother **growth rate** |
+| `trend_4_13` | Average of the last 4 weeks against the last 13 | Short-term level against the quarter |
+| `cv_8` | Standard deviation over mean, last 8 weeks | **Coefficient of variation**: how jumpy the series is |
+| `surging_now` | 1 if this week already doubled the 8 weeks before | Is the surge already here? |
+
+Every feature here is a ratio, not a quantity. Fresno asks for hundreds
+of N95 boxes a week and Modesto for a few dozen. Ratios put every series
+on one scale, so one model can learn from all 98. We add one unit
+(`EPS`) to every divisor, so a week with zero requests does not divide
+by zero.
+
+`rolling(8)` is a **rolling mean**: the average of a window of weeks
+that moves forward one week at a time. By default the window for week
+$t$ ends at $t$. That is safe. `q.shift(1).rolling(8)` covers weeks
+$t-8$ to $t-1$.
+
+```{python}
+EPS = 1.0   # one unit, so a week with zero requests does not divide by zero
+
+def own_features(q):
+    """Features of each series, from weeks up to and including week t."""
+    prior8 = q.shift(1).rolling(8).mean()
+    ratio = q / (prior8 + EPS)
+    return {
+        "ratio_0": ratio, "ratio_1": ratio.shift(1), "ratio_2": ratio.shift(2),
+        "growth_1w": q / (q.shift(1) + EPS) - 1,
+        "growth_4w": q.rolling(4).mean() / (q.shift(4).rolling(4).mean() + EPS) - 1,
+        "trend_4_13": q.rolling(4).mean() / (q.rolling(13).mean() + EPS),
+        "cv_8": q.rolling(8).std() / (q.rolling(8).mean() + EPS),
+        "surging_now": (q > 2 * prior8).astype(float).where(prior8.notna()),
+    }
+```
+
+The second group looks at the whole network. A wave hits a whole
+category at once, at every site. A buyer who sees gloves rising in
+Sacramento should worry about gloves in Fresno. So each row gets three
+**network signals** from the same week $t$.
+
+| Feature | Meaning |
+|---|---|
+| `others_surging` | Share of the *other* 97 series that are surging this week |
+| `net_ratio` | Median `ratio_0` of all 98 series this week |
+| `category_ratio` | Median `ratio_0` of the series in the same item category this week |
+
+The **median** is the middle value when you sort the numbers. We use it
+instead of the mean so that one wild series cannot move the signal.
+
+```{python}
+def network_features(q, own):
+    """Signals from the whole network, the same week t."""
+    ratio, surging = own["ratio_0"], own["surging_now"]
+    same_for_all = lambda s: pd.DataFrame(np.tile(s.values[:, None], q.shape[1]),
+                                          index=q.index, columns=q.columns)
+    group = q.columns.get_level_values("item_id").map(items.set_index("item_id").category)
+    by_category = ratio.T.groupby(group).median().T          # week x category
+    return {
+        "others_surging": surging.rsub(surging.sum(axis=1), axis=0) / (q.shape[1] - 1),
+        "net_ratio": same_for_all(ratio.median(axis=1)),
+        "category_ratio": pd.DataFrame(by_category[group].values,
+                                       index=q.index, columns=q.columns),
+    }
+
+def make_features(q):
+    own = own_features(q)
+    wide = {**own, **network_features(q, own)}
+    long = pd.concat({k: v.stack(["item_id", "location"], future_stack=True)
+                      for k, v in wide.items()}, axis=1)
+    return long.rename_axis(["week", "item_id", "location"]).reset_index()
+```
+
+`make_features` turns the wide tables into a **long** table: one row per
+week, item and location, one column per feature. That is the shape a
+scikit-learn model expects. `others_surging` subtracts the row's own
+series from the week's total, so a series does not count itself.
+
+The third group describes the item, and does not change over time.
+
+- `essential` and `critical` come from the item master (@sec-ch06). A
+  critical item, such as a ventilator filter, may behave differently.
+- The item **category** (PPE, Respiratory, Pharmacy and so on) becomes
+  one column per category, 1 for the row's category and 0 for the
+  others. This is **one-hot encoding**. A model works with numbers, and
+  one-hot columns turn a name into numbers without inventing an order.
+- `woy_sin` and `woy_cos` give the **week of year** as a point on a
+  circle, so week 52 sits next to week 1. We build them, but we will
+  test whether they help before we keep them.
+
+```{python}
+def add_static(df):
+    df = df.merge(items[["item_id", "category", "essential", "critical"]], on="item_id")
+    woy = df.week.dt.isocalendar().week.astype(int)
+    df["woy_sin"] = np.sin(2 * np.pi * woy / 52)
+    df["woy_cos"] = np.cos(2 * np.pi * woy / 52)
+    return pd.concat([df, pd.get_dummies(df.category, prefix="cat", dtype=float)], axis=1)
+
+y_long = label.stack(["item_id", "location"], future_stack=True).rename("label")
+data = add_static(make_features(q)).merge(
+    y_long.rename_axis(["week", "item_id", "location"]).reset_index(),
+    on=["week", "item_id", "location"])
+data = data.dropna().reset_index(drop=True)
+data["label"] = data.label.astype(int)
+OWN = ["ratio_0", "ratio_1", "ratio_2", "growth_1w", "growth_4w", "trend_4_13", "cv_8", "surging_now"]
+NETWORK = ["others_surging", "net_ratio", "category_ratio"]
+STATIC = ["essential", "critical"] + sorted(c for c in data if c.startswith("cat_"))
+SEASON = ["woy_sin", "woy_cos"]
+print(data.shape)
+data[["week", "item_id", "location"] + OWN[:4] + NETWORK + ["label"]].iloc[[5000, 5001]].T
+```
+
+The table has 18,816 rows with every feature and a label. The two rows
+shown are toilet tissue in Modesto and Sacramento in the week of 23
+March 2020. Their ratios were above 2.5 for two weeks, and are now
+falling. About half of all other series surge that week. Yet the label
+is 0: the panic is over. The model must learn that rising and falling
+are different stories, even when the ratio is high.
+
+## Splitting by time
+
+A model is only useful on data it has not seen. So we train it on a
+**training set** and score it on a hidden **test set**.
+
+Textbooks often use a **random split**: shuffle the rows, put 70% in
+training and 30% in the test set. For our data that is cheating. The
+model trains on gloves in Fresno in a surge week and is tested on gloves
+in Sacramento in the same week. It only needs to remember the week. On
+a real Monday, nobody can give the model the rest of the week, let alone
+the weeks after it.
+
+So we split **by time**, the first rule of Part 5.
+
+- **Train**: weeks from April 2019 to the end of May 2021. It holds two
+  clusters of surges, the panic of 2020 and the winter of 2020 to 2021.
+- **Test**: weeks from 5 July 2021 to the end of 2022. It holds the
+  summer wave of 2021 and the winter wave of 2021 to 2022. The model
+  never sees these weeks while it learns.
+
+There is one more trap. The label of week $t$ looks up to four weeks
+ahead. A training row from late June 2021 would have a label made from
+weeks in July, which belong to the test set. So we leave a **gap** of
+four weeks: a training row must have its whole label window before the
+test starts. The gap is sometimes called an **embargo**.
+
+We also cut the training weeks once more, into a **fit** part and a
+**validation** part. The validation part is a test inside the training
+weeks. We use it later to choose a threshold, so that the real test set
+stays untouched until the very end.
+
+```{python}
+H = pd.Timedelta(weeks=4)                    # the label looks up to 4 weeks ahead
+train = data[data.week + H < TEST_START]
+test = data[data.week >= TEST_START]
+fit = data[data.week + H < VAL_START]
+val = data[(data.week >= VAL_START) & (data.week + H < TEST_START)]
+pd.DataFrame({name: {"first week": d.week.min().date(), "last week": d.week.max().date(),
+                     "rows": len(d), "surges": d.label.sum(), "surge rate": f"{d.label.mean():.1%}"}
+              for name, d in [("train", train), ("  fit", fit),
+                              ("  validation", val), ("test", test)]}).T
+```
+
+The training set has 11,172 rows, 911 of them surges (8.2%). The test
+set has 7,252 rows and 383 surges (5.3%), fewer in percent because it
+includes the calm year 2022. Why cut in July 2021? The training weeks
+should hold two waves, so the model sees a wave that is not a panic.
+The test weeks should hold two waves too, so the score does not hang on
+one event. With the clusters of @fig-label-balance, only a cut in the
+middle of 2021 does both.
+
+## How to score a warning
+
+Before we build anything, we decide how to score it. Every prediction
+falls in one of four boxes.
+
+| | Model says surge | Model says no surge |
+|---|---|---|
+| **A surge came** | True positive (TP): a good warning | False negative (FN): a missed surge |
+| **No surge came** | False positive (FP): a false alarm | True negative (TN): rightly quiet |
+
+This table is a **confusion matrix**. Every score below is made from
+its four counts.
+
+The first score most people think of is **accuracy**: the share of all
+predictions that were right.
+
+$$
+\text{accuracy} = \frac{TP + TN}{TP + TN + FP + FN}
+$$
+
+- $TP$, $TN$: right predictions, surge and no surge.
+- $FP$, $FN$: wrong predictions, false alarms and missed surges.
+
+On rare events accuracy misleads. A model that always says "no surge" is
+right on most rows, because most rows have no surge. It never warns
+anyone. It is useless, and it still scores well. So we use three scores
+that look at the surges themselves.
+
+$$
+\text{precision} = \frac{TP}{TP + FP}
+\qquad
+\text{recall} = \frac{TP}{TP + FN}
+\qquad
+F_1 = \frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}}
+$$
+
+- **Precision**: of all the warnings we gave, the share that were
+  right. Low precision means many false alarms. Buyers stop reading.
+- **Recall**: of all the surges that came, the share we warned about.
+  Low recall means missed surges. Shelves run empty.
+- **F1** (F1 score): one number that is high only when both are high.
+  It is the **harmonic mean** of the two, a kind of average that is
+  pulled down hard by the smaller value.
+
+These three scores need a yes or no from the model. The fourth score
+works on the probability itself. Sort all test rows by the model's
+probability, from high to low. A good model puts the real surges near
+the top. **ROC AUC** (area under the receiver operating characteristic
+curve) measures how well it does that.
+
+$$
+\text{AUC} = P\left(s^{+} > s^{-}\right)
+$$
+
+- $s^{+}$ is the score of a randomly chosen row that had a surge.
+- $s^{-}$ is the score of a randomly chosen row that had none.
+- AUC is the probability that the surge row gets the higher score.
+  An AUC of 0.5 is a coin toss. An AUC of 1.0 is a perfect ranking.
+
+Here is the same arithmetic in Python, for the simplest possible
+warning: "the series is surging now". We count the four boxes by hand.
+For the AUC we use `ratio_0` as the score, compare every surge row with
+every quiet row, and count a tie as half. Then we compare with
+scikit-learn.
+
+```{python}
+y, said = test.label.values, test.surging_now.values.astype(int)
+tp, fp = int(((said == 1) & (y == 1)).sum()), int(((said == 1) & (y == 0)).sum())
+fn, tn = int(((said == 0) & (y == 1)).sum()), int(((said == 0) & (y == 0)).sum())
+precision, recall = tp / (tp + fp), tp / (tp + fn)
+print(f"TP {tp}, FP {fp}, FN {fn}, TN {tn:,}")
+print(f"accuracy {(tp + tn) / len(y):.3f}  precision {precision:.3f}  recall {recall:.3f}  "
+      f"F1 {2 * precision * recall / (precision + recall):.3f}")
+s_pos, s_neg = test.ratio_0[y == 1].values, test.ratio_0[y == 0].values
+pairs = (s_pos[:, None] > s_neg).mean() + 0.5 * (s_pos[:, None] == s_neg).mean()
+print(f"AUC of ratio_0 by pairs {pairs:.3f}, by scikit-learn {roc_auc_score(y, test.ratio_0):.3f}")
+```
+
+The hand count and scikit-learn agree. Look at the counts. "Surging
+now" gave 54 warnings and 28 were right, but it missed 355 of the 383
+surges. When the surge is already here, it is too late for most of the
+warnings we need. And its accuracy is 0.947, which sounds excellent.
+
+## Baselines: what a spreadsheet can do
+
+Every model must beat a **baseline**: a simple rule that anyone could
+run in a spreadsheet. If a model cannot beat it, we do not need the
+model. We try three.
+
+1. **Always no.** Never warn. The accuracy trap in one line.
+2. **Surging now.** Warn if this week already doubled the eight weeks
+   before. This is "surging last week means surging next week".
+3. **Rising rule.** Warn if `ratio_0` is at least some cut, such as 1.2.
+   It warns when demand rises, before it doubles. We pick the cut that
+   gives the best F1 on the *training* weeks, never on the test weeks.
+
+```{python}
+def scores(y, y_hat, score=None):
+    out = {"accuracy": accuracy_score(y, y_hat),
+           "precision": precision_score(y, y_hat, zero_division=0),
+           "recall": recall_score(y, y_hat), "F1": f1_score(y, y_hat)}
+    out["ROC AUC"] = roc_auc_score(y, score) if score is not None else np.nan
+    return out
+
+cuts = np.round(np.arange(1.05, 2.01, 0.05), 2)
+RULE_CUT = max(cuts, key=lambda c: f1_score(train.label, train.ratio_0 >= c))
+print(f"Best cut on the training weeks: ratio_0 >= {RULE_CUT}")
+results = {
+    "Always no": scores(test.label, np.zeros(len(test))),
+    "Surging now": scores(test.label, test.surging_now, test.surging_now),
+    "Rising rule": scores(test.label, test.ratio_0 >= RULE_CUT, test.ratio_0),
+}
+pd.DataFrame(results).T.round(3)
+```
+
+- **Accuracy** cannot tell the rules apart. "Always no" and "surging
+  now" both score 0.947. The rising rule, the only useful one, scores
+  lower, 0.915, because it gives false alarms.
+- The rising rule with a cut of 1.25 catches 64% of the surges (recall
+  0.642). About one warning in three is right (precision 0.340). Its F1
+  is 0.444 and its ROC AUC 0.878.
+
+The rising rule is a strong baseline. It is what a sharp buyer does
+without software: "if a series is 25% above normal, look at it". A
+model must beat that to earn its place.
+
+## Two models
+
+### Logistic regression
+
+**Logistic regression** is the classic first model for a yes or no
+question. It adds up the features, each times a weight, and squeezes the
+sum into a probability between 0 and 1.
+
+$$
+p_{i,t} = \frac{1}{1 + e^{-(b_0 + b_1 x_1 + b_2 x_2 + \dots + b_k x_k)}}
+$$
+
+- $p_{i,t}$ is the predicted probability of a surge ahead for series
+  $i$ in week $t$.
+- $x_1, \dots, x_k$ are the features of that row.
+- $b_1, \dots, b_k$ are the **weights** (coefficients) the model learns,
+  one per feature. $b_0$ is the intercept.
+- $\frac{1}{1 + e^{-z}}$ is the **logistic function**. It turns any
+  number $z$ into a value between 0 and 1.
+
+Logistic regression is simple and fast, and each weight says whether a
+feature pushes towards a surge or away from it. Its weakness is that it
+adds effects up. It cannot learn on its own that "rising" means one
+thing for PPE and another for paper towels. `StandardScaler` rescales
+each feature to mean 0 and standard deviation 1, so features of
+different sizes can be compared. `make_pipeline` applies the scaling
+learned on the training weeks unchanged to the test weeks.
+
+### Random forest
+
+A **decision tree** asks a chain of yes or no questions: "Is
+`category_ratio` above 1.1? Is the item PPE?" Each path ends in a leaf
+with a share of surges. One tree learns the training weeks too well. A
+**random forest** grows many trees, each on a random sample of rows and
+features, and averages their votes. The average is much steadier. A
+forest can learn combinations of features, such as "a rising category
+matters most for PPE", without us writing them down.
+
+We grow 300 trees. `min_samples_leaf=20` stops a tree from making a leaf
+for fewer than 20 rows, so it cannot memorize single weeks.
+`random_state=2020` makes every run give the same forest.
+
+```{python}
+FEATURES = OWN + NETWORK + STATIC
+
+def new_forest():
+    return RandomForestClassifier(n_estimators=300, min_samples_leaf=20,
+                                  random_state=2020, n_jobs=1)
+
+logit = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
+forest = new_forest()
+prob = {}
+for name, model in [("Logistic regression", logit), ("Random forest", forest)]:
+    model.fit(train[FEATURES], train.label)
+    prob[name] = model.predict_proba(test[FEATURES])[:, 1]
+    results[name] = scores(test.label, prob[name] >= 0.5, prob[name])
+pd.DataFrame(results).T.round(3)
+```
+
+`predict_proba` returns the probability of "no" and of "yes" for each
+test row. We keep the second, and say yes when it is at least 0.5, the
+default **threshold**. We will question it soon. Here is the logistic
+formula by hand for the first test row: the model is nothing more than
+the formula.
+
+```{python}
+scaler, lr = logit.named_steps["standardscaler"], logit.named_steps["logisticregression"]
+x = scaler.transform(test[FEATURES].iloc[[0]])
+z = lr.intercept_[0] + x @ lr.coef_[0]
+print(f"by hand {1 / (1 + np.exp(-z[0])):.4f}, scikit-learn {prob['Logistic regression'][0]:.4f}")
+```
+
+Now compare the models with the baselines.
+
+- Both models beat the rising rule on F1 and ROC AUC. Logistic
+  regression has an F1 of 0.590 and the forest 0.558, against 0.444 for
+  the rule. Both have a ROC AUC above 0.92, against 0.878.
+- At the 0.5 threshold both models are more careful than the rule.
+  Their precision is near 0.6 or higher: most warnings are right. But
+  they warn about only about half of the surges (recall 0.538 and
+  0.527). The rule catches more surges, with many more false alarms.
+- The two models are close, and logistic regression even wins on F1. A
+  complex model is not always better. We continue with the forest
+  because its ROC AUC is a little higher and it learns combinations of
+  features. Logistic regression would be a fair choice too.
+
+```{python}
+#| label: fig-roc-pr
+#| fig-cap: "Left: ROC curves on the test weeks, with the ROC AUC in brackets. Right: precision-recall curves, with the average precision in brackets. The dotted line on the right is the surge rate, the precision of guessing. Both models sit well above the rising rule."
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(9, 3.8))
+curves = {"Rising rule (ratio_0)": test.ratio_0.values, **prob}
+for (name, p), color in zip(curves.items(), [GREY, TEAL, BLUE]):
+    fpr, tpr, _ = roc_curve(test.label, p)
+    a1.plot(fpr, tpr, color=color, label=f"{name} ({roc_auc_score(test.label, p):.2f})")
+    prec, rec, _ = precision_recall_curve(test.label, p)
+    a2.plot(rec, prec, color=color, label=f"{name} ({average_precision_score(test.label, p):.2f})")
+a1.plot([0, 1], [0, 1], color=GREY, ls=":", lw=1)
+a1.set(title="ROC curve", xlabel="False positive rate", ylabel="True positive rate (recall)")
+a2.axhline(test.label.mean(), color=GREY, ls=":", lw=1)
+a2.set(title="Precision and recall", xlabel="Recall", ylabel="Precision")
+a1.legend(fontsize=7, loc="lower right"); a2.legend(fontsize=7)
+plt.tight_layout()
+plt.show()
+```
+
+@fig-roc-pr shows all thresholds at once. Each curve is one model. Each
+point on a curve is one threshold.
+
+- The **ROC curve** (left) plots recall against the **false positive
+  rate**, the share of quiet rows that got a false alarm. The closer a
+  curve hugs the top left corner, the better. The area under it is the
+  ROC AUC.
+- The **precision-recall curve** (right) plots precision against
+  recall. It is the better picture for rare events, because it ignores
+  the thousands of easy quiet rows. The area under it is the **average
+  precision**: roughly, the mean precision over all levels of recall.
+  Guessing gives the surge rate, the dotted line.
+
+On the left the three curves look close, because all of them handle the
+easy quiet rows well. On the right, at almost every level of recall, the
+models' precision is far above the rule's: fewer false alarms for the
+same number of surges caught.
+
+## A leak always looks like progress
+
+Here is the most important lesson of this chapter. We make two common
+mistakes on purpose and watch the score.
+
+**Leak 1: a centered window.** Many people smooth a series with
+`rolling(8, center=True)`. It looks harmless: the window sits around
+week $t$ instead of behind it. But a centered window for week $t$ uses
+weeks $t-4$ to $t+3$. Weeks $t+2$ and $t+3$ are inside the label window.
+We add one such feature, `ratio_centered`, and train the same forest.
+
+**Leak 2: a random split.** We keep the honest features but split the
+rows at random, 70% for training and 30% for testing, as many tutorials
+do.
+
+```{python}
+def centered_ratio(q):
+    # A common mistake: a centered window uses weeks t-4 .. t+3
+    return q / (q.rolling(8, center=True).mean() + EPS)
+
+leaky = data.merge(centered_ratio(q).stack(["item_id", "location"], future_stack=True)
+                   .rename("ratio_centered").rename_axis(["week", "item_id", "location"])
+                   .reset_index(), on=["week", "item_id", "location"]).dropna()
+
+def forest_auc(tr, te, cols):
+    m = new_forest().fit(tr[cols], tr.label)
+    return roc_auc_score(te.label, m.predict_proba(te[cols])[:, 1])
+
+rnd_train, rnd_test = train_test_split(data, test_size=0.3, random_state=2020)
+leaks = pd.Series({
+    "Honest: time split": roc_auc_score(test.label, prob["Random forest"]),
+    "Leak 1: centered window": forest_auc(leaky[leaky.week + H < TEST_START],
+                                          leaky[leaky.week >= TEST_START],
+                                          FEATURES + ["ratio_centered"]),
+    "Leak 2: random split": forest_auc(rnd_train, rnd_test, FEATURES),
+})
+leaks.round(3)
+```
+
+```{python}
+#| label: fig-leaks
+#| fig-cap: "ROC AUC of the same random forest on three set-ups. Only the first is honest. The two leaks make the model look better than it is."
+fig, ax = plt.subplots(figsize=(7, 2.6))
+ax.barh(leaks.index[::-1], leaks.values[::-1], color=[RED, RED, BLUE])
+for i, v in enumerate(leaks.values[::-1]):
+    ax.text(v + 0.003, i, f"{v:.3f}", va="center", fontsize=9)
+ax.set_xlim(0.8, 1.0)
+ax.set_title("A leak always looks like progress")
+ax.set_xlabel("ROC AUC on the test rows")
+plt.tight_layout()
+plt.show()
+```
+
+The honest forest scores 0.926. One centered window lifts it to 0.945.
+The random split lifts it to 0.984, close to perfect. Neither number is
+real. In production the centered window has no future weeks to use, and
+the score falls back to the honest one, or below. A leak does not feel
+like a bug. It feels like a good idea that worked. When a score jumps
+after a small change, ask first: "could this feature know the future?"
+
+::: {.callout-warning title="Common mistakes that leak the future"}
+- A centered rolling window, or any window that is not closed at week $t$.
+- Scaling or normalizing with the mean or maximum of the whole data set,
+  future weeks included.
+- A random split of time series rows, or of rows from the same week.
+- No gap between training and test when the label looks ahead.
+- A feature from a column that is filled in later, such as `qty_issued`
+  or a receipt date, used as if it were known on the day of the request.
+- Choosing the threshold, the cut or the features by looking at the test
+  set. That is why we keep a separate validation part.
+:::
+
+### Does the week of year help?
+
+The week of year looks like a fair feature. It is known in advance, and
+hospitals have seasons. We test it the same way: train with and without
+`woy_sin` and `woy_cos`, and compare the ROC AUC on the test weeks.
+
+```{python}
+season_test = {}
+for name, cols in [("without week of year", FEATURES), ("with week of year", FEATURES + SEASON)]:
+    fresh = [("Logistic regression", make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))),
+             ("Random forest", new_forest())]
+    for mname, model in fresh:
+        p = model.fit(train[cols], train.label).predict_proba(test[cols])[:, 1]
+        season_test[(mname, name)] = roc_auc_score(test.label, p)
+pd.Series(season_test).unstack().round(3)
+```
+
+The answer is mixed. The forest gains (0.949 against 0.926), and
+logistic regression loses (0.912 against 0.922). Should we keep it?
+
+We leave it out, for a reason that is not in the table. The training
+winter wave peaked in January 2021 and the test winter wave in January
+2022. The forest can learn "surges come in December" from one winter and
+find it true in the next. That is the calendar of our simulator, set in
+`COVID_WAVES`, not a law of hospitals. The next real wave may come in
+August. A score on one test period does not prove a feature is safe.
+You also need a reason to believe it will hold next year.
+
+## Choosing the threshold by cost
+
+The threshold of 0.5 is a habit, not a law. The right threshold depends
+on what each kind of mistake costs.
+
+| Mistake | What happens at the hospital | Cost we assume |
+|---|---|---|
+| Missed surge (FN) | Stock runs out. Rush orders at high prices, staff time to find substitutes, perhaps a delayed procedure. | $2,000 |
+| False alarm (FP) | The buyer checks the item, perhaps orders a few weeks of stock early. Extra stock ties up cash and space. | $200 |
+
+These costs are assumptions for the example, per item, location and
+week. Your finance team should set its own. The ratio is what matters:
+here a missed surge costs ten times a false alarm.
+
+$$
+\text{cost}(\tau) = c_{\text{miss}} \cdot FN(\tau) + c_{\text{alarm}} \cdot FP(\tau)
+$$
+
+- $\tau$ (tau) is the threshold: we warn when the probability is at
+  least $\tau$.
+- $FN(\tau)$ and $FP(\tau)$ are the missed surges and false alarms at
+  that threshold.
+- $c_{\text{miss}}$ and $c_{\text{alarm}}$ are the costs from the table.
+
+We must not choose $\tau$ on the test weeks. That would be one more
+leak. So we train a forest on the fit weeks only, predict the validation
+weeks (September 2020 to May 2021), and try every threshold from 0.05 to
+0.95. We do the same for the rising rule, so it gets the same chance:
+we choose its cut by cost on the validation weeks too.
+
+```{python}
+COST_MISS, COST_ALARM = 2_000, 200        # dollars per missed surge, per false alarm
+
+def cost_table(y, score, cuts):
+    rows = [{"cut": c, "missed": int(((score < c) & (y == 1)).sum()),
+             "false alarms": int(((score >= c) & (y == 0)).sum())} for c in cuts]
+    out = pd.DataFrame(rows)
+    out["cost"] = out.missed * COST_MISS + out["false alarms"] * COST_ALARM
+    return out
+
+p_val = new_forest().fit(fit[FEATURES], fit.label).predict_proba(val[FEATURES])[:, 1]
+cost = cost_table(val.label.values, p_val, np.round(np.arange(0.05, 0.96, 0.05), 2))
+rule_cost = cost_table(val.label.values, val.ratio_0.values, cuts)
+best, best_rule = cost.loc[cost.cost.idxmin()], rule_cost.loc[rule_cost.cost.idxmin()]
+print(f"Forest: best threshold {best.cut:.2f}, validation cost ${best.cost:,.0f}")
+print(f"Rule:   best cut ratio_0 >= {best_rule.cut:.2f}, validation cost ${best_rule.cost:,.0f}")
+cost.iloc[::3]
+```
+
+```{python}
+#| label: fig-cost-threshold
+#| fig-cap: "Cost of missed surges and false alarms on the validation weeks, for each threshold of the forest. A missed surge costs ten times a false alarm, so the cheapest threshold is low."
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.stackplot(cost.cut, cost.missed * COST_MISS, cost["false alarms"] * COST_ALARM,
+             colors=[RED, AMBER], alpha=0.7, labels=["Missed surges", "False alarms"])
+ax.axvline(best.cut, color=NAVY, ls="--", lw=1.2)
+ax.text(best.cut + 0.01, cost.cost.max() * 0.9, f"best {best.cut:.2f}", color=NAVY, fontsize=9)
+ax.yaxis.set_major_formatter(lambda v, _: f"${v / 1000:,.0f}k")
+ax.set_title("Total cost by threshold, validation weeks")
+ax.set_xlabel("Threshold on the predicted probability")
+ax.set_ylabel("Cost")
+ax.legend(fontsize=8, loc="upper center")
+plt.show()
+```
+
+In @fig-cost-threshold a high threshold gives few false alarms (amber)
+but many expensive misses (red). The cheapest point for the forest is a
+threshold of 0.10, far below 0.5. When a miss costs ten times an alarm,
+warn even when the chance is only one in ten.
+
+There is an honest surprise in the output. On the validation weeks, the
+rising rule with a cut of 1.10 costs $171,400, *less* than the forest at
+$186,800. Why? The forest used for validation learned only from the fit
+weeks, and the fit weeks hold only one wave: the panic of 2020, when
+almost every series surged, paper too. From one wave it could not learn
+which items surge in a normal wave. The rule needs no such lesson.
+
+Now the real test. We keep both choices, the threshold 0.10 and the cut
+1.10, and apply them to the test weeks. The forest we score is the one
+trained on all training weeks, which has now seen two waves.
+
+```{python}
+THRESHOLD, COST_CUT = float(best.cut), float(best_rule.cut)
+p_test = prob["Random forest"]            # the forest trained on all training weeks
+calls = {f"Rising rule, ratio_0 >= {COST_CUT:.2f}": (test.ratio_0 >= COST_CUT).astype(int),
+         f"Random forest, threshold {THRESHOLD:.2f}": (p_test >= THRESHOLD).astype(int)}
+table = {}
+for name, y_hat in calls.items():
+    tn, fp, fn, tp = confusion_matrix(test.label, y_hat).ravel()
+    table[name] = {**scores(test.label, y_hat), "missed": fn, "false alarms": fp,
+                   "cost": fn * COST_MISS + fp * COST_ALARM}
+pd.DataFrame(table).T.drop(columns="ROC AUC").round(3)
+```
+
+```{python}
+#| label: fig-confusion
+#| fig-cap: "Confusion matrices on the test weeks, both tuned by cost on the validation weeks. Rows are what happened, columns are what we said. The forest misses fewer surges and raises fewer false alarms than the rule."
+fig, axes = plt.subplots(1, 2, figsize=(8, 3.4))
+for ax, (name, y_hat) in zip(axes, calls.items()):
+    cm = confusion_matrix(test.label, y_hat)
+    ax.imshow(cm, cmap="Blues", vmin=0, vmax=cm.max() * 1.6)
+    for (r, c), v in np.ndenumerate(cm):
+        ax.text(c, r, f"{v:,}", ha="center", va="center", fontsize=11, color=NAVY)
+    ax.set_xticks([0, 1], ["said no", "said surge"])
+    ax.set_yticks([0, 1], ["no surge", "surge"])
+    ax.set_title(name, fontsize=10)
+    ax.grid(False)
+plt.tight_layout()
+plt.show()
+```
+
+On the test weeks the forest wins clearly. It misses 39 surges against
+79 for the rule, and it raises 837 false alarms against 1,033. The cost
+falls from $364,600 to $245,400. Both catch most surges: recall 0.898
+for the forest, 0.794 for the rule.
+
+Look at the F1 too. At the cost-based threshold, the forest's F1 is
+0.440, lower than its 0.558 at the 0.5 threshold. That is not a
+mistake. F1 treats a miss and a false alarm as about equally bad. Our
+cost table says a miss is ten times worse. When you know the costs,
+choose by cost, not by F1.
+
+Together the two results tell an honest story. With one wave of
+history, the simple rule was as good or better. With two waves, the
+model learned which items surge in a normal wave and pulled ahead. A
+model gets better as history grows. When history is short, a simple
+rule is the safer choice.
+
+## What did the model learn?
+
+A forest of 300 trees is hard to read, but we can ask which features it
+needs. **Permutation importance** shuffles one feature column of the
+test set, so its values land on random rows, and scores the model again.
+If the score drops a lot, the model needed that feature.
+
+$$
+I_j = s - s_{(j)}
+$$
+
+- $s$ is the model's score on the test rows, here the average precision.
+- $s_{(j)}$ is the score after shuffling feature $j$.
+- $I_j$ is the importance of feature $j$: how much the score drops.
+
+Here is one shuffle by hand, for `category_ratio`.
+
+```{python}
+rng = np.random.default_rng(2020)
+shuffled = test[FEATURES].copy()
+shuffled["category_ratio"] = rng.permutation(shuffled.category_ratio.values)
+s_all = average_precision_score(test.label, p_test)
+s_shuffled = average_precision_score(test.label, forest.predict_proba(shuffled)[:, 1])
+print(f"average precision {s_all:.3f}, with category_ratio shuffled {s_shuffled:.3f}, "
+      f"drop {s_all - s_shuffled:.3f}")
+```
+
+`permutation_importance` does the same for every feature, five times
+each with different shuffles, and averages the drops.
+
+```{python}
+imp = permutation_importance(forest, test[FEATURES], test.label, scoring="average_precision",
+                             n_repeats=5, random_state=2020, n_jobs=1)
+importance = pd.Series(imp.importances_mean, index=FEATURES).sort_values()
+importance.tail(8).iloc[::-1].round(3)
+```
+
+```{python}
+#| label: fig-ch23-importance
+#| fig-cap: "Permutation importance on the test weeks: how much the average precision drops when we shuffle one feature. Green bars are network signals. The category signal, the growth of the other items in the same category, matters most by far."
+fig, ax = plt.subplots(figsize=(7, 4))
+top = importance.tail(12)
+ax.barh(top.index, top.values, color=[TEAL if c in NETWORK else BLUE for c in top.index])
+ax.axvline(0, color=GREY, lw=1)
+ax.set_title("Which features the forest needs")
+ax.set_xlabel("Drop in average precision when shuffled")
+plt.tight_layout()
+plt.show()
+```
+
+The forest learned a story a buyer would recognize.
+
+- `category_ratio` is by far the most important feature (0.273). When
+  the other gloves, masks and gowns across the network are rising, this
+  one will rise too. The category moving together is a clearer signal
+  than one item's noisy numbers.
+- `cat_PPE` comes second (0.055). Protective equipment surges in every
+  wave, and the forest learned to watch it.
+- `ratio_2` (0.048) and `trend_4_13` (0.033) say "rising for a few
+  weeks", and `net_ratio` (0.036) says "the whole network is busy".
+- `ratio_0` is at the bottom of the chart, yet the rising rule is built
+  on it alone. `ratio_1`, `ratio_2` and `trend_4_13` carry almost the
+  same information, so when we shuffle `ratio_0` the forest uses them
+  instead. Permutation importance measures what a feature adds on top of
+  the others.
+
+### An honest caveat: the simulator is too regular
+
+Our data is simulated, and the simulation is much tidier than a real
+hospital.
+
+- Each COVID wave is one smooth bell curve, `wave_strength()` in
+  `erp_p2p.sample_data`. Demand follows it with only a few percent of
+  noise. Real demand also has holidays, recalls, substitutes and data
+  entry mistakes.
+- Every item of a category responds to a wave by the same factor, from
+  `CATEGORY_SHOCK`. That is why `category_ratio` is so strong. In real
+  life, items of one category often move differently.
+- All waves have the same shape, so a rise in the category always means
+  more rise is coming. A real rise sometimes stops after two weeks.
+
+So treat the scores of this chapter as an upper limit. On real data,
+expect lower precision and recall, and a smaller gap over the rising
+rule. The method stays the same.
+
+## Using it: a weekly watch list
+
+A model helps nobody until its output reaches a buyer. The simplest form
+is a **watch list**: every Monday, the items and locations most likely
+to surge in two to four weeks. Here is the forest's top ten for 6
+December 2021, the Monday of our story, with what happened next.
+
+```{python}
+WATCH_WEEK = pd.Timestamp("2021-12-06")
+names = items.set_index("item_id").description
+watch = test.assign(probability=p_test)[lambda d: d.week == WATCH_WEEK]
+watch = watch.sort_values("probability", ascending=False).head(10)
+cell = lambda frame: [frame.loc[WATCH_WEEK, (i, l)] for i, l in zip(watch.item_id, watch.location)]
+watch_list = pd.DataFrame({
+    "item": watch.item_id.map(names).str[:30], "location": watch.location,
+    "probability": watch.probability.round(2), "this week": cell(q),
+    "avg 8 weeks": np.round(cell(avg8)), "peak 2-4 weeks on": cell(ahead),
+    "surged?": watch.label.map({1: "yes", 0: "no"})})
+watch_list.reset_index(drop=True)
+```
+
+Eight of the ten surged. Exam gloves fill five rows, at all four sites.
+N95 respirators and gowns follow. None of these series had doubled yet.
+In every row, this week's demand was only a little above the eight-week
+average. Nothing in a single row looked alarming. The forest saw the
+whole PPE category start to climb.
+
+The two misses were close calls. Hospital disinfectant in Fresno peaked
+at 424 against an average of 229: almost twice. Hand sanitizer in
+Sacramento came close too. The probabilities are all near 0.3, which is
+normal for a rare event. The list does not say "these will surge". It
+says "these deserve a look today", and the threshold of 0.10 says so for
+any row above one chance in ten.
+
+```{python}
+#| label: fig-watch-over-time
+#| fig-cap: "Predicted probability of a surge ahead for three Fresno series in the test period (line). The shaded weeks had label 1. The dashed line is the cost-based threshold. N95s surge in both waves and are flagged in both. Hand sanitizer surges only in the winter wave but is flagged in the summer too. IV bags never surge but cross the threshold in the winter wave."
+show = [("ITM-20005", "FRE"), ("ITM-10008", "FRE"), ("ITM-30004", "FRE")]
+pt = test.assign(probability=p_test).set_index(["item_id", "location"])
+fig, axes = plt.subplots(3, 1, figsize=(8, 5.4), sharex=True)
+for ax, key in zip(axes, show):
+    d = pt.loc[key].sort_values("week")
+    ax.fill_between(d.week, 0, d.label, step="mid", color=AMBER, alpha=0.35, lw=0)
+    ax.plot(d.week, d.probability, color=BLUE, lw=1.4)
+    ax.axhline(THRESHOLD, color=GREY, ls="--", lw=1)
+    ax.set_ylim(0, 1)
+    ax.set_title(f"{names[key[0]]}, {key[1]}", fontsize=9)
+axes[1].set_ylabel("Probability")
+plt.tight_layout()
+plt.show()
+```
+
+@fig-watch-over-time shows four things a buyer should know about this
+model.
+
+- **It is quiet when things are calm.** From February 2022 on, the
+  probability stays near zero. People keep reading a list that is empty
+  in calm weeks.
+- **It is late for the first week of a wave.** The probability rises
+  only once the shading has started, when the category starts to move.
+- **It stays worried after the peak.** The line comes down more slowly
+  than the shading ends. Many false alarms come from these weeks.
+- **It warns by category.** Hand sanitizer is flagged in the summer of
+  2021, when cleaning items rose but Fresno's sanitizer did not double.
+  IV bags, which never surge, cross the threshold in the winter wave.
+
+::: {.callout-tip title="In the real world"}
+A watch list is a product, not a model. Some practical notes:
+
+- **Retrain on a schedule.** Each new wave is new training data. Compare
+  the new model with the old one on the latest weeks before you switch.
+- **Watch the inputs.** If a site stops entering MSRs for a week, every
+  ratio breaks. Check row counts per site before you score.
+- **Show the reason.** Buyers trust a row that says why, such as
+  "category up 15% across the network".
+- **Measure the list, not the model.** Count warnings that led to an
+  action and surges that were missed. Those numbers decide whether the
+  list survives.
+- **Keep the rule.** Many teams run the simple rule next to the model,
+  as a fallback and a sanity check.
+:::
+
+## Summary
+
+- Part 5 moves from reports about the past to predictions. Every chapter
+  splits by time, uses only what was known then, beats a baseline, names
+  its metric, fixes its seeds and remembers the data is simulated.
+- We asked whether an item's weekly MSR demand at a location will pass
+  twice its eight-week average two to four weeks ahead. The label is 1
+  for 6.7% of rows, in clusters around the waves.
+- Features came from the past only: ratios, lags and growth rates of
+  each series, network and category signals, and item flags.
+- On rare events accuracy misleads: "always no" scores 0.947 on our test
+  weeks. Precision, recall, F1 and ROC AUC look at the surges.
+- A strong baseline, the rising rule on `ratio_0`, reached a ROC AUC of
+  0.878. Logistic regression and a random forest both passed 0.92, and
+  were close to each other.
+- A centered rolling window and a random split raised the score to
+  0.945 and 0.984. Both were leaks. The week of year helped one model
+  for a reason we could not trust, so we left it out.
+- Choosing the threshold by cost gave 0.10, not 0.5. On the validation
+  weeks the rule was cheaper. On the test weeks, after a second wave of
+  history, the forest cost $245,400 against $364,600 for the rule.
+- The forest leans most on the category signal. Our simulator makes
+  categories move together more neatly than real life, so real scores
+  will be lower. A weekly watch list turns the probabilities into
+  something a buyer can use on Monday morning.
+
+## Try it yourself
+
+1. Change the surge rule from "twice" to "one and a half times" the
+   eight-week average. How does the surge rate change? Does the forest
+   still beat the rising rule on the test weeks?
+2. Repeat the cost section with logistic regression instead of the
+   forest. Which threshold does it choose on the validation weeks, and
+   what does it cost on the test weeks?
+3. Change the costs to $5,000 for a missed surge and $100 for a false
+   alarm. What threshold do you get? How many rows a week would the
+   watch list hold in a wave? Could a buyer read them all?
+4. Drop the three network signals from `FEATURES` and train the forest
+   again. How much does the ROC AUC fall? What does that say about
+   predicting one item from its own history alone?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Machine learning | Methods that learn a pattern from past examples and apply it to new cases |
+| Model | The pattern a machine learning method learns |
+| Classification | Predicting which of a few classes a case belongs to, here surge or no surge |
+| Label | The answer the model must learn for each row |
+| Feature | A number computed for each row from data known at prediction time |
+| Leakage | Information from the future that slips into a feature or a split |
+| Training, validation and test set | Rows used to learn, to choose settings, and to score at the end |
+| Time split | Training on earlier weeks and testing on later weeks |
+| Gap (embargo) | Weeks left out between training and test so a label cannot see the test period |
+| Baseline | A simple rule that a model must beat |
+| Class balance | The share of each class in the data; imbalanced when one class is rare |
+| Confusion matrix | The four counts of right and wrong yes and no predictions |
+| Precision | Share of warnings that were right |
+| Recall | Share of real surges that got a warning |
+| F1 score | The harmonic mean of precision and recall |
+| ROC AUC | Probability that a random surge row scores higher than a random quiet row |
+| Average precision | The area under the precision-recall curve |
+| Threshold | The probability at or above which we say yes |
+| Logistic regression | A model that turns a weighted sum of features into a probability |
+| Random forest | Many decision trees on random samples, averaged |
+| Permutation importance | How much the score drops when one feature is shuffled |
+| Watch list | A weekly list of the items most likely to surge, for buyers to check |

@@ -1,0 +1,92 @@
+# Preface {.unnumbered}
+
+> **About this edition (version 2.0)**
+>
+> This book is a revised edition of my earlier procure to pay book, Billion \$ Toilet Paper, which was written in Julia in 2022. The original book and code are at <https://github.com/AmitXShukla/P2P/tree/v1-julia>.
+>
+> Version 2.0 is rewritten in Python and posts every purchase into the general ledger from book 1. It keeps the first edition's story and questions, and adds new topics such as the three-way match, supplier networks in Neo4j, invoice OCR and machine learning on purchasing data.
+
+In March 2020, hospitals across the world ran short of masks, gowns,
+gloves and disinfectant. Store shelves emptied of hand sanitizer and
+toilet paper. Toilet paper was sold almost like gold.
+
+Most of these items were not new or rare. Hospitals had bought them every
+week for years. Their ERP systems held a full history of every order,
+every delivery and every invoice. The data was there. The technology to
+learn from it was there too.
+
+So why did the shelves go empty?
+
+This book tries to answer that question the way a developer would: by
+building the system. We build a **procure to pay** module in Python, step
+by step. Procure to pay is the part of an ERP that buys things from
+suppliers and pays for them. Then we use the data it collects to see,
+predict and, we hope, prevent the next shortage.
+
+## The ERP from Scratch series
+
+This book is the second of four in the **ERP from Scratch** series. Together, the four books are one course, all in Python, that builds a working ERP from double-entry basics to AI agents. Every module in the series posts journal entries into the general ledger from book 1, so all four books share one data model.
+
+1. **[General ledger](https://amitxshukla.github.io/GeneralLedger/):** the core that every other module posts into.
+2. **[Procure to pay](https://amitxshukla.github.io/P2P/)** (this book): buying from suppliers and paying them.
+3. **[E-commerce](https://amitxshukla.github.io/ecommerce/):** selling to customers and collecting the cash.
+4. **[AI agents](https://amitxshukla.github.io/erpagents/):** assistants that read and act across all three.
+
+Each name above opens that book's website. Books 3 and 4 are still being written, so their links work once they are published.
+
+You do not need to read book 1 first. When we need an idea from the
+general ledger, such as a journal entry or a trial balance, we explain it
+again in a few sentences.
+
+## Who this book is for
+
+- You know basic Python: variables, functions, lists, dictionaries and loops.
+- You do **not** need to know accounting or supply chain. We explain every
+  word the first time we use it.
+- English does not need to be your first language. We use short sentences
+  and simple words on purpose.
+
+## How this book is organized
+
+| Part | What you learn |
+|------|----------------|
+| 1. The story and the process | Why essentials ran out in 2020, a first graph, the procure to pay process, setup, the data model and the item master |
+| 2. Buying and paying | Suppliers, requisitions, purchase orders, receipts, invoices, the three-way match, payments and payables reports |
+| 3. Inventory and supply | Storerooms and par levels, auto-replenishment, and sample data for the pandemic years |
+| 4. Analytics | Postgres, sixteen business questions, spend, delays, supplier networks in Neo4j and dashboards |
+| 5. ML for procure to pay | Predicting surges, items bought together, late deliveries, demand and lead times, duplicate invoices, invoice OCR and a REST API |
+
+Each chapter is also a YouTube episode. The code for each chapter has
+its own tag in the repository (`ch01`, `ch02` and so on), so you can start
+from exactly the same point as the video.
+
+## The sample company
+
+All examples use **Cedar Valley Health**, a hospital network in
+California's Central Valley. It runs two hospitals (Fresno and
+Sacramento), two outpatient clinics (Bakersfield and Modesto) and a
+central distribution center in Fresno that stocks supplies for all of
+them.
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We create their
+numbers with Python, so they look and behave like the supply data of a
+real hospital group from 2019 to 2022, including the COVID-19 waves.
+Real ERP data has the same shape: items, suppliers, orders, receipts,
+invoices and payments. So everything you learn here works on real data too.
+:::
+
+## How to read the code
+
+Code in this book looks like this:
+
+```python
+from erp_p2p import ProcureToPay
+```
+
+You can type it into a Jupyter notebook or run the chapter files yourself.
+@sec-ch04 shows how to set up Python and install the two packages we use:
+`erp_gl`, the general ledger from book 1, and `erp_p2p`, the procure to
+pay module we build in this book.
+
+*Amit Shukla*

@@ -1,0 +1,1304 @@
+# Items bought together {#sec-ch24}
+
+**In this chapter**
+
+- What a "basket" is in a hospital, and why material service requests make better baskets than purchase orders.
+- The three numbers of market basket analysis, **support**, **confidence** and **lift**, worked by hand and then in code.
+- How the **Apriori** idea finds frequent pairs and triples, written from scratch with pandas and numpy.
+- How to read the rules: which ones are care patterns, which ones only say "this item is everywhere", and which pairs grew stronger in the pandemic.
+- How to turn baskets into **item embeddings**, and three uses: suggested items, kits and par level planning.
+
+## A request screen that knows the ward
+
+It is autumn 2022 at Cedar Valley Health. The supply chain team is
+replacing an old request form with a new screen. A nurse manager opens
+it on Monday morning and starts the weekly **material service request
+(MSR)**: a request from one department to the distribution center
+(DC1) for the supplies it needs this week (@sec-ch08). The manager
+types "N95". The screen shows N95 respirators. The team wants the
+screen to do one more thing. It should say: "Units that ask for N95
+respirators usually also ask for these items. Add them?"
+
+Online shops do this every day. "Customers who bought this also
+bought..." is one of the oldest ideas in retail analytics. It is called
+**market basket analysis**: the study of which items appear together
+in the same purchase. A supermarket uses it to place goods on shelves
+and to plan promotions. A hospital can use it for three jobs.
+
+1. **Suggested items.** Help the person who builds a request not to
+   forget an item.
+2. **Kitting.** Find items that always go out together, so DC1 can pack
+   them as one kit with one item number.
+3. **Planning.** Find items whose demand moves together, so planners
+   review their par levels (@sec-ch15) together.
+
+The first edition of this book listed "items bought together" as one of
+its machine learning questions. @sec-ch18 asked a narrow version
+(question 11: what was bought together with ventilators?) and @sec-ch21
+drew a `CO_ORDERED` graph of items that share a request and found
+communities in it. This chapter does the full analysis. We compute
+support, confidence and lift, we find frequent pairs and triples, and
+we compare years and departments. Then we give each item a short vector
+of numbers, so we can ask which items "keep the same company".
+
+## What is a basket here?
+
+In a shop, a basket is one checkout: everything one customer paid for
+at once. In procure to pay we have a few candidates.
+
+| Candidate basket | One basket is | Good for "bought together"? |
+|---|---|---|
+| Purchase order | One order to one supplier | Only if a PO has many lines |
+| Requisition | One request to buy | Only if it has many lines |
+| Supplier invoice | One bill | Same as the PO |
+| Material service request | One department's request on one day | Yes, if a department asks for many items at once |
+
+We start as in every chapter of part 4 and part 5: connect to the
+database and make sure the simulated data is loaded.
+
+```{python}
+import numpy as np
+import pandas as pd
+import networkx as nx
+import matplotlib.pyplot as plt
+from sklearn.decomposition import TruncatedSVD
+from sklearn.metrics.pairwise import cosine_similarity
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 10)
+
+engine = get_engine()
+ensure_loaded(engine)
+print("Database:", engine.dialect.name)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The material
+requests come from the simulation in @sec-ch17. Each week, every
+department at every site sends one MSR to DC1 for the items it uses.
+The quantities follow normal use, winter seasons, the COVID-19 waves
+and the panic buying of March 2020. Real hospital requests have the
+same shape: one header per department and day, many lines, the same
+core items every week. Real ERP data has the same shape, so everything
+you learn here works on real data too. Real baskets are messier, and we
+will see below why that matters a lot for this chapter.
+:::
+
+The first check is the one @sec-ch18 and @sec-ch21 also made. How many
+lines does a PO have, and how many does an MSR have?
+
+```{python}
+check = query(engine, """
+    SELECT 'po' AS document, MAX(n) AS max_lines, AVG(n) AS avg_lines
+    FROM (SELECT po_id, COUNT(*) AS n FROM po_line GROUP BY po_id) p
+    UNION ALL
+    SELECT 'msr', MAX(n), AVG(n)
+    FROM (SELECT msr_id, COUNT(*) AS n FROM msr_line GROUP BY msr_id) m""")
+check.round(1)
+```
+
+Every PO has exactly one line, so a PO basket always holds one item.
+Nothing is ever "bought together" on a PO. DC1's replenishment logic
+(@sec-ch16) puts each item on its own order. Many real buyers group
+the items of one supplier on one PO, and then POs are useful baskets
+too. Here they are not. An MSR holds a department's whole weekly
+request, with up to 19 lines. So in this chapter **one basket is one
+MSR**: one department, one site, one day.
+
+We read every MSR line with its header in one query. The `ORDER BY`
+makes the row order the same on SQLite and Postgres.
+
+```{python}
+lines = query(engine, """
+    SELECT l.msr_id, l.line_no, l.item_id, l.qty,
+           h.msr_date, h.department, h.to_location AS site
+    FROM msr_line l JOIN msr_header h ON h.msr_id = l.msr_id
+    ORDER BY l.msr_id, l.line_no""")
+lines["msr_date"] = pd.to_datetime(lines.msr_date)
+lines["year"] = lines.msr_date.dt.year
+items = query(engine, "SELECT item_id, description, category FROM items ORDER BY item_id")
+items = items.set_index("item_id")
+short = items.description.str.split(",").str[0]          # "N95 respirators", "IV bag"
+short["ITM-20001"], short["ITM-20002"] = "Exam gloves M", "Exam gloves L"
+print(f"{lines.msr_id.nunique():,} MSRs, {len(lines):,} lines, "
+      f"{lines.item_id.nunique()} items, {lines.department.nunique()} departments")
+```
+
+`short` is a short name for each item, for tables and charts. The two
+exam gloves differ only by size, so we name them by hand.
+
+Equipment, such as ventilators, never appears on an MSR. It is bought on
+its own requisition. So this chapter cannot say what goes with a
+ventilator any better than @sec-ch21 did. It can say a lot about the
+28 stocked supply items.
+
+## Support, confidence and lift
+
+Market basket analysis rests on three numbers. We first compute them by
+hand on a tiny table, so the code later holds no surprises.
+
+Here are six made-up baskets with four items: exam gloves, isolation
+gowns, disinfecting wipes and toilet tissue.
+
+```{python}
+toy = pd.DataFrame({
+    "basket": [1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6],
+    "item": ["gloves", "gowns", "wipes", "gloves", "gowns", "gloves", "gowns", "wipes",
+             "gloves", "wipes", "tissue", "wipes", "tissue", "wipes"]})
+toy_x = pd.crosstab(toy.basket, toy.item)
+toy_x
+```
+
+This layout is a **one-hot basket matrix**: one row per basket, one
+column per item, 1 if the item is in the basket and 0 if not.
+`pd.crosstab` counts rows for each basket and item pair, which builds it
+in one line.
+
+### Support
+
+The **support** of a set of items is the share of baskets that hold all
+of them.
+
+$$
+\text{supp}(A) = \frac{\left|\{\, b : A \subseteq b \,\}\right|}{N}
+$$
+
+- $A$ is a set of items, for example {gloves} or {gloves, gowns}.
+- $b$ is one basket, seen as a set of items.
+- $A \subseteq b$ means "every item of $A$ is in basket $b$".
+- $|\{\dots\}|$ counts the baskets that pass, and $N$ is the number of baskets.
+
+Count by hand. Gloves are in baskets 1, 2, 3 and 4, so
+$\text{supp}(\text{gloves}) = 4/6 \approx 0.67$. Gloves and gowns are
+together in baskets 1, 2 and 3, so
+$\text{supp}(\text{gloves}, \text{gowns}) = 3/6 = 0.5$. Wipes are in
+five of the six baskets: $5/6 \approx 0.83$.
+
+### Confidence
+
+A **rule** is written $A \Rightarrow B$ and read "if a basket has $A$,
+it also has $B$". Its **confidence** is the share of baskets with $A$
+that also have $B$.
+
+$$
+\text{conf}(A \Rightarrow B) = \frac{\text{supp}(A \cup B)}{\text{supp}(A)}
+$$
+
+- $A$ is the "if" side, also called the **antecedent**.
+- $B$ is the "then" side, also called the **consequent**.
+- $A \cup B$ is the set of all items on both sides.
+
+Gloves $\Rightarrow$ gowns has confidence $0.5 / 0.67 = 0.75$: three of
+the four glove baskets have gowns. Gowns $\Rightarrow$ gloves has
+confidence $0.5 / 0.5 = 1$: every gown basket has gloves. Confidence has
+a direction. Those are two different rules.
+
+### Lift
+
+Confidence alone can fool you. Gloves $\Rightarrow$ wipes also has
+confidence 0.75. That sounds strong. But wipes are in 83% of all
+baskets. A basket with gloves is *less* likely to have wipes than a
+random basket. **Lift** catches this. It compares the confidence with
+the plain support of the consequent.
+
+$$
+\text{lift}(A \Rightarrow B) = \frac{\text{conf}(A \Rightarrow B)}{\text{supp}(B)}
+ = \frac{\text{supp}(A \cup B)}{\text{supp}(A)\,\text{supp}(B)}
+$$
+
+- The top line is how often $A$ and $B$ really appear together.
+- The bottom line is how often they would appear together if they had
+  nothing to do with each other (if they were **independent**).
+- Lift 1 means "no link". Above 1 means "together more often than
+  chance". Below 1 means "together less often than chance".
+- Lift is the same in both directions:
+  $\text{lift}(A \Rightarrow B) = \text{lift}(B \Rightarrow A)$.
+
+The same three formulas in Python. Each one works on a one-hot
+DataFrame like `toy_x`.
+
+```{python}
+def support(x, *cols):
+    """Share of baskets (rows of x) that hold every item in cols."""
+    return x[list(cols)].all(axis=1).mean()
+
+def confidence(x, a, b):
+    return support(x, a, b) / support(x, a)
+
+def lift(x, a, b):
+    return support(x, a, b) / (support(x, a) * support(x, b))
+
+for a, b in [("gloves", "gowns"), ("gowns", "gloves"), ("gloves", "wipes"), ("tissue", "wipes")]:
+    print(f"{a:>6} -> {b:<6} support {support(toy_x, a, b):.2f}  "
+          f"confidence {confidence(toy_x, a, b):.2f}  lift {lift(toy_x, a, b):.2f}")
+```
+
+The code agrees with the hand count. Gloves and gowns have lift 1.5:
+they go together. Gloves and wipes have lift 0.9, a little below 1,
+even with a confidence of 0.75. Tissue $\Rightarrow$ wipes has
+confidence 1, yet its lift is only 1.2, because wipes are almost
+everywhere.
+
+There is a useful limit hidden in the lift formula. Two items can never
+be together more often than the rarer one appears, so
+$\text{supp}(A \cup B) \le \min(\text{supp}(A), \text{supp}(B))$.
+Divide both sides by the bottom line of lift and you get
+
+$$
+\text{lift}(A \Rightarrow B) \le \frac{1}{\max(\text{supp}(A), \text{supp}(B))}
+$$
+
+- If one item is in 83% of baskets, no rule with it can have a lift
+  above $1/0.83 = 1.2$.
+- Only items that are in few baskets can reach a high lift.
+
+Keep this limit in mind. It explains most of what we see in the real
+tables below.
+
+## From four items to 28: the Apriori idea
+
+With 28 items there are 378 possible pairs and 3,276 possible triples.
+A real hospital item master has thousands of stocked items, and the
+number of triples runs into billions. We cannot count every set.
+
+The **Apriori** algorithm (Agrawal and Srikant, 1994) uses one simple
+fact to skip most of the work: a set can only be frequent if all its
+parts are frequent. If gloves and bleach are together in fewer than 10%
+of baskets, then gloves, bleach and gowns are together in fewer than 10%
+too. So we never need to count that triple. This is called the
+**downward closure** property, or the Apriori property.
+
+```{mermaid}
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A["Count single items"] --> B["Keep items with support at or above the minimum"]
+    B --> C["Count pairs of kept items"]
+    C --> D["Keep frequent pairs"]
+    D --> E["Build triples whose three pairs are all frequent"]
+    E --> F["Count those triples, keep the frequent ones"]
+    F --> G["Turn frequent sets into rules: confidence and lift"]
+```
+
+The minimum support is a number you choose. It decides how rare a set
+may be and still count. A low minimum finds more rules but takes longer
+and finds more chance patterns.
+
+### The basket matrix
+
+First the one-hot matrix for all MSRs. `clip(upper=1)` turns any count
+above 1 into 1, in case an item appears on two lines of one MSR.
+
+```{python}
+from math import comb
+
+X = pd.crosstab(lines.msr_id, lines.item_id).clip(upper=1)
+print(X.shape, "| possible pairs:", comb(X.shape[1], 2), "| possible triples:", comb(X.shape[1], 3))
+X.iloc[:3, :6]
+```
+
+The matrix has one row per MSR and one column per stocked item.
+
+### Pairs with one matrix product
+
+Counting pairs one by one would be slow on real data. A matrix product
+does it in one step. If $X$ is the $N \times p$ basket matrix of zeros
+and ones, then
+
+$$
+C = X^\top X, \qquad C_{ij} = \sum_{b=1}^{N} X_{bi} X_{bj}
+$$
+
+- $N$ is the number of baskets and $p$ the number of items.
+- $X_{bi}$ is 1 when item $i$ is in basket $b$, else 0.
+- $X_{bi} X_{bj}$ is 1 only when both items are in the basket.
+- So $C_{ij}$ counts the baskets with both $i$ and $j$, and the
+  diagonal $C_{ii}$ counts the baskets with $i$.
+
+This is the same count as the `CO_ORDERED` self-join of @sec-ch21, done
+in numpy instead of SQL.
+
+```{python}
+def frequent_pairs(X, min_support):
+    """Item and pair supports, counted with one matrix product."""
+    n = len(X)
+    M = X.to_numpy(dtype=np.int64)
+    single = pd.Series(M.sum(axis=0) / n, index=X.columns)
+    both = M.T @ M                                  # both[i, j] = baskets with i and j
+    keep = set(single[single >= min_support].index)
+    rows = []
+    for i, a in enumerate(X.columns):
+        for j in range(i + 1, len(X.columns)):
+            b, s = X.columns[j], both[i, j] / n
+            if a in keep and b in keep and s >= min_support:
+                rows.append((a, b, s))
+    pairs = pd.DataFrame(rows, columns=["item_a", "item_b", "support"])
+    return single, pairs
+
+single, pairs = frequent_pairs(X, min_support=0.10)
+print(len(single), "items,", len(pairs), "frequent pairs")
+```
+
+The function returns the support of every single item and a table of
+pairs whose support is at least 10%. The loop over pairs looks only at
+the upper triangle of `both` ($j > i$), so each pair appears once.
+
+### Triples, Apriori style
+
+For triples we use the Apriori property. A triple $\{a, b, c\}$ is a
+candidate only if all three of its pairs are frequent. Then we count
+only the candidates.
+
+```{python}
+def frequent_triples(X, pairs, min_support):
+    """Apriori step: only triples whose three pairs are all frequent."""
+    n = len(X)
+    frequent = {frozenset(p) for p in zip(pairs.item_a, pairs.item_b)}
+    candidates = set()
+    for a, b in zip(pairs.item_a, pairs.item_b):
+        for c in X.columns:
+            if c > b and {frozenset((a, c)), frozenset((b, c))} <= frequent:
+                candidates.add((a, b, c))
+    rows = []
+    for a, b, c in sorted(candidates):
+        s = (X[a] & X[b] & X[c]).sum() / n
+        if s >= min_support:
+            rows.append((a, b, c, s))
+    return pd.DataFrame(rows, columns=["item_a", "item_b", "item_c", "support"])
+
+triples = frequent_triples(X, pairs, min_support=0.10)
+print(f"{len(triples)} frequent triples")
+```
+
+`c > b` keeps the three item ids in sorted order, so each triple is
+built once. `X[a] & X[b] & X[c]` is a column of ones for the baskets
+that hold all three. The same idea goes on to sets of four and more:
+build candidates from frequent sets one size smaller, count, keep.
+Libraries such as mlxtend package this for you. Thirty lines of our
+own code show every step.
+
+### From sets to rules
+
+Each frequent pair $\{a, b\}$ gives two rules: $a \Rightarrow b$ and
+$b \Rightarrow a$. Each frequent triple gives three rules with two items
+on the "if" side, such as $\{a, b\} \Rightarrow c$.
+
+```{python}
+def make_rules(single, pairs, triples):
+    sup = dict(single)
+    sup.update({frozenset((a, b)): s for a, b, s in pairs.itertuples(index=False)})
+    rows = []
+    for a, b, s in pairs.itertuples(index=False):
+        rows += [((a,), b, s), ((b,), a, s)]
+    for a, b, c, s in triples.itertuples(index=False):
+        rows += [((a, b), c, s), ((a, c), b, s), ((b, c), a, s)]
+    rules = pd.DataFrame(rows, columns=["if_items", "then_item", "support"])
+    s_if = rules.if_items.map(lambda t: sup[t[0]] if len(t) == 1 else sup[frozenset(t)])
+    rules["confidence"] = rules.support / s_if
+    rules["lift"] = rules.confidence / rules.then_item.map(sup)
+    return rules
+
+def show(rules, n=8):
+    names = lambda t: " + ".join(short[i] for i in t)
+    return (rules.head(n).assign(if_items=lambda d: d.if_items.map(names),
+                                 then_item=lambda d: d.then_item.map(short))
+            .round(3).reset_index(drop=True))
+
+rules = make_rules(single, pairs, triples)
+print(len(rules), "rules")
+```
+
+`make_rules` looks up the support of the "if" side, then applies the
+confidence and lift formulas to every row at once. `show` swaps item ids
+for short names so a table fits on the page.
+
+Now the classic view: keep rules with support of at least 10% and
+confidence of at least 80%, and sort by lift.
+
+```{python}
+strong = (rules[(rules.support >= 0.10) & (rules.confidence >= 0.8)]
+          .sort_values(["lift", "support"], ascending=False))
+print(len(strong), "rules pass both filters")
+show(strong)
+```
+
+At the top are the surgery items and the pharmacy items, with lift 8
+and confidence 1. Sterile surgical gloves and sterile surgical gowns
+always come together. So do the three medicines. These are real care
+patterns. An operating room uses sterile gloves and sterile gowns on
+every case, and a pharmacy restocks its medicines on one request.
+
+But look at the count. Most of the rules pass a confidence filter of
+80%. That is not normal for basket data. In a supermarket, a confidence
+of 30% is often called strong. Something about our baskets is unusual.
+
+## Only five kinds of basket
+
+A quick check explains it. How many *different* baskets are there?
+
+```{python}
+baskets = (lines.groupby("msr_id").item_id.apply(lambda s: frozenset(s))
+           .rename("basket").to_frame()
+           .join(lines.groupby("msr_id")[["department", "site"]].first()))
+kinds = (baskets.groupby("basket")
+         .agg(msrs=("department", "size"), size=("basket", lambda b: len(b.iloc[0])),
+              departments=("department", lambda d: ", ".join(sorted(d.unique())))))
+kinds.reset_index(drop=True).sort_values("msrs", ascending=False)
+```
+
+There are thousands of MSRs, but only five different item sets.
+
+| Basket | Items | Who sends it |
+|---|---|---|
+| Critical care | 19 | Emergency (D110) and Intensive Care (D130) |
+| General care | 17 | Inpatient Nursing (D140) and Outpatient Clinics (D150) |
+| Housekeeping | 9 | Environmental Services (D310), at all four sites |
+| Surgery | 2 | Surgery (D120) |
+| Pharmacy | 3 | Pharmacy (D210) |
+
+Every department asks for the same list of items every week, and two
+pairs of departments ask for the same list as each other. The critical
+care basket is the general care basket plus the two respiratory items,
+oxygen masks and HME filters. The quantities change from week to week.
+The list of items does not.
+
+This is how the simulator works (@sec-ch17). Each week, it gives every
+department its share of every item the department uses. An item drops
+off a request only when the rounded quantity is zero, and that never
+happens with our volumes. Real requests are less regular: a ward skips
+an item when its shelf is still full, and adds a rare item for one
+patient. We come back to this at the end of the chapter. For now it
+means one thing: on presence alone, our rules can only say which
+departments share items.
+
+### What the rules really say
+
+Each rule's numbers come straight from the five baskets. The surgery and
+pharmacy baskets each come from two departments-and-sites out of 16, so
+their items have support $2/16 = 0.125$. Items that only one basket
+type holds, with two senders, get lift $1/0.125 = 8$. The paper items
+belong only to the housekeeping basket, sent from four sites, so lift
+4. Cleaning items are on three basket types out of five, 12 senders out
+of 16, so their support is 0.75, and by the limit we derived above, no
+rule with them can have a lift above $1/0.75 \approx 1.33$.
+
+A chart of all rules shows how few distinct values there are. We draw one
+bubble for each distinct combination of support, confidence and lift,
+sized by the number of rules that share it.
+
+```{python}
+#| label: fig-rules-bubbles
+#| fig-cap: "All 3,534 rules from the MSR baskets, one bubble per distinct support and confidence, sized by the number of rules and coloured by lift. Dashed lines are the filters of 10% support and 80% confidence. Because every department sends the same items every week, the rules fall on a few points."
+pts = (rules.assign(s=rules.support.round(3), c=rules.confidence.round(3), l=rules.lift.round(2))
+       .groupby(["s", "c", "l"]).size().rename("rules").reset_index()
+       .sort_values("rules", ascending=False))
+fig, ax = plt.subplots(figsize=(8, 4.8))
+sc = ax.scatter(pts.s, pts.c, s=20 + 2 * pts.rules, c=pts.l, cmap="viridis", alpha=0.7,
+                edgecolors=NAVY, linewidths=0.5)
+for (s, c), grp in pts.groupby(["s", "c"]):                 # stack labels above each spot
+    radius = np.sqrt(20 + 2 * grp.rules.max()) / 2
+    for k, r in enumerate(grp.sort_values("l").itertuples()):
+        ax.annotate(f"{r.rules} (lift {r.l:g})", (s, c), textcoords="offset points",
+                    xytext=(0, radius + 3 + 10 * k), ha="center", fontsize=8)
+ax.set_ylim(0.25, 1.22)
+fig.colorbar(sc, ax=ax, label="Lift")
+ax.axvline(0.10, color=GREY, ls="--", lw=1)
+ax.axhline(0.8, color=GREY, ls="--", lw=1)
+ax.set_xlabel("Support (share of MSRs with all the items)")
+ax.set_ylabel("Confidence")
+ax.set_title("Association rules from 3,328 material requests")
+plt.show()
+```
+
+The labels give the number of rules at each spot, with their lift. Some
+spots hold rules with different lifts, so their labels are stacked. A real
+rules chart is a cloud of thousands of separate dots. Ours is a few
+crowded points. Counting rules by lift says the same.
+
+```{python}
+print(rules.groupby(rules.lift.round(2)).size().rename("rules"))
+```
+
+Four lift values cover every rule.
+
+### Care patterns and "it is everywhere" rules
+
+Now we can sort the rules into two kinds, as you would on real data.
+
+**Care patterns** have a high lift. They link items that belong to one
+area of care and few others.
+
+- Sterile surgical gloves and sterile surgical gowns (lift 8): an
+  operating room pattern.
+- The three medicines (lift 8): a pharmacy pattern.
+- Paper towels, toilet tissue, facial tissues and trash bags (lift 4):
+  a housekeeping pattern.
+- Oxygen masks and HME filters (lift 4): a respiratory pattern, only in
+  the Emergency and Intensive Care baskets.
+- Exam gloves with isolation gowns, masks, syringes and IV sets (lift
+  2): the patient care pattern of every clinical department.
+
+**"It is everywhere" rules** have high support and high confidence, but a
+lift close to 1. They are true, and useless for suggestions. Here are
+the rules with the highest support:
+
+```{python}
+common = (rules[rules.if_items.map(len) == 1]
+          .sort_values(["support", "lift"], ascending=[False, True]))
+show(common, 5)
+```
+
+Hospital disinfectant, bleach, wipes, hand sanitizer and hand soap are
+on 75% of all MSRs. Every clinical department asks for them, and so does
+Environmental Services. A rule such as "toilet tissue $\Rightarrow$
+hospital disinfectant" has confidence 1, but lift only 1.33. It tells a
+housekeeping lead nothing new: every request has cleaning items. On a
+real item master the same thing happens with items like gloves, hand
+sanitizer and batteries. A suggestion engine that ranks by confidence
+alone would suggest them to everyone. Rank by lift, or at least break
+ties by lift.
+
+What about triples? We counted over a thousand frequent triples. Do the
+triple rules teach us anything the pair rules do not?
+
+```{python}
+pair_l = {(r.if_items[0], r.then_item): r.lift
+          for r in rules[rules.if_items.map(len) == 1].itertuples()}
+tri = rules[rules.if_items.map(len) == 2]
+beats = tri.apply(lambda r: r.lift > max(pair_l[(r.if_items[0], r.then_item)],
+                                         pair_l[(r.if_items[1], r.then_item)]) + 1e-9, axis=1)
+print(f"{len(tri)} triple rules, {beats.sum()} have a higher lift than both of their pair rules")
+show(rules.sort_values("lift", ascending=False).groupby(rules.lift.round(2), sort=False).head(1))
+```
+
+None of them do. The second table shows one example rule for each lift
+value, and the triple rules fall on the same values as the pairs. On
+real data, a triple rule earns its place when the pair "if A then C" is
+weak but "if A and B then C" is strong. For example, a central line
+kit may be weak with sterile gloves alone and strong with gloves plus a
+chlorhexidine scrub. With fixed baskets, that cannot happen.
+
+### Compare with the communities of chapter 21
+
+A heat map of lift for every pair of items shows the structure at once.
+We order the items by category, so items of one care area sit next to
+each other.
+
+```{python}
+#| label: fig-lift-heatmap
+#| fig-cap: "Lift between every pair of the 28 stocked items, ordered by category. White means the two items are never on the same MSR. The dark squares are the surgery and pharmacy islands (lift 8), then the paper and respiratory groups (lift 4). The cleaning items have the lowest lift with everything, because they are on almost every request."
+order = items.loc[X.columns].sort_values(["category", "description"]).index
+M = X[order].to_numpy(dtype=float)
+lift_m = (M.T @ M / len(M)) / np.outer(M.mean(axis=0), M.mean(axis=0))
+fig, ax = plt.subplots(figsize=(8, 7))
+im = ax.imshow(lift_m, cmap="Blues")
+ax.set_xticks(range(len(order)), short[order], rotation=90, fontsize=7)
+ax.set_yticks(range(len(order)), short[order], fontsize=7)
+ax.grid(False)
+fig.colorbar(im, ax=ax, shrink=0.7, label="Lift (0 = never together)")
+ax.set_title("Lift between every pair of stocked items")
+plt.show()
+```
+
+The diagonal holds each item with itself, which is just $1/\text{supp}$.
+Off the diagonal, dark blocks are groups of items that go together more
+than chance.
+
+@sec-ch21 found four Louvain communities in the `CO_ORDERED` graph: a
+patient care group, a housekeeping group (paper plus cleaning), pharmacy
+and surgery. It also warned that the cleaning items sat between the two
+large groups and made the split weak. Lift gives the same groups and
+explains the warning. We link two items when their lift is at least
+some threshold, and look at the connected groups.
+
+```{python}
+pair_lift = rules[rules.if_items.map(len) == 1].assign(item_a=lambda d: d.if_items.str[0])
+for threshold in [1.5, 4.0]:
+    g = nx.Graph()
+    g.add_nodes_from(X.columns)
+    g.add_edges_from(pair_lift.loc[pair_lift.lift >= threshold, ["item_a", "then_item"]]
+                     .itertuples(index=False))
+    groups = sorted((c for c in nx.connected_components(g) if len(c) > 1), key=len, reverse=True)
+    alone = sum(1 for c in nx.connected_components(g) if len(c) == 1)
+    print(f"lift >= {threshold}: " + " | ".join(
+        f"{len(c)} items: {', '.join(sorted(items.category[list(c)].unique()))}" for c in groups)
+        + f" | {alone} items alone")
+```
+
+At lift 1.5, the groups are patient care (PPE, medical-surgical and
+respiratory together), paper, pharmacy and surgery, which are the four
+communities of @sec-ch21. The five cleaning items stand alone. They do
+not belong to any group, because they belong to every group. Louvain
+works on raw counts (the `CO_ORDERED` weights), and raw counts are high
+for popular items, so it had to put the cleaning items somewhere. Lift
+divides by popularity, so it can say "this item goes with everyone".
+At lift 4 the respiratory pair splits off from patient care: oxygen
+masks and HME filters go together more tightly than with gloves and
+gowns.
+
+| Tool | Counts used | Popular items | Best for |
+|---|---|---|---|
+| `CO_ORDERED` weight and Louvain (@sec-ch21) | Raw pair counts | Pulled into the biggest group | A map of the whole network |
+| Lift | Pair counts divided by what chance gives | Lift near 1, stand alone | Rules and suggestions |
+
+## Rules by department and by period
+
+The brief from the supply chain team also asks: did the pandemic change
+what goes together? Let us compare 2019 with 2020, and look inside one
+department.
+
+We wrap the pair steps in a small function, then build the rules for
+each year and for the Intensive Care department alone.
+
+```{python}
+def pair_table(X_part):
+    s, p = frequent_pairs(X_part, min_support=0.0)
+    return make_rules(s, p[p.support > 0], triples.iloc[:0]).set_index(["if_items", "then_item"])
+
+year_of = lines.groupby("msr_id").year.first()
+dept_of = lines.groupby("msr_id").department.first()
+r19, r20 = pair_table(X[year_of == 2019]), pair_table(X[year_of == 2020])
+print("Biggest change in confidence, 2019 to 2020:", round((r20.confidence - r19.confidence).abs().max(), 3))
+print("Biggest change in lift, 2019 to 2020:      ", round((r20.lift - r19.lift).abs().max(), 3))
+icu = pair_table(X[dept_of == "D130"])
+print("Intensive Care only: lift from", icu.lift.min(), "to", icu.lift.max())
+```
+
+Two short answers.
+
+- **By period**, almost nothing changes. Confidence moves only in the
+  third decimal place and lift by less than a tenth. Those tiny changes
+  come from the calendar, not from care. A request dated two days after
+  a Monday at the end of December lands in the next year, so a few
+  departments have one MSR more in one year and one fewer in the other.
+- **By department**, every rule has lift exactly 1. Inside one
+  department, every basket is the same, so every item is on 100% of the
+  baskets and nothing is "more likely than chance".
+
+So presence rules cannot see the pandemic in our data. Yet we know from
+@sec-ch17 and @sec-ch23 that 2020 was a very different year. What
+changed was the *quantities*. We need a basket that looks at
+quantities.
+
+### Surge baskets
+
+Here is a simple way. We call an MSR line a **surge** when the
+department asks for at least 25% more than its normal quantity of that
+item. "Normal" is the median quantity the same department, at the same
+site, asked for that item in 2019. Then a **surge basket** is the set
+of items that surge on one MSR.
+
+$$
+s_{m,i} = \begin{cases} 1 & \text{if } q_{m,i} \ge 1.25 \, \tilde{q}_{d,l,i} \\ 0 & \text{otherwise} \end{cases}
+$$
+
+- $m$ is one MSR, sent by department $d$ at site $l$.
+- $q_{m,i}$ is the quantity of item $i$ asked for on MSR $m$.
+- $\tilde{q}_{d,l,i}$ is the median of that quantity over the 2019 MSRs
+  of the same department and site.
+- 1.25 is our threshold. Try other values in the exercises.
+
+The surge matrix $S$ has the same shape as $X$: one row per MSR, one
+column per item.
+
+```{python}
+normal = (lines[lines.year == 2019].groupby(["department", "site", "item_id"]).qty
+          .median().rename("normal_qty"))
+lines = lines.join(normal, on=["department", "site", "item_id"])
+lines["surge"] = lines.qty >= 1.25 * lines.normal_qty
+S = (pd.crosstab(lines.msr_id, lines.item_id, values=lines.surge, aggfunc="max")
+     .fillna(False).astype(int))
+print(S.shape)
+lines.groupby("year").surge.mean().round(3).rename("share of lines that surge")
+```
+
+In 2019, under 3% of lines surge. That is the noise of normal weeks and
+the winter peak. In 2020, more than half do. The share stays high in
+2021 and falls in 2022.
+
+```{python}
+#| label: fig-surge-share
+#| fig-cap: "Share of MSR lines that ask for at least 25% more than the 2019 normal, by week, one panel per item category. Paper goods surge fully only in the panic of March 2020. Cleaning, PPE, respiratory and pharmacy items surge with every COVID-19 wave. Medical-surgical items surge mostly at the tops of the waves."
+cat_colour = {"Paper and Janitorial": GREY, "Cleaning and Disinfecting": TEAL, "PPE": BLUE,
+              "Medical-Surgical": AMBER, "Respiratory": RED, "Pharmacy": NAVY}
+weekly = (lines.assign(week=lines.msr_date.dt.to_period("W-SUN").dt.start_time,
+                       category=lines.item_id.map(items.category))
+          .groupby(["week", "category"]).surge.mean().unstack())
+fig, axes = plt.subplots(2, 3, figsize=(9, 4.8), sharex=True, sharey=True)
+for ax, (cat, colour) in zip(axes.flat, cat_colour.items()):
+    ax.fill_between(weekly.index, weekly[cat], color=colour, alpha=0.8, lw=0)
+    ax.set_title(cat, fontsize=9)
+    ax.tick_params(axis="x", labelrotation=45, labelsize=8)
+for ax in axes[:, 0]:
+    ax.set_ylabel("Share surging")
+fig.suptitle("When requests run above their 2019 normal", color=NAVY, fontweight="bold")
+plt.tight_layout()
+plt.show()
+weekly.groupby(weekly.index.year).max().round(2)
+```
+
+The table under the chart gives the highest weekly share for each
+category and year.
+
+In 2020 every category has weeks where every line surged (a share of
+1.00). Paper goods never get there again: their top weekly share is
+0.5 in 2021 and 0.31 in 2022, because paper surged in the panic, not in
+the waves. The picture is the pandemic as the supply room saw it. The surge baskets
+are full in the waves and empty in calm months. That is exactly the
+variation the presence baskets lacked.
+
+### Pairs that became stronger in the ICU
+
+Now we run pair rules on the surge baskets, one department and one year
+at a time. Working inside one department matters. If we pooled all
+departments, a pair would look "together" just because both items are
+on the same department's list, and we already know that. Inside one
+department every item is always present, so surging together is the
+only thing left to measure.
+
+```{python}
+def co_surge(department, year):
+    """Pair rules on surge baskets, for one department's MSRs in one year."""
+    ids = [m for m in S.index if dept_of[m] == department and year_of[m] == year]
+    cols = [c for c in S.columns if X.loc[ids, c].any()]     # items this department asks for
+    M = S.loc[ids, cols].to_numpy()
+    p, both = M.mean(axis=0), M.T @ M / len(ids)
+    rows = [(a, b, p[j], both[i, j], both[i, j] / p[i] if p[i] else np.nan,
+             both[i, j] / (p[i] * p[j]) if p[i] * p[j] else np.nan)
+            for i, a in enumerate(cols) for j, b in enumerate(cols) if i != j]
+    return pd.DataFrame(rows, columns=["if_item", "then_item", "then_share", "support",
+                                       "confidence", "lift"])
+
+icu_cmp = co_surge("D130", 2020).merge(co_surge("D130", 2019), on=["if_item", "then_item"],
+                                       suffixes=("_2020", "_2019"))
+n95 = icu_cmp[icu_cmp.if_item == "ITM-20005"].sort_values("support_2020", ascending=False)
+(n95.assign(then_item=n95.then_item.map(short))
+    [["then_item", "then_share_2020", "support_2019", "support_2020", "confidence_2020",
+      "lift_2020"]]
+    .round(2).head(8).reset_index(drop=True))
+```
+
+The table reads "if N95 respirators surge on an Intensive Care MSR,
+what else surges?" `then_share_2020` is how often the other item surged
+at all in 2020. In 2019 these pairs almost never surged together.
+In 2020, surgical masks surged together with N95s on 73% of the ICU's
+requests. When N95s surged, masks surged too 96% of the time.
+Isolation gowns, patient gowns, gloves, disinfectant and oxygen masks
+follow close behind.
+
+Now look at the lift column. It is only about 1.2. Have we found a weak
+link? No. This is the lift limit at work. In 2020, each of these items
+surged on roughly three quarters of the ICU's MSRs (the
+`then_share_2020` column), so no pair could have a lift much above
+$1/0.75$. When the whole hospital surges, lift
+cannot tell pairs apart. Support and timing tell the story instead.
+
+The chart below shows the six pairs with the highest co-surge support
+in 2020, and the four with the lowest.
+
+```{python}
+#| label: fig-icu-co-surge
+#| fig-cap: "Share of Intensive Care MSRs on which both items surge, 2019 (grey) and 2020 (blue). The grey bars are too small to see: in 2019 these pairs never surged together. In 2020, PPE items surged together on most requests. The medical-surgical pairs at the bottom surged together rarely, only at the tops of the waves."
+pairs20 = icu_cmp[icu_cmp.if_item < icu_cmp.then_item].sort_values("support_2020", ascending=False)
+top = pd.concat([pairs20.head(6), pairs20.tail(4)])
+labels = [f"{short[a]} + {short[b]}" for a, b in zip(top.if_item, top.then_item)]
+y = np.arange(len(top))
+fig, ax = plt.subplots(figsize=(8, 4.8))
+ax.barh(y + 0.2, top.support_2019, height=0.4, color=GREY, label="2019")
+ax.barh(y - 0.2, top.support_2020, height=0.4, color=BLUE, label="2020")
+ax.set_yticks(y, labels, fontsize=8)
+ax.invert_yaxis()
+ax.set_xlabel("Share of ICU MSRs where both items surge")
+ax.set_title("Pairs that surge together in the ICU")
+ax.legend()
+plt.show()
+(top.assign(if_item=top.if_item.map(short), then_item=top.then_item.map(short))
+    [["if_item", "then_item", "support_2019", "support_2020", "lift_2020"]].round(2)
+    .reset_index(drop=True))
+```
+
+The bottom four pairs are medical-surgical items: IV bags, IV sets,
+alcohol pads and syringes. They surged together on fewer than one ICU
+request in five. But their lift is high, from about 2.4 to 3.3. These items
+surge rarely, and when one surges, the others tend to surge in the same
+weeks. Here lift does its job: it finds pairs that share a rare event.
+
+### Every department in one table
+
+The same comparison for each department: the pair whose co-surge
+support rose the most from 2019 to 2020.
+
+```{python}
+rows = []
+for d in sorted(dept_of.unique()):
+    both = co_surge(d, 2020).merge(co_surge(d, 2019), on=["if_item", "then_item"],
+                                   suffixes=("_2020", "_2019"))
+    both = both[both.if_item < both.then_item]
+    best = both.loc[(both.support_2020 - both.support_2019).idxmax()]
+    rows.append({"department": d, "pair": f"{short[best.if_item]} + {short[best.then_item]}",
+                 "support_2019": best.support_2019, "support_2020": best.support_2020,
+                 "lift_2020": best.lift_2020})
+pd.DataFrame(rows).round(2)
+```
+
+In every clinical department, the pair that grew most is two PPE items,
+and N95 respirators are in it each time. Surgery's sterile gloves and
+gowns surged together on 64% of its requests, even though elective
+surgery paused in the spring of 2020: the wave pushed PPE use up more
+than the pause pushed it down (@sec-ch18 saw the same two forces).
+Environmental Services' top pair is two cleaning products. Pharmacy's
+top pair is acetaminophen with heparin, on 29% of its requests.
+
+### Month by month
+
+A yearly number hides the timing. The last chart in this section
+follows two ICU pairs month by month: N95 with HME filters, and N95 with
+IV bags.
+
+```{python}
+#| label: fig-co-surge-timeline
+#| fig-cap: "Share of Intensive Care MSRs on which both items surge, by month. N95 respirators and HME filters surge together in every COVID-19 wave. N95 respirators and IV bags surge together only at the peaks."
+icu_ids = [m for m in S.index if dept_of[m] == "D130"]
+month = lines.groupby("msr_id").msr_date.first()[icu_ids].dt.to_period("M").dt.start_time
+together = pd.DataFrame({
+    "N95 + HME filters": S.loc[icu_ids, "ITM-20005"] & S.loc[icu_ids, "ITM-40002"],
+    "N95 + IV bags": S.loc[icu_ids, "ITM-20005"] & S.loc[icu_ids, "ITM-30004"],
+}).groupby(month.values).mean()
+fig, ax = plt.subplots(figsize=(8, 3.8))
+ax.plot(together.index, together["N95 + HME filters"], color=RED, lw=1.8, label="N95 + HME filters")
+ax.plot(together.index, together["N95 + IV bags"], color=AMBER, lw=1.8, label="N95 + IV bags")
+ax.set_ylabel("Share of ICU MSRs, both surge")
+ax.set_title("Surging together, month by month (Intensive Care)")
+ax.legend()
+plt.show()
+together.groupby(together.index.year).mean().round(2)
+```
+
+N95s and HME filters rise and fall together with each wave, in 2020,
+in winter 2020 to 2021, in late summer 2021 and in winter 2021 to 2022.
+N95s and IV bags overlap far less. For a planner this is the most
+useful kind of rule: "when this item starts to surge, that one will
+too". @sec-ch23 predicts surges for single items. Rules like these
+tell you which other items to watch when one prediction fires.
+
+## Items that keep the same company
+
+Rules answer questions about pairs. Sometimes you want a picture of all
+items at once, or a ranking of the items most like one item. A simple
+way is an **item embedding**: a short list of numbers for each item,
+built so that items with similar baskets get similar numbers.
+
+The idea comes from language. Linguists say "you shall know a word by
+the company it keeps": words that appear in the same sentences tend to
+mean similar things. For us, items that appear in the same baskets tend
+to serve the same care. We take each item's row in the transposed
+basket matrix (a long list of zeros and ones, one per MSR) and squeeze
+it down to a few numbers.
+
+### Truncated SVD
+
+The squeezing tool is **truncated singular value decomposition (SVD)**.
+It writes the item-by-basket matrix as a product of three smaller
+matrices and keeps only the $k$ strongest parts.
+
+$$
+A \approx U_k \, \Sigma_k \, V_k^\top
+$$
+
+- $A$ is the item-by-basket matrix: 28 rows, one column per MSR. We
+  scale each row to length 1, so popular items do not dominate.
+- $k$ is the number of parts we keep, here 5.
+- $V_k$ has one row per basket and $k$ columns. Each column is a
+  "basket pattern", a typical mix of items.
+- $\Sigma_k$ is a diagonal matrix of $k$ weights, the strength of each
+  pattern.
+- $U_k \Sigma_k$ has one row per item and $k$ columns. That row is the
+  item's embedding: how much of each pattern the item follows.
+
+scikit-learn's `TruncatedSVD` returns $U_k \Sigma_k$ from
+`fit_transform`. We use it on two matrices: the presence matrix $X$
+("who asks for it") and the surge matrix $S$ ("when it surges").
+
+```{python}
+def item_vectors(matrix, k=5):
+    """Rows = items. Scale each row to length 1, then compress with SVD."""
+    A = matrix.T.to_numpy(dtype=float)
+    A = A / np.linalg.norm(A, axis=1, keepdims=True)
+    svd = TruncatedSVD(n_components=k, random_state=0)
+    return pd.DataFrame(svd.fit_transform(A), index=matrix.columns), svd
+
+vec_seen, svd_seen = item_vectors(X)
+vec_surge, svd_surge = item_vectors(S)
+print("Variance explained, presence:", svd_seen.explained_variance_ratio_.round(2),
+      "total", svd_seen.explained_variance_ratio_.sum().round(2))
+print("Variance explained, surge:   ", svd_surge.explained_variance_ratio_.round(2),
+      "total", svd_surge.explained_variance_ratio_.sum().round(2))
+```
+
+The **explained variance ratio** says how much of the spread in the
+matrix each part keeps. Five parts keep almost all of the presence
+matrix, because it holds only five kinds of basket. The surge matrix is
+richer, so five parts keep less of it.
+
+The first two parts can go on a scatter plot. Several items have exactly
+the same presence row, so they would sit on the same spot. We add a
+little random jitter (with a fixed seed) so you can see that there are
+several dots.
+
+```{python}
+#| label: fig-item-map
+#| fig-cap: "Item embeddings from truncated SVD, first two components, coloured by category (small jitter added). Left, from presence: items sit in tight groups by the departments that ask for them; surgery and pharmacy items sit at the centre because they share no basket with anyone and need their own components. Right, from surge baskets: PPE, respiratory and cleaning items sit together, and medical-surgical items move away from PPE."
+rng = np.random.default_rng(24)
+fig, axes = plt.subplots(1, 2, figsize=(9, 4.4))
+for ax, vec, title in [(axes[0], vec_seen, "Who asks for it"),
+                       (axes[1], vec_surge, "When it surges")]:
+    jitter = rng.normal(0, 0.02, size=(len(vec), 2))
+    for cat, colour in cat_colour.items():
+        mask = (items.category[vec.index] == cat).to_numpy()
+        ax.scatter(vec.loc[mask, 0] + jitter[mask, 0], vec.loc[mask, 1] + jitter[mask, 1],
+                   color=colour, s=30, alpha=0.8, label=cat)
+    ax.set_title(title, fontsize=11)
+    ax.set_xlabel("Component 1")
+axes[0].set_ylabel("Component 2")
+axes[1].legend(fontsize=7, loc="upper right")
+plt.tight_layout()
+plt.show()
+```
+
+On the left, the 28 items fall into a handful of tight groups. Paper
+sits apart, cleaning sits between paper and patient care, and PPE with
+medical-surgical items form one group, because the same departments ask
+for them. On the right, the surge view pulls medical-surgical items
+away from PPE. They are asked for by the same departments but they
+surge in different weeks.
+
+### Nearest items
+
+To rank the items most like one item, we use **cosine similarity**,
+which measures the angle between two vectors.
+
+$$
+\cos(u, v) = \frac{u \cdot v}{\lVert u \rVert \, \lVert v \rVert}
+$$
+
+- $u$ and $v$ are two item embeddings.
+- $u \cdot v$ is the dot product: multiply position by position and add.
+- $\lVert u \rVert$ is the length of $u$.
+- The result is 1 when the vectors point the same way, 0 when they have
+  nothing in common.
+
+```{python}
+def nearest(vec, item_id, n=8):
+    sim = pd.Series(cosine_similarity(vec)[vec.index.get_loc(item_id)], index=vec.index)
+    sim = sim.drop(item_id).sort_values(ascending=False).head(n)
+    return pd.DataFrame({"item": short[sim.index].values, "cosine": sim.round(3).values})
+
+cos_surge = pd.Series(cosine_similarity(vec_surge)[vec_surge.index.get_loc("ITM-20005")],
+                      index=vec_surge.index)
+med_surg = items.index[items.category == "Medical-Surgical"]
+print(f"Surge view, N95 to medical-surgical items: cosine {cos_surge[med_surg].min():.2f} "
+      f"to {cos_surge[med_surg].max():.2f}")
+pd.concat([nearest(vec_seen, "ITM-20005"), nearest(vec_surge, "ITM-20005")],
+          axis=1, keys=["presence", "surge"])
+```
+
+For N95 respirators, all eight neighbours in the presence view have
+cosine 1. They are PPE and medical-surgical items that the same
+departments ask for, and there are more ties below them. The presence
+view cannot rank them. The surge view separates them. The other
+PPE items come first with cosine 1. The PPE items move as one because
+the simulator gives the whole PPE category one shock. Then come oxygen
+masks and HME filters, just below 1, then cleaning items. The
+medical-surgical items come further down, with the cosines printed
+above the table.
+
+Read the two views as two kinds of company. Presence says "who keeps
+this item in the cupboard". Surge says "who runs out with it". A real
+recommender would combine them with other signals, such as quantity,
+price and clinical use. On a real item master with thousands of items
+and baskets with dozens of lines, embeddings also make search faster:
+comparing short vectors is cheap, and items no rule connects can still
+be close.
+
+## Uses in the hospital
+
+### Suggested items
+
+A suggestion engine can be very small. Take the items already on the
+request. Find the rules whose "if" item is in the cart and whose "then"
+item is not. Rank the "then" items by confidence, and break ties by
+lift.
+
+```{python}
+pair_rules = rules[rules.if_items.map(len) == 1].assign(if_item=lambda d: d.if_items.str[0])
+
+def suggest(cart, rules=pair_rules, n=3):
+    """Items not in the cart, ranked by the best rule that points to them."""
+    hits = rules[rules.if_item.isin(cart) & ~rules.then_item.isin(cart)]
+    best = (hits.sort_values(["confidence", "lift"], ascending=False)
+            .drop_duplicates("then_item").head(n))
+    return [f"{short[i]} ({c:.0%})" for i, c in zip(best.then_item, best.confidence)]
+
+print("ICU nurse, cart = N95 + HME filters:", suggest(["ITM-20005", "ITM-40002"]))
+print("EVS lead, cart = toilet tissue:      ", suggest(["ITM-10001"]))
+print("OR, cart = sterile gloves:           ", suggest(["ITM-20003"]))
+```
+
+An ICU nurse with N95s and HME filters is offered oxygen masks first:
+the respiratory pair has the highest lift, so it wins the tie. The
+housekeeping lead is offered the other paper goods, and the operating
+room is offered sterile gowns.
+
+How good is it? Part 5 has a rule: test on later data than you train
+on, and compare with a simple baseline. Here we build the rules from
+2019 MSRs and test on 2020 MSRs. A random split would let 2020 baskets
+teach the rules that we then test on 2020 baskets, which says nothing
+about next year. For each 2020 MSR, we hide one item at a time and ask
+for suggestions from the rest. A hit means the hidden item is the first
+suggestion, or in the top three. The **hit rate** is
+
+$$
+\text{hit rate@}k = \frac{\text{number of tests where the hidden item is in the top } k}{\text{number of tests}}
+$$
+
+- $k$ is how many suggestions the screen shows: 1 or 3 here.
+
+The baseline suggests the most popular items not yet in the cart, the
+same list for everyone.
+
+```{python}
+def conf_matrix(X_part):
+    M = X_part.to_numpy(dtype=float)
+    both = M.T @ M
+    return both / np.maximum(np.diag(both)[:, None], 1), M.mean(axis=0)
+
+conf19, pop19 = conf_matrix(X[year_of == 2019])
+hits, trials = {"rules": [0, 0], "popular": [0, 0]}, 0
+for basket in X[year_of == 2020].to_numpy(dtype=bool):
+    for hidden in np.flatnonzero(basket):
+        cart = basket.copy()
+        cart[hidden] = False
+        for name, score in [("rules", conf19[cart].max(axis=0) + 1e-3 * pop19),
+                            ("popular", pop19)]:
+            ranked = np.argsort(-np.where(cart, -np.inf, score), kind="stable")[:3]
+            hits[name][0] += ranked[0] == hidden
+            hits[name][1] += hidden in ranked
+        trials += 1
+print(f"{trials:,} tests (2020 baskets, one item hidden each time)")
+for name, (h1, h3) in hits.items():
+    print(f"{name:>8}: right first guess {h1 / trials:.1%}, in top three {h3 / trials:.1%}")
+```
+
+`conf19[cart].max(axis=0)` is, for every item, the best confidence of
+any rule from an item in the cart. A tiny popularity term breaks ties.
+
+The rules find the hidden item every time. The popularity baseline is
+right on 82.2% of tests. It does well on the large clinical baskets,
+where the missing item is usually popular. It fails on the small
+baskets, such as surgery and housekeeping. Do not take the 100% to a
+real hospital. It is perfect only because every department sends the
+same list every week, so one item on the cart tells the rules the whole
+basket. On real requests, a fair goal is to beat the popularity baseline
+clearly, and to measure what nurses accept, not only what the model
+guesses.
+
+### Kitting
+
+A **kit** is a set of items packed together and issued under one item
+number, for example an isolation kit with a gown, a mask and gloves.
+Kits save picking time at DC1 and on the ward. Rules with confidence
+near 1 in both directions are kit candidates. But a kit also has fixed
+quantities: one box of this for every two boxes of that. So a good kit
+also needs a steady *ratio* between its items.
+
+We test two ratios on the Fresno ICU's requests: N95s per box of
+isolation gowns, and N95s per case of IV bags. The **coefficient of
+variation (CV)** measures how steady a ratio is.
+
+$$
+\text{CV} = \frac{\sigma}{\mu}
+$$
+
+- $\sigma$ is the standard deviation of the ratio over the year's MSRs.
+- $\mu$ is its mean.
+- A CV of 0.1 means the ratio usually stays within about 10% of its
+  average.
+
+```{python}
+fre_icu = lines[(lines.department == "D130") & (lines.site == "FRE")]
+qty = fre_icu.pivot_table(index="msr_id", columns="item_id", values="qty").join(year_of)
+kit = pd.DataFrame({
+    "N95 per isolation gown box": qty["ITM-20005"] / qty["ITM-20006"],
+    "N95 per IV bag case": qty["ITM-20005"] / qty["ITM-30004"],
+    "year": qty.year})
+cv = kit.groupby("year").agg(lambda s: s.std() / s.mean())
+print("Coefficient of variation of the ratio, Fresno ICU:")
+cv.round(2)
+```
+
+In 2019, both ratios are steady, with a CV of 0.14 to 0.16. In 2020 the
+N95-to-gown ratio stays steady, while the N95-to-IV-bag ratio swings,
+with a CV of 0.54. N95s and gowns are driven by the same thing, so they
+rise and fall together. IV bags follow a different driver. A PPE kit
+would have worked through the pandemic. A kit that mixes PPE with IV
+supplies would have left the ward with too many of one item and too few
+of the other. The general lesson: kit items that share a driver, and
+check the ratio in a crisis year, not only in a calm one.
+
+### Par level planning
+
+@sec-ch15 set par levels for the Fresno ICU's supply room, one item at
+a time. Basket rules add two ideas.
+
+1. **Review together.** Items with confidence 1 in both directions are
+   always on the same request. Count them, review their pars and refill
+   them in the same round, on the same shelf if possible. Our groups
+   from the lift section are a natural shelf layout.
+2. **Raise together.** The surge rules say which pars to raise when one
+   item starts to surge. In the ICU in 2020, when N95s surged, surgical
+   masks surged 96% of the time. A planner who raises the N95 par
+   because of a forecast from @sec-ch23 should raise the masks, gowns and
+   gloves pars in the same change, and check the oxygen masks and HME
+   filters.
+
+A rule is not a forecast. It does not say how much more to stock. It
+says which items to look at together, and that is where many shortages
+start: one item is managed well, and its partner runs out.
+
+::: {.callout-warning title="The simulator wrote these rules"}
+Every rule in this chapter comes from three tables in
+`erp_p2p/simulate.py`. `SITE_DEPARTMENTS` says which departments work at
+each site. `ITEM_DEPARTMENTS` gives each item category's share by
+department, and `SURGERY_ITEMS` gives the two sterile items to Surgery.
+`CATEGORY_SHOCK` gives every item in a category the same pandemic
+shock. The next cell rebuilds each department's basket from those
+tables and compares it with the MSRs.
+:::
+
+```{python}
+from erp_p2p.simulate import SITE_DEPARTMENTS, ITEM_DEPARTMENTS, SURGERY_ITEMS, NETWORK_WEEKLY_USE
+
+def planned_basket(department):
+    """The items the simulator gives a department a share of."""
+    return frozenset(i for i in NETWORK_WEEKLY_USE
+                     if (SURGERY_ITEMS.get(i) or ITEM_DEPARTMENTS[items.category[i]])
+                     .get(department, 0) > 0)
+
+seen = baskets.groupby(["department", "site"]).basket.agg(lambda b: set(b))
+same = [seen[(d, s)] == {planned_basket(d)} for s, depts in SITE_DEPARTMENTS.items() for d in depts]
+print(f"{sum(same)} of {len(same)} department and site pairs ask for exactly the planned basket every week")
+```
+
+Every department at every site sends exactly the basket the simulator's
+tables plan for it, every week. So the presence rules are those tables,
+read back. The surge rules are `CATEGORY_SHOCK` read back: PPE items
+look identical because they share one shock. This makes our results
+look cleaner than real life in three ways.
+
+- **The rules are too sharp.** Real baskets vary, so real confidence
+  values spread out between 0 and 1, and the 100% hit rate falls a lot.
+- **Real items have their own shocks.** In 2020, real N95 demand rose
+  far more than real exam glove demand, and real hospitals switched
+  products when one ran out. A real surge view would separate items
+  inside a category.
+- **Real data has substitutes.** When medium gloves run out, a ward
+  asks for large ones. That creates rules with lift *below* 1 (items
+  that replace each other), which our data never shows.
+
+The methods carry over unchanged. On a real extract, run the same code
+and expect messier, more useful tables.
+
+::: {.callout-tip title="In the real world"}
+- **Baskets are a choice.** One MSR, one patient visit, one case cart
+  or one week of a unit's requests all give different rules. Pick the
+  basket that matches the decision: a request screen needs MSR baskets,
+  a kit needs case or procedure baskets (@sec-ch15's preference cards).
+- **Scale with sparse matrices.** A real hospital has thousands of
+  items and hundreds of thousands of MSRs. Build $X$ as a
+  `scipy.sparse` matrix. $X^\top X$ stays fast because most cells are
+  zero.
+- **Set minimum support with care.** Many important items are rare: a
+  difficult airway cart, a massive transfusion pack. A high minimum
+  support hides them. Run a second pass for rare, critical items with a
+  low minimum and a high lift filter.
+- **Rules need owners.** Show suggestions to a clinical nurse educator
+  or a value analysis committee before they go live. A rule can be true
+  and still clinically wrong to suggest.
+:::
+
+## Common mistakes
+
+- **Ranking by confidence alone.** Popular items win every ranking.
+  Always look at lift too.
+- **Reading a low lift as "no link" when everything is common.** Lift
+  cannot exceed $1/\max(\text{supp}(A), \text{supp}(B))$. In a crisis,
+  when most items surge, support and timing say more.
+- **Using POs as baskets without checking.** If a PO has one line, there
+  is nothing to find. Count lines per document first.
+- **Pooling departments for surge rules.** Two items then look linked
+  just because one department asks for both. Compare inside a
+  department.
+- **Testing on the training baskets.** Build rules on earlier months
+  and test on later months.
+
+## Summary
+
+- In our data, a PO always has one line, so the basket for "bought
+  together" is the MSR: one department's request on one day.
+- **Support** is how often a set appears, **confidence** is how often
+  the "then" item follows the "if" items, and **lift** compares that with
+  chance. Lift has a ceiling of one over the larger support.
+- **Apriori** counts only sets whose parts are frequent. Pairs come from
+  one matrix product, $X^\top X$; triples come from frequent pairs.
+- Cedar Valley's MSRs hold only five kinds of basket, one per group of
+  departments, so the presence rules restate which departments share
+  items. Surgery and pharmacy items have the highest lift, cleaning
+  items the lowest, because they are on almost every request.
+- Lift groups match the communities of @sec-ch21, and show why the
+  cleaning items blurred them: they go with everyone.
+- **Surge baskets** reveal the pandemic: PPE pairs that never surged
+  together in 2019 surged together on most clinical requests in 2020.
+- **Item embeddings** from truncated SVD and **cosine similarity** rank
+  the items that keep the same company, by who asks for them or by when
+  they surge.
+- Uses: suggested items on a request screen, kits with steady ratios,
+  and par levels reviewed and raised together.
+
+## Try it yourself
+
+1. Change the surge threshold from 1.25 to 1.5 and to 1.1. How does the
+   share of surging lines in 2019 change? Which ICU pairs keep the
+   highest co-surge support in 2020?
+2. Make the baskets messier. Drop each MSR line with a probability of
+   20% (use `np.random.default_rng(1)`), rebuild $X$, and run the rules
+   and the 2019-to-2020 hit rate test again. How far do confidence and
+   the hit rate fall, and does the rules engine still beat the
+   popularity baseline?
+3. Use a week as the basket: all MSR lines of one site in one week, any
+   department. Which new rules appear, and why do the cleaning items now
+   have lift close to 1?
+4. Run the co-surge comparison for 2021 against 2019 in the Emergency
+   department (D110). Which pair grew most? Plot it month by month as in
+   @fig-co-surge-timeline.
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Market basket analysis | Finding which items appear together in the same purchase or request |
+| Basket | One unit of "together": here one MSR, one department's request on one day |
+| One-hot basket matrix | A table with one row per basket, one column per item, 1 if present |
+| Support | Share of baskets that hold all items of a set |
+| Rule | "If a basket has A, it also has B", written A ⇒ B |
+| Confidence | Share of baskets with A that also have B |
+| Lift | Confidence divided by the support of B; 1 means no link |
+| Apriori | Count a set only if all its parts are frequent |
+| Downward closure | A set can only be frequent if all its subsets are frequent |
+| Surge basket | The items that run at least 25% above normal on one request |
+| Item embedding | A short vector of numbers per item, so similar items get similar vectors |
+| Truncated SVD | A way to squeeze a large matrix into its few strongest patterns |
+| Cosine similarity | The angle between two vectors: 1 is the same direction, 0 is unrelated |
+| Kit | Items packed and issued together under one item number |
+| Coefficient of variation | Standard deviation divided by the mean; small means steady |

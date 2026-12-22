@@ -1,0 +1,835 @@
+# Purchase orders {#sec-ch09}
+
+**In this chapter**
+
+- What a purchase order is: a legal offer to buy, with a header and lines.
+- How a buyer turns many approved requisitions into one purchase order per supplier.
+- Standard cost, contract prices and price lists.
+- Change orders, cancelled orders and short-closed orders, and the log that records them.
+- The open purchase order report: how much money we have promised but not yet spent.
+
+## Monday morning in Supply Chain
+
+It is Monday, 16 March 2020, at Cedar Valley Health. A buyer in the
+Supply Chain department (D410) opens the work queue. Fourteen approved
+requisitions are waiting. They came in over Thursday and Friday from
+Emergency, Intensive Care, Inpatient Nursing, the clinics and
+Environmental Services.
+
+Most of the lines are for items from three suppliers:
+
+- **Bluewater PPE Imports**: gloves, masks, N95 respirators and isolation gowns.
+- **Clearbrook Cleaning Products**: disinfectant, wipes, hand sanitizer and trash bags.
+- **Valley Medical Distributors**: syringes, IV bags, alcohol pads and patient gowns.
+
+Over the weekend, two of them sent the same short email to their
+customers. Bluewater and Clearbrook are now **on allocation**. Allocation
+means that a supplier ships only a share of what each customer orders.
+The share is often based on what the customer bought in a normal month
+last year. If Cedar Valley orders 200 boxes and its share is half, it
+gets 100 boxes. The rest is not "late". It is simply not coming.
+
+The buyer has a choice. Fourteen requisitions could become fourteen
+purchase orders, each confirmed, cut, shipped and billed on its own. Or
+the buyer could group the lines and send three orders, one per supplier.
+Most buyers pick the second way. It is less work for both sides, and the
+supplier sees the hospital's whole need at once. In this chapter we
+write the code that does this grouping. Then we follow the purchase
+orders through a hard week: a price increase, an allocation cut, a
+cancelled order and an order that is closed before it is complete.
+
+## What a purchase order is
+
+A **purchase order** (PO) is the document a buyer sends to a supplier to
+order goods or services. @sec-ch03 called it a promise. Here is a more
+exact view.
+
+A PO is a legal **offer to buy**. It says: "We will buy these items, in
+these quantities, at these prices, delivered here, on these terms." When
+the supplier accepts the offer, it becomes a **contract**. The supplier
+can accept by sending a confirmation, or simply by shipping the goods.
+In the United States, sales of goods follow a set of laws called the
+Uniform Commercial Code. The fine print on the back of a paper PO, or
+the terms page linked from an electronic one, is part of the offer.
+
+This is why a requisition and a PO are so different:
+
+| | Requisition | Purchase order |
+|---|---|---|
+| Who sees it | Only people inside the hospital | The supplier |
+| What it says | "We need this" | "We offer to buy this from you" |
+| Who creates it | A nurse, a clerk, a department | A buyer in Supply Chain |
+| Legal weight | None | Becomes a contract when accepted |
+| Supplier on it | Not always | Always exactly one |
+| Money in the ledger | None | None (but see "commitments" later) |
+
+Like every document in @sec-ch05, a PO has a header and lines.
+
+The **header** holds what is true for the whole order:
+
+- **PO number**, like `PO-100401`. The ERP gives each PO the next number
+  from a sequence. Numbers are never reused. The supplier prints the PO
+  number on the packing slip and on the invoice, so the PO number is the
+  key that later ties the receipt and the invoice back to the order.
+- **PO date**, the day the order was created.
+- **Supplier**, exactly one per PO.
+- **Buyer**, the person in Supply Chain who owns the order. When the
+  supplier has a question, the buyer answers it.
+- **Payment terms**, such as "Net 30" (pay 30 days after the invoice)
+  or "2/10 net 30" (take 2% off if paid within 10 days, otherwise pay in
+  30 days). They come from the supplier record (@sec-ch07).
+- **Status** and **revision**, which we meet later in this chapter.
+
+Each **line** holds what differs from item to item:
+
+- Item, quantity, unit of measure and **unit price**.
+- **Ship-to location**: where the supplier must deliver the goods.
+  At Cedar Valley it is one of the five sites, such as FRE (Cedar Valley
+  Medical Center, Fresno) or DC1 (the Central Distribution Center).
+- **Department** and **account**: who pays inside the hospital, and which
+  general ledger account the goods go to. The supplier never sees these.
+  They are for us.
+
+Real ERPs split the line further. A PO line can have several delivery
+**schedules** (50 boxes now, 50 next month) and several **distributions**
+(half charged to Emergency, half to Intensive Care). Our model keeps one
+of each per line, which is enough to learn the idea.
+
+## Fourteen requisitions, three suppliers
+
+We start with a fresh Cedar Valley Health from `new_cedar_valley()`. It
+gives us a ledger with opening balances and a procure to pay module with
+every supplier and item already loaded (@sec-ch04).
+
+```{python}
+from datetime import date
+from decimal import Decimal
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+from erp_p2p import Receipt, Requisition, to_frames
+from erp_p2p.charts import use_book_style, BLUE, NAVY, money_axis
+from erp_p2p.sample_data import (LOCATIONS, new_cedar_valley, preferred_supplier,
+                                 suppliers_frame)
+
+use_book_style()
+gl, p2p = new_cedar_valley()
+print(len(p2p.suppliers), "suppliers and", len(p2p.items), "items loaded")
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. We type these
+requisitions by hand so they look like a real hospital week in March
+2020: many small orders for the same few items, from several departments
+and sites, with PPE and cleaning supplies at the top of every list. Real
+ERP data has the same shape, so everything you learn here works on real
+data too.
+:::
+
+We take eight of the fourteen requisitions. Each row below is one
+requisition: its id, date, requester, department, location and lines.
+Item ids come from the item master in @sec-ch06.
+
+```{python}
+# req_id, date, requester, department, location, [(item_id, qty), ...]
+batch_1 = [
+    ("REQ-31201", date(2020, 3, 12), "ED charge nurse", "D110", "FRE",
+     [("ITM-20005", 60), ("ITM-20006", 30), ("ITM-20001", 80)]),
+    ("REQ-31202", date(2020, 3, 12), "ICU charge nurse", "D130", "FRE",
+     [("ITM-20005", 80), ("ITM-30004", 40)]),
+    ("REQ-31203", date(2020, 3, 12), "EVS supervisor", "D310", "FRE",
+     [("ITM-10005", 120), ("ITM-10007", 200)]),
+    ("REQ-31204", date(2020, 3, 13), "Nursing unit clerk", "D140", "SAC",
+     [("ITM-20004", 150), ("ITM-20002", 60), ("ITM-30001", 25)]),
+    ("REQ-31205", date(2020, 3, 13), "Clinic manager", "D150", "BAK",
+     [("ITM-10008", 90), ("ITM-20004", 80)]),
+    ("REQ-31206", date(2020, 3, 13), "ED charge nurse", "D110", "SAC",
+     [("ITM-20001", 50), ("ITM-30005", 40)]),
+    ("REQ-31207", date(2020, 3, 13), "EVS supervisor", "D310", "SAC",
+     [("ITM-10008", 120), ("ITM-10004", 30)]),
+    ("REQ-31208", date(2020, 3, 13), "Clinic manager", "D150", "MOD",
+     [("ITM-20008", 10), ("ITM-30002", 15)]),
+]
+```
+
+A small function submits and approves each requisition. It picks the
+approver's role from the value, using the approval limits from
+@sec-ch08: a manager up to $5,000, a director up to $50,000.
+
+```{python}
+def raise_requisitions(p2p, rows):
+    """Create, submit and approve requisitions. Returns the list."""
+    reqs = []
+    for req_id, req_date, requester, dept, loc, lines in rows:
+        req = Requisition(req_id, req_date, requester, dept, loc)
+        for item_id, qty in lines:
+            req.add(item_id, qty)
+        p2p.submit(req)
+        value = p2p.requisition_value(req)
+        role = "manager" if value <= 5000 else "director"
+        p2p.approve(req_id, approver=f"{dept} {role}", role=role)
+        reqs.append(req)
+    return reqs
+
+reqs = raise_requisitions(p2p, batch_1)
+for r in reqs:
+    print(f"{r.req_id}  {r.department} {r.location}  {r.status:<9}"
+          f" {p2p.requisition_value(r):>9,.2f}  by {r.approved_by}")
+```
+
+Now look at the requisition lines the way a buyer does: by supplier. The
+item master knows the **preferred supplier** of every item, the one we
+normally buy it from. `preferred_supplier()` returns it as a dictionary.
+
+```{python}
+pref = preferred_supplier()
+f = to_frames(p2p)
+req_lines = f["requisition_line"].merge(
+    f["requisition_header"][["req_id", "department", "location"]], on="req_id")
+req_lines["supplier_id"] = req_lines.item_id.map(pref)
+req_lines.groupby("supplier_id").agg(
+    lines=("item_id", "size"), requisitions=("req_id", "nunique"),
+    departments=("department", "nunique"))
+```
+
+Eighteen lines, eight requisitions, but only three suppliers. Bluewater
+appears on five requisitions. That is five separate orders if we create
+one PO per requisition.
+
+## Consolidation: one PO per supplier
+
+Grouping requisition lines from many requisitions into fewer purchase
+orders is called **consolidation**. The rules are simple:
+
+1. Use only approved requisitions.
+2. Put each line in the group of its preferred supplier.
+3. Create one PO per group.
+4. Keep the department and location of every line. Gloves for Emergency
+   in Fresno and gloves for Inpatient Nursing in Sacramento go on
+   different PO lines, because they ship to different docks and are
+   charged to different departments.
+5. Remember which requisition line became which PO line.
+
+Rule 5 needs a word. In @sec-ch03, `create_po` copied a single
+requisition into a PO and stored its `req_id` in the PO header. A
+consolidated PO has many requisitions behind it, so one header field is
+not enough. We keep a separate **link table** with one row per PO line:
+`po_id`, `line_no`, `req_id`, `req_line`. Large ERPs do the same. They
+store the requisition on each PO line or distribution, not on the header.
+
+```{python}
+def consolidate(p2p, reqs, po_date, buyer, first_po, prices=None):
+    """One purchase order per preferred supplier, from many approved requisitions.
+    Returns the new POs and a link table from PO lines to requisition lines."""
+    groups = {}
+    for req in reqs:
+        if req.status != "approved":
+            raise ValueError(f"{req.req_id} is {req.status}, not approved.")
+        for req_line, line in enumerate(req.lines, start=1):
+            groups.setdefault(pref[line.item_id], []).append((req, req_line, line))
+    pos, links = [], []
+    for k, (supplier_id, lines) in enumerate(sorted(groups.items())):
+        po = p2p.create_po(f"PO-{first_po + k}", po_date, supplier_id, buyer=buyer)
+        for req, req_line, line in lines:
+            item = p2p.items[line.item_id]
+            price = (prices or {}).get(line.item_id, item.standard_cost)
+            po.add(line.item_id, line.qty, price, p2p.account_for(item),
+                   req.department, req.location)
+            links.append({"po_id": po.po_id, "line_no": len(po.lines),
+                          "req_id": req.req_id, "req_line": req_line})
+        pos.append(po)
+    for req in reqs:
+        req.status = "ordered"
+    return pos, pd.DataFrame(links)
+```
+
+Read it in two halves. The first loop sorts every requisition line into
+a dictionary keyed by supplier. The second loop creates one PO per
+supplier with `p2p.create_po`, without a requisition, and adds the lines
+one by one with `po.add`. Each line gets its price, its account (from
+`account_for`, as in @sec-ch03) and the department and location of its
+requisition. At the end every requisition moves to `ordered`, so nobody
+orders it a second time.
+
+The buyer runs it on Monday morning.
+
+```{python}
+pos, po_req_link = consolidate(p2p, reqs, date(2020, 3, 16),
+                               buyer="Supply Chain buyer", first_po=100400)
+f = to_frames(p2p)
+f["po_header"][["po_id", "po_date", "supplier_id", "buyer", "status",
+                "revision", "total"]]
+```
+
+Three purchase orders instead of eight. The `req_id` column of
+`po_header` is empty for them, because the link now lives on the lines.
+Here are the lines of the Bluewater order, `PO-100401`.
+
+```{python}
+cols = ["po_id", "line_no", "item_id", "qty", "unit_price", "amount",
+        "account", "department", "location"]
+f["po_line"].query("po_id == 'PO-100401'")[cols]
+```
+
+Eight lines. Two lines are for N95 respirators (`ITM-20005`), one for
+Emergency and one for Intensive Care. They stay apart because they
+belong to different departments. Every line goes to account 1220,
+Inventory - Supplies, because all these items are stocked. And here is
+the link table for the same order:
+
+```{python}
+po_req_link.query("po_id == 'PO-100401'")
+```
+
+With this table, a nurse who asks "what happened to my requisition
+REQ-31201?" gets a clear answer: lines 1, 2 and 3 of `PO-100401`.
+
+Some ERPs merge identical items into one PO line with several
+distributions. The supplier then sees "140 boxes of N95s" on one line,
+and the ERP splits the cost inside. Our version keeps one line per
+requisition line. It is easier to read and gives the same totals.
+
+## What the supplier sees
+
+The supplier does not see our tables. It sees a document: on paper, in a
+PDF, on a supplier portal or as an electronic message. The function
+below prints the supplier's view of a PO. Notice what it leaves out:
+accounts and departments are internal, so they are not printed.
+
+```{python}
+SHIP_TO = {r.location: f"{r.name}, {r.city} {r.state}" for r in LOCATIONS.itertuples()}
+
+def terms_text(s):
+    if s.discount_pct:
+        return f"{s.discount_pct * 100:.0f}/{s.discount_days} net {s.payment_terms_days}"
+    return f"Net {s.payment_terms_days}"
+
+def print_po(po):
+    s = po.supplier
+    print(f"PURCHASE ORDER {po.po_id}   Revision {po.revision}   Date {po.po_date:%d %b %Y}")
+    print(f"Supplier: {s.name} ({s.supplier_id}), {s.city} {s.state}")
+    print(f"Bill to: Cedar Valley Health, Accounts Payable   Buyer: {po.buyer}")
+    print(f"Terms: {terms_text(s)}   Currency: USD")
+    print(f"{'Ln':>2} {'Item':<9} {'Description':<33} {'Qty':>4} UOM {'Price':>7} {'Amount':>9} Ship")
+    for l in po.lines:
+        it = p2p.items[l.item_id]
+        print(f"{l.line_no:>2} {l.item_id:<9} {it.description[:33]:<33} {l.qty:>4} {it.uom:<3}"
+              f" {l.unit_price:>7,.2f} {l.amount:>9,.2f} {l.location}")
+    print(f"{'Total':>63} {po.total:>9,.2f}")
+    for code in sorted({l.location for l in po.lines}):
+        print(f"  Ship to {code}: {SHIP_TO[code]}")
+
+print_po(p2p.pos["PO-100401"])
+```
+
+Every field a supplier needs is there: who orders, what, how many, at
+what price, where to deliver, and how and when it will be paid. The PO
+number and the line numbers come back to us later, on the ship notice,
+the packing slip and the invoice. That is how the receiving dock in
+@sec-ch10 and accounts payable in @sec-ch11 find the right order.
+
+## Prices: standard cost, contract price and price lists
+
+So far every PO line used the item's **standard cost**. Standard cost is
+the expected price of one unit, stored in the item master (@sec-ch06).
+It is a planning number. It is a good default, but it is not always the
+price the supplier agreed to.
+
+Hospitals buy most of their supplies under **contracts**. A contract
+fixes the price of each item with one supplier for a period, often a
+year or more. Many US hospitals join a **group purchasing organization**
+(GPO), which negotiates contracts for thousands of hospitals at once and
+gets lower prices because of the volume. The contract prices are loaded
+into the ERP as a **price list**: one row per supplier, item and period.
+
+Our package has no price list table, so we write a small one. Surgery
+buys from Harborview Surgical Supply under a 2020 contract.
+
+```{python}
+price_list = pd.DataFrame([
+    ("CTR-2020-031", "SUP-0103", "ITM-20003", 41.40, date(2020, 1, 1), date(2020, 12, 31)),
+    ("CTR-2020-031", "SUP-0103", "ITM-20007", 79.20, date(2020, 1, 1), date(2020, 12, 31)),
+    ("CTR-2020-031", "SUP-0103", "ITM-30006", 90.00, date(2020, 1, 1), date(2020, 12, 31)),
+], columns=["contract_id", "supplier_id", "item_id", "contract_price",
+            "valid_from", "valid_to"])
+
+def contract_prices(supplier_id, on):
+    """Prices from every contract line of this supplier that is valid on the date."""
+    valid = ((price_list.supplier_id == supplier_id)
+             & (price_list.valid_from <= on) & (price_list.valid_to >= on))
+    return {r.item_id: Decimal(str(r.contract_price)) for r in price_list[valid].itertuples()}
+
+contract_prices("SUP-0103", date(2020, 3, 16))
+```
+
+A price list always has dates. A price that was right in 2019 may be
+wrong in 2020, so we look up the price that is valid on the PO date.
+
+On Friday the operating room (D120 Surgery) sent one more requisition:
+sterile surgical gloves and sterile surgical gowns. Both come from
+Harborview. This time there is only one requisition for that supplier,
+so the buyer uses `create_po` directly and passes the contract prices
+with `prices=`. Any item missing from the dictionary falls back to its
+standard cost.
+
+```{python}
+req9 = Requisition("REQ-31209", date(2020, 3, 13), "OR charge nurse", "D120", "FRE")
+req9.add("ITM-20003", 40).add("ITM-20007", 30)
+p2p.submit(req9)
+p2p.approve("REQ-31209", approver="D120 manager", role="manager")
+
+prices = contract_prices("SUP-0103", date(2020, 3, 16))
+po_or = p2p.create_po("PO-100403", date(2020, 3, 16), "SUP-0103", req=req9,
+                      prices=prices, buyer="Supply Chain buyer")
+for l in po_or.lines:
+    std = p2p.items[l.item_id].standard_cost
+    print(f"{l.item_id}  standard {std:>6,.2f}  contract {l.unit_price:>6,.2f}"
+          f"  saving {(std - l.unit_price) * l.qty:>7,.2f}")
+print(po_or.po_id, "total", f"{po_or.total:,.2f}", "| terms:", terms_text(po_or.supplier))
+```
+
+The contract saves $448 on one small order. Across a year of orders, the
+gap between standard cost and contract price adds up to real money. The
+`consolidate` function takes the same `prices=` argument, so a buyer can
+pass contract prices there too.
+
+The PO price matters later. Accounts payable compares the invoice price
+with the PO price, not with the standard cost. A PO with the wrong price
+causes a match exception in @sec-ch12, even when the supplier billed
+exactly what the contract says.
+
+## Change orders
+
+A PO is rarely final on the day it is sent. The supplier answers with an
+**acknowledgement**: a message that confirms the order, or confirms it
+with changes. In March 2020 many acknowledgements came back with
+changes.
+
+On Tuesday, 17 March, Bluewater acknowledges `PO-100401` with two
+changes:
+
+1. The price of isolation gowns goes from $62.00 to $74.40 a case, 20%
+   more. The goods have not shipped, so the supplier may still change its
+   offer. The buyer can accept the new price or cancel the line.
+2. N95 respirators are on allocation at 50%. Bluewater will ship half of
+   each N95 line.
+
+The buyer accepts both. In the ERP, a change to a sent PO is a **change
+order**. `change_po` changes the quantity or the price of one line. Each
+call adds one to the PO's **revision** number and writes a row to
+`po_log`, the PO's change history.
+
+```{python}
+po = p2p.pos["PO-100401"]
+
+def lines_for(po, item_id):
+    return [l.line_no for l in po.lines if l.item_id == item_id]
+
+for n in lines_for(po, "ITM-20006"):          # price increase on isolation gowns
+    p2p.change_po("PO-100401", n, "Supply Chain buyer", date(2020, 3, 17),
+                  unit_price="74.40")
+for n in lines_for(po, "ITM-20005"):          # N95 allocation: half of each line
+    p2p.change_po("PO-100401", n, "Supply Chain buyer", date(2020, 3, 17),
+                  qty=po.line(n).qty / 2)
+
+print("Revision:", po.revision, "| new total:", f"{po.total:,.2f}")
+pd.DataFrame(p2p.po_log)
+```
+
+The log answers the questions an auditor asks: what changed, from what
+to what, when and by whom. The PO is now at revision 3, one revision for
+each change. Many ERPs group several line changes into one revision,
+because the supplier receives them as one change order. Either way, the
+supplier gets the new version of the PO with the new revision number on
+top.
+
+```{python}
+print_po(po)
+```
+
+Lines 1 and 4 dropped from 60 and 80 boxes to 30 and 40. Line 2 costs
+$2,232 instead of $1,860. The total went down, but the price per gown
+went up, and the item master's standard cost of $62.00 is now out of date.
+
+Notice what allocation does to demand data. The nurses asked for 140
+boxes of N95s. The PO now says 70. A report that reads only PO
+quantities will think Cedar Valley needed 70. The real need lives only
+on the requisitions. This is one reason the first edition of this book
+asked us to keep and read all the data, not just the final orders.
+
+`change_po` has two guards. You cannot lower a quantity below what was
+already received, and you cannot change a price after goods arrived. The
+price of goods already on our shelves is fixed. A price dispute after
+delivery is handled on the invoice, not on the PO.
+
+## The PO talks to the supplier
+
+The messages between buyer and supplier follow a fixed order. A
+sequence diagram shows it, with time running from top to bottom.
+
+```{mermaid}
+%%| label: fig-ch09-po-sequence
+%%| fig-cap: "Messages between the buyer and Bluewater for PO-100401."
+sequenceDiagram
+    participant B as Buyer (D410 Supply Chain)
+    participant S as Supplier (Bluewater PPE)
+    participant R as Receiving dock
+    B->>S: Purchase order PO-100401, revision 0
+    S-->>B: Acknowledgement with changes: gown price up, N95 at 50%
+    B->>S: Change order, PO-100401 revision 3
+    S-->>B: Change accepted
+    S->>B: Ship notice: what is on the truck, by PO line
+    S->>R: Truck arrives with packing slip
+    R->>B: Goods receipt recorded
+```
+
+The **ship notice**, also called an **advance ship notice** (ASN), is
+sent when the truck leaves. It lists each PO line and the quantity on
+the truck. The receiving dock can then plan its day, and the buyer
+learns early that a line is short.
+
+## Cancel or short-close
+
+Two more things happen this week.
+
+On Wednesday, 18 March 2020, the US Centers for Medicare and Medicaid
+Services recommended that hospitals postpone elective surgeries.
+Cedar Valley's operating rooms cut their schedule. Surgery no longer
+needs the gloves and gowns on `PO-100403`, and nothing has arrived yet.
+The buyer **cancels** the PO. A cancelled PO stays in the system with
+status `cancelled`, so the history is complete, but nobody can receive
+against it.
+
+```{python}
+p2p.cancel_po("PO-100403", by="Supply Chain buyer", on=date(2020, 3, 18))
+print(po_or.po_id, po_or.status)
+```
+
+On Thursday, 19 March, Clearbrook delivers part of `PO-100402`. The dock
+records the receipt. A receipt posts a journal entry (Dr inventory,
+Cr GR/IR), which @sec-ch10 explains in full. Here we only need it to make
+the PO partly received.
+
+```{python}
+clearbrook = p2p.pos["PO-100402"]
+rcv = Receipt("RCV-50101", date(2020, 3, 19), clearbrook)
+rcv.add(1, 70).add(2, 200).add(3, 40).add(4, 50).add(5, 30)
+p2p.receive(rcv)
+for l in clearbrook.lines:
+    print(f"line {l.line_no} {l.item_id}: ordered {l.qty:>4.0f}, received {l.qty_received:>4.0f},"
+          f" open {l.open_qty:>3.0f}")
+print("Status:", clearbrook.status)
+```
+
+On Friday, Clearbrook writes that it has no more disinfectant or hand
+sanitizer for its allocation until late April. Waiting for the rest
+makes no sense. The buyer will look for another source, but first must
+stop this PO from expecting goods that will never come.
+
+Cancelling is not possible, because some goods were received and must
+still be billed and paid. So the buyer **short-closes** the PO. Short-close
+means "close this order now, even though not everything arrived".
+`close_po` lowers every line's quantity to what was received, so the
+open quantity becomes zero.
+
+```{python}
+total_before = clearbrook.total
+p2p.close_po("PO-100402", by="Supply Chain buyer", on=date(2020, 3, 20))
+print(f"Total before: {total_before:,.2f}   after short-close: {clearbrook.total:,.2f}")
+print("Status:", clearbrook.status)
+```
+
+The PO total fell by more than $2,400. That money is no longer promised
+to Clearbrook, and the buyer can spend it with another supplier.
+
+The same Friday, Bluewater's first truck arrives with gloves and some of
+the masks. Then we look at all four purchase orders together.
+
+```{python}
+rcv2 = Receipt("RCV-50102", date(2020, 3, 20), po)
+rcv2.add(3, 80).add(8, 50).add(6, 60).add(5, 100)
+p2p.receive(rcv2)
+
+f = to_frames(p2p)
+f["po_header"][["po_id", "supplier_id", "status", "revision", "total"]]
+```
+
+Four orders, four statuses:
+
+| PO | Supplier | Status | Why |
+|---|---|---|---|
+| PO-100400 | Valley Medical | open | Nothing has arrived yet |
+| PO-100401 | Bluewater | partially_received | Gloves came, N95s and gowns did not |
+| PO-100402 | Clearbrook | closed | Short-closed: the rest will never come |
+| PO-100403 | Harborview | cancelled | Surgery no longer needs it, nothing received |
+
+A fifth status, `received`, comes when every line of a PO has arrived in
+full. The log now shows the cancel and the close too, with `line_no`
+empty because they apply to the whole PO.
+
+```{python}
+pd.DataFrame(p2p.po_log).tail(2)
+```
+
+## The life of a purchase order
+
+@sec-ch05 drew the PO statuses as a state diagram. Now we have run every
+arrow in code. Here is the diagram again, with the change order added as
+a loop and with the function that makes each move.
+
+```{mermaid}
+%%| label: fig-ch09-po-states
+%%| fig-cap: "PO statuses and the functions that move a PO from one status to the next."
+stateDiagram-v2
+  [*] --> open : create_po
+  open --> open : change_po (new revision)
+  open --> partially_received : receive part
+  open --> received : receive all
+  partially_received --> partially_received : receive more, change_po
+  partially_received --> received : receive the rest
+  partially_received --> closed : close_po (short-close)
+  received --> closed : close_po after invoicing
+  open --> cancelled : cancel_po (nothing received)
+  closed --> [*]
+  cancelled --> [*]
+```
+
+Two rules are worth remembering. A PO with receipts can only be closed,
+never cancelled, because goods we received must still be paid for. And a
+closed or cancelled PO is final. `receive` and `change_po` refuse to
+touch it.
+
+## Commitments: money promised but not yet spent
+
+The ledger still knows nothing about `PO-100400`. No goods arrived, so
+no journal entry was posted. Yet Cedar Valley has promised Valley
+Medical $2,664. If the finance team looks only at the ledger, it misses
+that promise.
+
+The value of everything ordered but not yet received is called the
+**open commitment**, or simply **commitments**. For each open PO line it
+is the open quantity times the price:
+
+$$
+C = \sum_{l \in L} (q_l - r_l) \times p_l
+$$
+
+- $C$ is the open commitment in dollars.
+- $L$ is the set of lines on POs with status open or partially received.
+- $q_l$ is the quantity ordered on line $l$, after change orders.
+- $r_l$ is the quantity received so far on line $l$.
+- $p_l$ is the unit price on line $l$.
+
+Lines on closed or cancelled POs are not in $L$. Their open quantity is
+zero, or will never be received.
+
+In accounting words, a commitment that is recorded against a budget is
+called an **encumbrance**. Our module does not post encumbrances to the
+general ledger. A PO creates no journal entry, as @sec-ch03 explained,
+and we report commitments from the PO tables instead. That is what most
+private hospitals do. Some public hospitals, such as county and state
+hospitals, follow government budget rules. Their ERPs post an
+encumbrance entry when a PO is approved and reverse it when the goods or
+the invoice arrive, so a department can never promise more than its
+budget. Large ERPs call this feature commitment control or budget
+checking.
+
+Before the report, the rest of the week adds a few more orders. On
+Wednesday the buyer consolidates six more requisitions: toilet tissue
+and paper towels, oxygen masks and ventilator filters, two medicines for
+the pharmacy and four infusion pumps for Intensive Care in Sacramento.
+
+```{python}
+batch_2 = [
+    ("REQ-31210", date(2020, 3, 17), "EVS supervisor", "D310", "FRE",
+     [("ITM-10001", 40), ("ITM-10002", 30)]),
+    ("REQ-31211", date(2020, 3, 17), "ICU charge nurse", "D130", "FRE",
+     [("ITM-40001", 20), ("ITM-40002", 25)]),
+    ("REQ-31212", date(2020, 3, 17), "Pharmacy buyer", "D210", "FRE",
+     [("ITM-60002", 30), ("ITM-60003", 40)]),
+    ("REQ-31213", date(2020, 3, 17), "ICU charge nurse", "D130", "SAC",
+     [("ITM-50003", 4)]),
+    ("REQ-31214", date(2020, 3, 17), "EVS supervisor", "D310", "SAC",
+     [("ITM-10001", 25)]),
+    ("REQ-31215", date(2020, 3, 17), "Nursing unit clerk", "D140", "SAC",
+     [("ITM-40001", 10)]),
+]
+reqs_2 = raise_requisitions(p2p, batch_2)
+pos_2, link_2 = consolidate(p2p, reqs_2, date(2020, 3, 18),
+                            buyer="Supply Chain buyer", first_po=100410)
+for p in pos_2:
+    print(p.po_id, f"{p.supplier.name:<32} lines: {len(p.lines)}  {p.total:>10,.2f}")
+```
+
+The infusion pumps are worth $12,800, so a director approved that
+requisition. They go to account 1500, Medical Equipment, not to
+inventory. The two medicines go to 1230, Inventory - Pharmacy.
+
+## The open PO report
+
+The **open PO report** lists every PO line still waiting for goods. Buyers
+use it every day to chase late orders. Finance uses its total as the
+commitment. We build it from `po_line` and `po_header`.
+
+```{python}
+def open_po_lines(p2p):
+    f = to_frames(p2p)
+    lines = f["po_line"].merge(
+        f["po_header"][["po_id", "po_date", "supplier_id", "status"]], on="po_id")
+    lines = lines[lines.status.isin(["open", "partially_received"])].copy()
+    lines["open_qty"] = lines.qty - lines.qty_received
+    lines["open_value"] = (lines.open_qty * lines.unit_price).round(2)
+    return lines[lines.open_qty > 0]
+
+open_lines = open_po_lines(p2p)
+open_lines[["po_id", "line_no", "item_id", "qty", "qty_received", "open_qty",
+            "unit_price", "open_value", "department"]].head(8)
+```
+
+The same formula, in Python, is one line: `open_qty * unit_price`, then a
+sum. Here is the commitment by supplier.
+
+```{python}
+names = suppliers_frame().set_index("supplier_id")["name"]
+by_supplier = (open_lines.groupby("supplier_id")
+               .agg(open_lines=("line_no", "size"), commitment=("open_value", "sum"))
+               .assign(supplier=lambda d: d.index.map(names))
+               .sort_values("commitment"))
+print(f"Total open commitment: ${by_supplier.commitment.sum():,.2f}")
+by_supplier[["supplier", "open_lines", "commitment"]]
+```
+
+```{python}
+#| label: fig-ch09-open-commitment
+#| fig-cap: "Open purchase order commitment by supplier, 20 March 2020."
+fig, ax = plt.subplots(figsize=(7, 3.6))
+colors = [NAVY if s == "SUP-0108" else BLUE for s in by_supplier.index]
+ax.barh(by_supplier.supplier, by_supplier.commitment, color=colors)
+for y, v in enumerate(by_supplier.commitment):
+    ax.text(v + 150, y, f"${v:,.0f}", va="center", fontsize=9, color=NAVY)
+money_axis(ax, axis="x")
+ax.set_xlim(0, by_supplier.commitment.max() * 1.2)
+ax.set_xlabel("Open commitment (open qty x PO price)")
+ax.set_title("Money promised to suppliers, not yet received")
+plt.tight_layout()
+plt.show()
+```
+
+Tri-County's bar is the longest because of one equipment line, the four
+infusion pumps. Equipment orders are few but large, so they often lead a
+commitment report. Clearbrook and Harborview are not on the chart,
+because their POs are closed and cancelled. Bluewater's bar shows only
+what is still open after the first delivery and the allocation cut.
+
+Finance often wants the same number by department, because budgets are
+kept by department:
+
+```{python}
+(open_lines.groupby("department")["open_value"].sum()
+ .sort_values(ascending=False).map("${:,.2f}".format))
+```
+
+Intensive Care (D130) carries most of the commitment: ventilator
+filters, oxygen masks, N95s and the infusion pumps. A public hospital
+that posts encumbrances would see the same picture in its budget report.
+
+::: {.callout-tip title="In the real world"}
+**Electronic POs.** Most hospital POs do not travel on paper. In the
+United States they are sent as **EDI** messages, a standard format
+for business documents sent between computers. Each message type has a
+number: **850** is the purchase order, **855** the acknowledgement,
+**860** a change order from the buyer, **865** a change from the
+supplier, **856** the advance ship notice and **810** the invoice.
+Smaller suppliers often use a **supplier portal** instead: a website
+where the supplier logs in, sees its POs, confirms them and enters ship
+dates.
+
+**Blanket POs and contracts.** For items bought every week, buyers often
+create a **blanket PO**: one long agreement with a supplier for a period
+and a maximum amount. Each delivery is then a small **release** against
+the blanket PO, without a new negotiation. PeopleSoft and Oracle call
+these contracts and blanket purchase agreements. SAP calls them outline
+agreements. Contract prices, like our `price_list`, live inside them,
+and the ERP copies the right price onto each PO line.
+:::
+
+::: {.callout-warning title="Common mistakes"}
+- **Changing a PO without a log.** Editing a quantity or price in place
+  loses the history. Always use a change order with a revision number.
+- **Cancelling a PO that has receipts.** The goods arrived and must be
+  paid. Short-close it instead.
+- **Leaving dead POs open.** An open PO for goods that will never come
+  inflates the commitment report and confuses the receiving dock. Close
+  it.
+- **Reading allocated PO quantities as demand.** After a supplier cuts a
+  line, the PO shows what we could get, not what we needed. Keep the
+  requisition quantities for demand analysis.
+:::
+
+## Summary
+
+- A **purchase order** is a legal offer to buy, sent to one supplier.
+  When the supplier accepts it, it becomes a contract.
+- A PO has a header (PO number, date, supplier, buyer, terms, status,
+  revision) and lines (item, quantity, price, ship-to location,
+  department, account). The supplier sees everything except the internal
+  department and account.
+- **Consolidation** groups approved requisition lines by preferred
+  supplier into one PO per supplier. Each PO line keeps its own
+  department and location, and a link table remembers which requisition
+  line it came from.
+- The PO price can be the item's standard cost or a **contract price**
+  from a dated price list. Pass contract prices with `prices=`.
+- A **change order** (`change_po`) changes a line's quantity or price,
+  raises the revision and writes to `po_log`. Allocation cuts and price
+  increases are common reasons.
+- `cancel_po` cancels a PO with no receipts. `close_po` short-closes a PO
+  that will never be completed. Both are final.
+- The **open commitment** is $\sum (q_l - r_l) \times p_l$ over open PO
+  lines. Our module reports it but does not post it. Some public
+  hospitals post it as an **encumbrance**.
+
+## Try it yourself
+
+1. Add a ninth requisition to `batch_1` for Granite State Respiratory
+   (for example `ITM-40002`, 10 cases, D130 at SAC). Run `consolidate`
+   again on a fresh `new_cedar_valley()`. How many POs do you get now?
+2. Change `consolidate` so that it merges lines with the same item, the
+   same department and the same location into one PO line. Which
+   requisitions in `batch_1` are affected? Update the link table so that
+   one PO line can point to two requisition lines.
+3. Clearbrook offers a new hand sanitizer price of $13.10 from 1 April
+   2020. Add a price list row with `valid_from` 1 April and check that
+   `contract_prices` returns the old price on 31 March and the new one on
+   1 April. (You need a 2020 contract for Clearbrook first.)
+4. Write a function `po_history(p2p, po_id)` that returns the `po_log`
+   rows of one PO, sorted by date. Then add a column `pct_change` for
+   price and quantity changes, and find the biggest price increase.
+
+## Words to remember
+
+| Word | Meaning |
+|------|---------|
+| Purchase order (PO) | A legal offer to buy goods or services, sent to one supplier |
+| PO number | The unique id of a PO, printed on the supplier's packing slip and invoice |
+| Buyer | The person in Supply Chain who creates and owns a PO |
+| Ship-to location | The place where the supplier must deliver a PO line |
+| Payment terms | When the invoice must be paid, and any discount for paying early |
+| Allocation | A supplier ships only a share of what each customer orders |
+| Consolidation | Grouping lines from many requisitions into one PO per supplier |
+| Link table | A table that records which requisition line became which PO line |
+| Standard cost | The expected price of one unit, kept in the item master |
+| Contract price | The price agreed with a supplier for a period |
+| Price list | A table of contract prices by supplier, item and date |
+| Group purchasing organization (GPO) | A group that negotiates contracts for many hospitals at once |
+| Acknowledgement | The supplier's reply that confirms a PO, with or without changes |
+| Change order | A change to the quantity or price of a PO that was already sent |
+| Revision | The version number of a PO, raised by every change order |
+| Advance ship notice (ASN) | A message that lists what is on the truck, by PO line |
+| Cancel | Stop a PO that has no receipts |
+| Short-close | Close a PO before all of it arrived, because the rest will never come |
+| Open commitment | Open quantity times price over all open PO lines |
+| Encumbrance | A commitment recorded against a budget, sometimes posted to the ledger |
+| Blanket PO | A long agreement with a supplier; each delivery is a release against it |
+| EDI 850 / 855 | The electronic purchase order and its acknowledgement |

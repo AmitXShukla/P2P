@@ -1,0 +1,1228 @@
+# Dashboards for buyers {#sec-ch22}
+
+**In this chapter**
+
+- What a buyer needs to see each morning, and where each answer lives in the database.
+- How to turn SQL results into a few small tables, and pass them to a web page with `ojs_define()`.
+- How to build a KPI row and four interactive views: spend over time, a supplier scorecard, stock and backorders, and an invoice work queue.
+- How to give every interactive view a static twin, for print, video and readers without JavaScript.
+- Simple rules for operational dashboards: few numbers, sorted by action, colours that mean something.
+
+## Monday morning in the buying office
+
+It is Monday, 11 January 2021. The winter wave of COVID-19 is at its
+peak in California. At Cedar Valley Health, a buyer in the Supply Chain
+department (D410) arrives at the distribution center in Fresno before
+seven. The intensive care units are full. The phone will start ringing
+at eight.
+
+Before that, the buyer wants answers to five questions:
+
+1. Which purchase orders should have arrived by now, and which are due this week?
+2. Which items are short? Which ones did departments ask for last week and not get?
+3. Which supplier invoices are stuck in a match exception, waiting for someone to decide?
+4. Which invoices carry an early payment discount that ends this week?
+5. Which suppliers deliver on time right now, and which ones do not?
+
+Every answer is already in the ERP. We built each process in parts 2
+and 3 of this book. The problem is that the answers sit behind five
+different menus. In many hospitals the buyer runs a purchase order
+inquiry, an inventory report, the match exception queue, a voucher
+inquiry and a supplier report, one after the other. Then the buyer
+copies the results into a spreadsheet and colours the bad rows by hand.
+By the time the spreadsheet is ready, it is nine o'clock.
+
+A **buyer dashboard** puts the five answers on one page. A
+**dashboard** is one screen of numbers and charts that answers the
+questions a person asks again and again. This chapter builds one for
+Cedar Valley's buyers.
+
+| Question | Process | Chapter | Tables |
+|---|---|---|---|
+| Late and due purchase orders | Purchase orders, receipts | @sec-ch09, @sec-ch10 | `po_header`, `po_line`, `receipt_header`, `receipt_line` |
+| Short items and backorders | Inventory, auto-replenishment | @sec-ch15, @sec-ch16 | `stock_weekly`, `items` |
+| Stuck invoices | Three-way match | @sec-ch12 | `voucher_header` |
+| Discounts ending soon | Invoices, payments | @sec-ch11, @sec-ch13 | `voucher_header`, `suppliers` |
+| Supplier delivery performance | Receipts, delays | @sec-ch10, @sec-ch20 | `po_header`, `receipt_header` |
+
+In @sec-ch19 we looked at spend over months and years, and in @sec-ch20
+at delays and backlogs. Those chapters looked back to understand. This
+chapter looks at today, to act. That is the difference between an
+**analytical dashboard** and an **operational dashboard**. Book 1,
+chapter 20, makes the same split for finance teams.
+
+### Why we fix the date
+
+A real buyer dashboard always uses today's date. In SQL that is
+`CURRENT_DATE`, and in Python it is `date.today()`. Our sample data runs
+from 2019 to 2022, and you read this book later than that. With today's
+date, every purchase order would look years late.
+
+So we pick an **as-of date**: the date the dashboard pretends is today.
+We choose Monday, 11 January 2021, the week the winter wave peaks in
+our simulation (@sec-ch17).
+We put the date in one variable, `AS_OF`, and every query and rule uses
+that variable. No line of code calls `date.today()`. When you move the
+dashboard to real data, you change one line.
+
+It is Monday morning, so nothing has happened yet today. We count only
+documents dated *before* the as-of date. A receipt dated 11 January has
+not arrived yet at seven in the morning.
+
+## From the database to the page
+
+This book is a **static website**: a set of HTML files with no Python
+running behind them. Book 1, chapter 19, showed how filters and charts
+still work on such a page. The trick is to split the work in two.
+
+1. **When the book is built**, Python runs the SQL, cleans the results
+   with pandas, and makes a few small summary tables.
+2. **In the reader's browser**, a small program in **Observable
+   JavaScript** (**OJS**) reads those tables. When you pick a supplier
+   or move a slider, the browser filters the rows and redraws the chart.
+
+The bridge between the two is one function, `ojs_define()`. It takes
+Python values and writes them into the page as data. OJS comes with
+**Inputs** (select boxes, sliders, check boxes, search boxes, tables)
+and **Plot** (a chart library). OJS is **reactive**: when an input
+changes, every cell that uses it runs again by itself, like a formula in
+a spreadsheet.
+
+```{mermaid}
+%%| label: fig-dashboard-flow
+%%| fig-cap: "How the buyer dashboard gets its data. SQL and pandas run once when the page is built. The browser filters and redraws the interactive views. The same pandas tables also feed static matplotlib twins for print."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    DB[("Database: SQLite or Postgres")] --> SQL[SQL queries with the as-of date]
+    SQL --> PD["pandas: dates, rules, KPIs"]
+    PD --> DEF["ojs_define(): small tables into the page"]
+    DEF --> PAGE["Web page: Inputs and Plot"]
+    PD --> MPL["matplotlib: static twins"]
+    MPL --> PDF[PDF, print and video]
+    USER([Buyer]) --> PAGE
+```
+
+Two rules follow from this picture.
+
+- **Send small tables.** A browser is not a database. We send summaries
+  of a few hundred rows, never the 5,173 purchase orders with all their
+  lines and receipts. SQL and pandas do the heavy work.
+- **Every interactive view gets a static twin.** OJS runs only in a web
+  browser with JavaScript. The PDF version of this book, the video and
+  some readers will never see it. So after each interactive view we draw
+  the same data with matplotlib, for one default selection.
+
+We start, as in every chapter of this part, with the database from
+@sec-ch18. `ensure_loaded` loads the simulation only if the database
+does not have it yet.
+
+```{python}
+import json
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis
+from erp_p2p.db import get_engine, ensure_loaded, query
+
+use_book_style()
+engine = get_engine()                    # SQLite file, or Postgres if P2P_DATABASE_URL is set
+ensure_loaded(engine)                    # loads the simulation once (@sec-ch18)
+AS_OF = pd.Timestamp("2021-01-11")       # the day the dashboard pretends is today
+NEXT_WEEK = AS_OF + pd.Timedelta(days=7)
+as_of = AS_OF.strftime("%Y-%m-%d")       # the same date as text, for SQL parameters
+print(engine.dialect.name, as_of, AS_OF.day_name())
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The tables come from
+the simulation of @sec-ch17, loaded into SQLite or Postgres in
+@sec-ch18. The simulation behaves like the supply data of a real
+hospital group: COVID-19 waves raise the use of masks, gloves and
+disinfectant, suppliers ship late and ship only part of an order during
+a wave, some invoices arrive with a wrong price, and a weekly payment
+run takes early payment discounts. Real ERP data has the same shape, so
+the same dashboard works on real data.
+:::
+
+`ojs_define()` exists only when Quarto builds the page. If you run this
+chapter as a plain Python script or in a notebook, the name is not
+defined. The next cell makes a small stand-in for that case. It does one
+useful thing: it checks that every value can be written as **JSON**, the
+text format the browser reads. A missing value written as `NaN`, or a
+pandas date, would break the page without a clear error. This check
+catches both before you publish.
+
+```{python}
+if "ojs_define" not in globals():        # plain Python, outside Quarto
+    def ojs_define(**data):
+        """Stand-in for Quarto's ojs_define: check that the data is valid JSON."""
+        json.dumps(data, allow_nan=False)
+        print("ojs_define:", ", ".join(f"{k} ({len(json.dumps(v)):,} bytes)"
+                                        for k, v in data.items()))
+
+def to_cols(df):
+    """Columns as plain lists for ojs_define: dates as text, missing values as None."""
+    out = df.copy()
+    for col in out.columns:
+        if pd.api.types.is_datetime64_any_dtype(out[col]):
+            out[col] = out[col].dt.strftime("%Y-%m-%d")
+    return out.astype(object).where(out.notna(), None).to_dict(orient="list")
+```
+
+`to_cols()` turns a DataFrame into one list per column, the same shape
+book 1 used. In the browser, OJS turns the columns back into rows with
+`transpose()`.
+
+## The buyer's morning list
+
+Before we draw anything, we compute the five answers in Python. Each
+answer is one SQL query and a few lines of pandas. The SQL only picks
+and joins rows. The date arithmetic happens in pandas, because SQLite and
+Postgres store dates differently (@sec-ch18). For the same reason we
+compare dates as text: `substr(CAST(po_date AS TEXT), 1, 10)` gives
+`2021-01-05` in both databases.
+
+### Supplier delivery performance
+
+Several answers need the delivery history: when each PO arrived,
+compared with when it should have arrived. One query gives the first
+receipt of every PO. All our POs have one line, so one row per PO is
+also one row per line.
+
+```{python}
+DELIVERY_SQL = """
+SELECT h.po_id, h.po_date, h.supplier_id, s.name AS supplier, l.amount,
+       MIN(rh.receipt_date) AS first_receipt
+FROM po_header h
+JOIN po_line l ON l.po_id = h.po_id
+JOIN suppliers s ON s.supplier_id = h.supplier_id
+LEFT JOIN receipt_header rh ON rh.po_id = h.po_id
+GROUP BY h.po_id, h.po_date, h.supplier_id, s.name, l.amount
+"""
+deliveries = query(engine, DELIVERY_SQL)
+deliveries["po_date"] = pd.to_datetime(deliveries.po_date)
+deliveries["first_receipt"] = pd.to_datetime(deliveries.first_receipt)
+deliveries["lead_days"] = (deliveries.first_receipt - deliveries.po_date).dt.days
+print(len(deliveries), "POs,", deliveries.first_receipt.isna().sum(), "never received")
+```
+
+When should a PO arrive? A real PO line carries a **promised date**,
+the date the supplier agreed to deliver. PeopleSoft calls it the due
+date on the PO schedule, and Oracle calls it the promised date. Our
+sample POs have no such column. So we do what @sec-ch20 did: we take
+each supplier's median lead time in 2019, the calm year before the
+pandemic, as its **normal lead time**. The due date of a PO is then:
+
+$$
+\text{due date} = \text{PO date} + \tilde{L}_s
+$$
+
+- **PO date** is the day we sent the order.
+- $\tilde{L}_s$ is the normal lead time of supplier $s$, in days.
+- The **due date** is the day the goods should be at the dock.
+
+```{python}
+calm = deliveries[deliveries.po_date.dt.year == 2019]
+normal_days = calm.groupby("supplier_id").lead_days.median()
+deliveries["due_date"] = deliveries.po_date + pd.to_timedelta(
+    deliveries.supplier_id.map(normal_days), unit="D")
+deliveries["on_time"] = deliveries.first_receipt <= deliveries.due_date + pd.Timedelta(days=2)
+normal_days
+```
+
+Valley Medical Distributors and Meridian Pharma Wholesale normally need
+3 days. Bluewater PPE Imports, which ships from overseas, needs 12, and
+Tri-County Biomedical Equipment, which delivers ventilators and pumps,
+needs 22.
+
+A delivery is **on time** when the first receipt comes no later than two
+days after the due date. The two days are a **grace window**. Many
+hospitals use one, because a truck that arrives a day late rarely hurts
+anyone. The **on-time rate** of a supplier is the share of its POs that
+arrived on time:
+
+$$
+\text{on-time rate} = \frac{n_{\text{on time}}}{n}
+$$
+
+- $n$ is the number of POs whose goods have arrived.
+- $n_{\text{on time}}$ is the number of those POs whose first receipt
+  came within the grace window.
+
+In pandas this is the mean of a column of `True` and `False` values,
+because `True` counts as 1: `deliveries.on_time.mean()`. @sec-ch20 used
+another rule: a delivery is late when it takes more than one and a half
+times the normal lead time. That rule suits analysis over years. A buyer
+needs a date on the calendar, so the dashboard uses a due date and a
+grace window. We measure the first delivery only. A supplier that ships
+one box on time and the rest a month later still counts as on time
+here. The fill rate of @sec-ch17 catches that case.
+
+### Open purchase orders: overdue and due this week
+
+An **open purchase order line** is a line where we have received less
+than we ordered. @sec-ch20 built an **expediting list** of such lines
+for one Monday in November 2021. The dashboard needs the same list for
+our as-of date, with the due date we just defined.
+
+One more rule. During the waves, suppliers often ship part of an order,
+and the rest sometimes never comes (@sec-ch17). A real buyer
+**short-closes** such a line after a while: the PO is closed, and the
+missing quantity is no longer expected (@sec-ch09). We use a simple
+version of that rule. Lines from POs older than 90 days count as closed,
+so they do not fill the list forever.
+
+```{python}
+OPEN_PO_SQL = """
+SELECT h.po_id, h.po_date, h.supplier_id, s.name AS supplier, l.item_id,
+       i.description, l.qty, l.amount, COALESCE(rc.qty_received, 0) AS qty_received
+FROM po_header h
+JOIN po_line l ON l.po_id = h.po_id
+JOIN suppliers s ON s.supplier_id = h.supplier_id
+JOIN items i ON i.item_id = l.item_id
+LEFT JOIN (SELECT rl.po_id, rl.po_line, SUM(rl.qty) AS qty_received
+           FROM receipt_line rl
+           JOIN receipt_header rh ON rh.receipt_id = rl.receipt_id
+           WHERE substr(CAST(rh.receipt_date AS TEXT), 1, 10) < :as_of
+           GROUP BY rl.po_id, rl.po_line) rc
+       ON rc.po_id = l.po_id AND rc.po_line = l.line_no
+WHERE substr(CAST(h.po_date AS TEXT), 1, 10) < :as_of
+  AND substr(CAST(h.po_date AS TEXT), 1, 10) >= :since
+  AND COALESCE(rc.qty_received, 0) < l.qty
+ORDER BY h.po_date, h.po_id
+"""
+```
+
+The inner query adds up what each PO line received *before* the as-of
+date. This matters. The `qty_received` column in `po_line` holds the
+total at the end of 2022, so it would tell us about deliveries that
+had not happened yet on 11 January 2021. When you build an as-of view,
+always rebuild the state from dated documents, never from a running
+total.
+
+```{python}
+since = (AS_OF - pd.Timedelta(days=90)).strftime("%Y-%m-%d")
+open_lines = query(engine, OPEN_PO_SQL, as_of=as_of, since=since)
+open_lines["po_date"] = pd.to_datetime(open_lines.po_date)
+open_lines["due_date"] = open_lines.po_date + pd.to_timedelta(
+    open_lines.supplier_id.map(normal_days), unit="D")
+open_lines["open_value"] = (open_lines.amount
+                            * (1 - open_lines.qty_received / open_lines.qty)).round(2)
+late = open_lines.due_date < AS_OF
+open_lines["status"] = np.select(
+    [late & (open_lines.qty_received == 0), late, open_lines.due_date < NEXT_WEEK],
+    ["Overdue, nothing received", "Overdue, balance due", "Due this week"], "Later")
+open_lines["days_late"] = (AS_OF - open_lines.due_date).dt.days.clip(lower=0)
+open_lines.groupby("status").agg(lines=("po_id", "count"), open_value=("open_value", "sum"))
+```
+
+We split the late lines in two, because they need different actions.
+
+- **Overdue, nothing received.** Not one box has arrived. The buyer
+  calls the supplier today and asks for a ship date.
+- **Overdue, balance due.** Part of the order came, and the rest is
+  late. The buyer decides whether to wait, to short-close, or to order
+  the balance from another supplier.
+
+The 18 lines with nothing received are worth about $392,000 at PO
+prices. The 109 lines with a balance due are worth about $409,000. Only
+2 lines are due this week. That last number is small for a simple
+reason: DC1 orders every Tuesday, and most suppliers normally need less than a
+week. So the orders from last Tuesday are already due, or already late.
+
+Who are the late suppliers?
+
+```{python}
+open_lines.groupby(["supplier", "status"]).size().unstack(fill_value=0)
+```
+
+Clearbrook Cleaning Products has the most late lines, and 8 of them have
+received nothing. Disinfectant, wipes and hand sanitizer are all in
+high demand in a wave. Valley Medical Distributors has many lines with a
+balance due but only one with nothing received. That fits its profile
+in the simulation: Valley ships fast, but in a wave it ships only about
+nine boxes out of ten.
+
+### Stock: backorders and the reorder point
+
+DC1 refills itself with the order-up-to rule of @sec-ch16. The table
+`stock_weekly` records, for each item and week, the stock on hand, the
+stock on order, what departments asked for, and what DC1 could issue. We
+read the last eight weeks before the as-of date.
+
+```{python}
+STOCK_SQL = """
+SELECT s.week, s.item_id, i.description, i.category, i.supplier_id,
+       s.on_hand, s.on_order, s.requested, s.issued
+FROM stock_weekly s
+JOIN items i ON i.item_id = s.item_id
+WHERE substr(CAST(s.week AS TEXT), 1, 10) >= :since
+  AND substr(CAST(s.week AS TEXT), 1, 10) < :as_of
+"""
+weeks8 = (AS_OF - pd.Timedelta(weeks=8)).strftime("%Y-%m-%d")
+stock_hist = query(engine, STOCK_SQL, since=weeks8, as_of=as_of)
+stock_hist["week"] = pd.to_datetime(stock_hist.week)
+print(stock_hist.week.min().date(), "to", stock_hist.week.max().date(),
+      stock_hist.item_id.nunique(), "items")
+```
+
+Three numbers tell a buyer whether an item is in trouble.
+
+**Days of cover** is how long the stock on the shelf lasts at the
+current rate of demand:
+
+$$
+\text{days of cover} = \frac{Q}{d / 7}
+$$
+
+- $Q$ is the stock on hand at the end of last week, in units.
+- $d$ is the average weekly demand over the last eight weeks: what
+  departments asked for, not what they got.
+- $d / 7$ is the demand per day.
+
+The **reorder point** comes from @sec-ch16. It is the stock position at
+which a new order must go out:
+
+$$
+ROP = d\,L + z\,\sigma_d\,\sqrt{L}
+$$
+
+- $d$ is the average weekly demand, as above.
+- $L$ is the lead time in weeks. We use each supplier's median lead time
+  over the last 13 weeks, so it follows the wave.
+- $\sigma_d$ is the standard deviation of weekly demand over the eight weeks.
+- $z = 1.65$ is the safety factor from @sec-ch16.
+
+The **shortfall** is what departments asked for last week and did not
+get. Any shortfall above zero means a **backorder**: a request that DC1
+could fill only in part.
+
+```{python}
+recent = deliveries[(deliveries.first_receipt < AS_OF)
+                    & (deliveries.first_receipt >= AS_OF - pd.Timedelta(weeks=13))]
+lead_now = recent.groupby("supplier_id").lead_days.median()
+last = stock_hist[stock_hist.week == stock_hist.week.max()].set_index("item_id")
+demand = stock_hist.groupby("item_id").requested.agg(["mean", "std"])
+stock = last[["description", "category", "supplier_id", "on_hand", "on_order"]].copy()
+stock["weekly_demand"] = demand["mean"].round(1)
+stock["lead_weeks"] = (stock.supplier_id.map(lead_now) / 7).round(2)
+stock["reorder_point"] = (demand["mean"] * stock.lead_weeks
+                          + 1.65 * demand["std"] * np.sqrt(stock.lead_weeks)).round()
+stock["days_of_cover"] = (stock.on_hand / (stock.weekly_demand / 7)).round(1)
+stock["shortfall"] = last.requested - last.issued
+stock["status"] = np.select(
+    [stock.shortfall > 0, stock.on_hand + stock.on_order < stock.reorder_point],
+    ["Backordered", "Below reorder point"], "OK")
+stock = stock.reset_index().sort_values(["days_of_cover", "item_id"])
+stock[["item_id", "description", "on_hand", "on_order", "reorder_point",
+       "days_of_cover", "shortfall", "status"]].head(8)
+```
+
+The status rule has an order. A backorder is the most urgent signal,
+because a nurse already went without. Below the reorder point comes
+next: nobody went without yet, but the next order may come too late.
+The **stock position** here is on hand plus on order, as in @sec-ch16.
+
+Three items had a backorder last week: hospital disinfectant, adult
+oxygen masks and ventilator filters. All three have nothing on the
+shelf, and plenty on order. The orders are out. The goods are not here.
+That is a supplier problem, not a planning problem, and the buyer's
+action is to chase the open POs. Two more items are below the reorder
+point: toilet tissue and sterile surgical gloves. Nobody went without
+yet, but neither has anything on order, so tomorrow's order must
+include both.
+
+The other end of the list tells a different story.
+
+```{python}
+stock[["item_id", "description", "on_hand", "weekly_demand", "days_of_cover"]].tail(5)
+```
+
+Every Bluewater item has 40 days of cover or more. After the panic of
+spring 2020, the order-up-to rule ordered far too much protective
+equipment (the bullwhip effect of @sec-ch16). So in January 2021 the
+same buyer is short of disinfectant and has gloves for weeks. A good
+dashboard shows both ends.
+
+### The invoice work queue
+
+The last two answers come from supplier invoices. In @sec-ch12 an
+invoice that fails the three-way match becomes a **match exception**. It
+waits until someone fixes the price, accepts the difference, or asks
+the supplier for a credit. In @sec-ch11 and @sec-ch13 we met **early
+payment discounts**: Harborview Surgical Supply offers 2/10 net 30, and
+Meridian Pharma Wholesale offers 1/15 net 30. The discount is lost if
+we pay after the discount window.
+
+One query reads every voucher that was entered before the as-of date
+and not yet paid. Duplicate invoices are left out (@sec-ch11).
+
+```{python}
+VOUCHER_SQL = """
+SELECT v.voucher_id, v.invoice_no, v.supplier_id, s.name AS supplier, v.po_id,
+       v.invoice_date, v.posted_date, v.paid_date, v.total,
+       s.discount_pct, s.discount_days,
+       CAST(v.match_exception AS INTEGER) AS match_exception
+FROM voucher_header v
+JOIN suppliers s ON s.supplier_id = v.supplier_id
+WHERE substr(CAST(v.invoice_date AS TEXT), 1, 10) < :as_of
+  AND (v.paid_date IS NULL OR substr(CAST(v.paid_date AS TEXT), 1, 10) >= :as_of)
+  AND CAST(v.is_duplicate AS INTEGER) = 0
+"""
+unpaid = query(engine, VOUCHER_SQL, as_of=as_of)
+for col in ["invoice_date", "posted_date", "paid_date"]:
+    unpaid[col] = pd.to_datetime(unpaid[col])
+print(len(unpaid), "unpaid vouchers before", as_of)
+```
+
+`CAST(match_exception AS INTEGER)` turns a true or false value into 1 or
+0. Postgres stores a real boolean and SQLite stores an integer, so the
+cast makes both databases return the same thing.
+
+Now the two kinds of work. An exception is **waiting** on the as-of date
+when it was entered before that date and was posted (released) on or
+after it. A discount **ends this week** when its last day falls in the
+next seven days:
+
+$$
+\text{discount deadline} = \text{invoice date} + k,
+\qquad
+\text{at stake} = p \times \text{invoice total}
+$$
+
+- $k$ is the number of discount days, 10 for Harborview and 15 for Meridian.
+- $p$ is the discount rate, 0.02 or 0.01.
+- **At stake** is the money we lose if we miss the deadline.
+
+```{python}
+waiting = unpaid[(unpaid.match_exception == 1) & (unpaid.posted_date >= AS_OF)].copy()
+waiting["task"] = "Resolve match exception"
+waiting["act_by"] = AS_OF
+waiting["at_stake"] = waiting.total
+
+disc = unpaid[unpaid.discount_days > 0].copy()
+disc["act_by"] = disc.invoice_date + pd.to_timedelta(disc.discount_days, unit="D")
+disc = disc[(disc.act_by >= AS_OF) & (disc.act_by < NEXT_WEEK)].copy()
+disc["task"] = "Pay to keep the discount"
+disc["at_stake"] = (disc.total * disc.discount_pct).round(2)
+
+queue = pd.concat([waiting, disc])
+queue["days_waiting"] = (AS_OF - queue.invoice_date).dt.days
+queue = (queue.sort_values(["act_by", "total"], ascending=[True, False])
+              [["task", "supplier", "voucher_id", "po_id", "total", "at_stake",
+                "act_by", "days_waiting"]].reset_index(drop=True))
+queue
+```
+
+The queue has eight rows. Three match exceptions wait for a decision,
+on invoices worth from about $830 to about $21,000. Five invoices have
+a discount that ends this week. Together they save less than $240. The
+exceptions come first, because an invoice in exception also blocks the
+payment, and a supplier that is not paid during a shortage may move
+our orders to the back of its line.
+
+The rows are sorted by the date we must act, then by the invoice total.
+This is the order the buyer works in. A work queue sorted by voucher
+number would be easier to build, and much less useful.
+
+## The KPI row
+
+A **KPI** (key performance indicator) is one number that shows how the
+work is going. A **KPI row** puts a few of them at the top of the
+dashboard, so the buyer sees the state of the morning in five seconds.
+We pick six numbers for the first four questions, and give each one a
+status. The fifth question, about suppliers, gets its own view.
+
+```{python}
+on_time_13w = recent.on_time.mean()
+nothing = open_lines[open_lines.status == "Overdue, nothing received"]
+due = open_lines[open_lines.status == "Due this week"]
+kpis = pd.DataFrame([
+    ("Overdue PO lines, nothing received", len(nothing), nothing.open_value.sum()),
+    ("PO lines due this week", len(due), due.open_value.sum()),
+    ("Items backordered last week", (stock.status == "Backordered").sum(), np.nan),
+    ("Items below reorder point", (stock.status == "Below reorder point").sum(), np.nan),
+    ("Match exceptions waiting", len(waiting), waiting.total.sum()),
+    ("Discounts ending in 7 days", len(disc), disc.at_stake.sum()),
+], columns=["kpi", "count", "value"])
+kpis["status"] = np.where(kpis.kpi.str.contains("nothing|backordered"), "Act today",
+                          np.where(kpis.kpi.str.contains("due this week"), "Info", "Watch"))
+kpis.loc[kpis["count"] == 0, "status"] = "OK"
+print(f"On-time rate of POs received in the last 13 weeks: {on_time_13w:.0%}")
+kpis
+```
+
+The status rule is written in code, not chosen by eye. Lines with
+nothing received and items with a backorder mean "act today". An
+exception, a discount deadline or an item below the reorder point means
+"watch". Any count of zero means "OK". Due-this-week lines are only
+information. The rule is simple on purpose. A buyer must be able to
+read the rule and agree with it.
+
+On the web page, a KPI row is often a row of boxes in large type. Here
+we draw the boxes with matplotlib, so they look the same on the page,
+in print and in a video. The colour of the band on top of each box
+follows the status: red for "act today", amber for "watch", teal for
+"OK" and blue for information.
+
+```{python}
+#| label: fig-kpi-row
+#| fig-cap: "The KPI row of the buyer dashboard as of Monday, 11 January 2021 (sample data). The band colour shows the status: red means act today, amber means watch, blue is information."
+STATUS_COLOR = {"Act today": RED, "Watch": AMBER, "OK": TEAL, "Info": BLUE}
+fig, axes = plt.subplots(2, 3, figsize=(10, 3.8))
+for ax, row in zip(axes.flat, kpis.itertuples()):
+    ax.set_axis_off()
+    ax.add_patch(plt.Rectangle((0, 0), 1, 1, facecolor="#f4f7fa", edgecolor="#c9d6e2"))
+    ax.add_patch(plt.Rectangle((0, 0.88), 1, 0.12, color=STATUS_COLOR[row.status]))
+    ax.text(0.06, 0.52, f"{row.count:,}", fontsize=24, fontweight="bold", color=NAVY)
+    detail = row.status if pd.isna(row.value) else f"${row.value:,.0f}  ({row.status})"
+    ax.text(0.06, 0.28, row.kpi, fontsize=9.5, color="#33475b")
+    ax.text(0.06, 0.10, detail, fontsize=9, color=STATUS_COLOR[row.status])
+fig.suptitle(f"Buyer dashboard, as of {AS_OF:%A %d %B %Y}", color=NAVY, fontweight="bold")
+plt.tight_layout()
+plt.show()
+```
+
+Look at what is *not* in the row. There is no total spend for the
+year, no count of all open POs and no chart of 2019. Those numbers are
+true, but they do not tell the buyer what to do this morning. Every box
+in the row leads to a list the buyer can work through.
+
+The on-time rate of 78% does not get a box of its own. It belongs to
+the supplier scorecard below, where the buyer can see which suppliers
+pull it down.
+
+## View 1: spend and orders over time
+
+The first interactive view answers a background question: how much are
+we buying, and of what? It is the one view that looks back. A buyer
+uses it to see whether this month is normal, and a manager uses it to
+see where the money goes. @sec-ch19 covers spend analysis in depth.
+Here we only need the monthly totals.
+
+```{python}
+SPEND_SQL = """
+SELECT substr(CAST(h.po_date AS TEXT), 1, 7) AS month, l.location, i.category,
+       COUNT(*) AS po_lines, SUM(l.amount) AS spend
+FROM po_header h
+JOIN po_line l ON l.po_id = h.po_id
+JOIN items i ON i.item_id = l.item_id
+WHERE substr(CAST(h.po_date AS TEXT), 1, 7) < :this_month
+GROUP BY substr(CAST(h.po_date AS TEXT), 1, 7), l.location, i.category
+ORDER BY month, l.location, i.category
+"""
+spend = query(engine, SPEND_SQL, this_month=as_of[:7])
+spend["spend"] = spend.spend.round(2)
+print(len(spend), "rows from", spend.month.min(), "to", spend.month.max())
+spend.groupby("location").agg(po_lines=("po_lines", "sum"), spend=("spend", "sum"))
+```
+
+We leave out the current month. On 11 January, January has only ten
+days of orders. A line chart would show a steep drop at the end, and
+the first question in the meeting would be "why did spend fall?". If you
+want the current month on a dashboard, label it "month to date" or draw
+it in another colour.
+
+The location is the **ship-to location** of the PO line. DC1 buys all
+stocked items for the whole network, so it has almost every line. The
+hospitals in Fresno (FRE) and Sacramento (SAC) buy only capital
+equipment, such as ventilators and infusion pumps, directly from the
+supplier.
+
+The table has one row per month, location and category: 162 rows. That
+is the size of data a page can carry with ease. We send it to the page
+with the list of months and categories, and the book's colours.
+
+```{python}
+ojs_define(spend_cols=to_cols(spend),
+           spend_months=sorted(spend.month.unique()),
+           spend_categories=sorted(spend.category.unique()),
+           book_colors={"blue": BLUE, "teal": TEAL, "amber": AMBER, "red": RED,
+                        "grey": GREY, "navy": NAVY},
+           as_of_text=f"{AS_OF:%A %d %B %Y}")
+```
+
+In the page, the first OJS cell turns the columns into rows, and makes
+two number formats we use in every view.
+
+```{ojs}
+spendRows = transpose(spend_cols)
+fmtUSD = d3.format("$,.0f")
+fmtK = d => d3.format("$,.0f")(d / 1000) + "k"
+```
+
+```{ojs}
+html`<p style="color: #51606f;">Data as of <b>${as_of_text}</b>, before the first delivery of the day.</p>`
+```
+
+Three inputs control the view. Two **select boxes** pick the location and
+the category. A **radio button** picks what to count: dollars, or PO
+lines.
+
+```{ojs}
+viewof spendLocation = Inputs.select(["All locations", "DC1", "FRE", "SAC"],
+  {label: "Ship-to location", value: "All locations"})
+```
+
+```{ojs}
+viewof spendCategory = Inputs.select(["All categories"].concat(spend_categories),
+  {label: "Category", value: "All categories"})
+```
+
+```{ojs}
+viewof spendMeasure = Inputs.radio(new Map([["Spend (USD)", "spend"], ["PO lines", "po_lines"]]),
+  {label: "Show", value: "spend"})
+```
+
+The next cell does the filtering and the grouping. It keeps the rows that
+match both select boxes, adds up the chosen measure by month, and fills
+months with no rows with zero. Without that last step, a month with no
+equipment orders would simply be missing, and the line would jump over
+it.
+
+```{ojs}
+spendSeries = {
+  const picked = spendRows.filter(d =>
+    (spendLocation === "All locations" || d.location === spendLocation) &&
+    (spendCategory === "All categories" || d.category === spendCategory))
+  const byMonth = d3.rollup(picked, v => d3.sum(v, d => d[spendMeasure]), d => d.month)
+  return spend_months.map(m => ({month: new Date(m + "-01"), value: byMonth.get(m) || 0}))
+}
+```
+
+```{ojs}
+//| label: fig-ojs-spend
+//| fig-cap: "Interactive: monthly purchase order spend or PO lines, 2019 to 2020 (sample data). Pick a ship-to location, a category and a measure; the line redraws in your browser."
+Plot.plot({
+  height: 300, marginLeft: 70,
+  x: {label: "Month of the purchase order"},
+  y: {label: spendMeasure === "spend" ? "Spend (USD)" : "PO lines", grid: true,
+      tickFormat: spendMeasure === "spend" ? fmtK : ","},
+  marks: [
+    Plot.ruleY([0]),
+    Plot.lineY(spendSeries, {x: "month", y: "value", stroke: book_colors.blue, strokeWidth: 2}),
+    Plot.dot(spendSeries, {x: "month", y: "value", fill: book_colors.blue, tip: true})
+  ]
+})
+```
+
+Try it in the web version. With all locations and all categories, spend
+jumps in March and April 2020, when the first wave and the panic hit.
+Then it falls below normal for the summer, because DC1 lives off the
+stock it bought in the panic. It rises again in December, with the
+winter wave. Pick "PPE" and the jump is far sharper: protective
+equipment drives most of it. Pick "Paper and Janitorial" and you see
+the toilet paper story of @sec-ch01: one huge month in March 2020, then
+almost nothing in May and June. Pick "FRE" with "PPE" and the line
+stays at zero, because the hospitals buy only equipment. A zero line is still an
+answer. It tells the reader that the filter worked and there is nothing
+to show.
+
+Here is the static twin: the default view, and the same view for PPE
+only.
+
+```{python}
+#| label: fig-static-spend
+#| fig-cap: "Static version of the spend view: monthly purchase order spend for all locations, all categories (left) and for PPE only (right), 2019 to 2020 (sample data)."
+months = sorted(spend.month.unique())
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+for ax, (title, rows) in zip(axes, [("All categories", spend),
+                                    ("PPE only", spend[spend.category == "PPE"])]):
+    series = rows.groupby("month").spend.sum().reindex(months, fill_value=0)
+    ax.plot(pd.to_datetime(series.index), series.values, color=BLUE, lw=2, marker="o", ms=3)
+    ax.set_title(f"{title}, all locations")
+    ax.set_xlabel("Month of the purchase order")
+axes[0].set_ylabel("Spend (USD)")
+axes[0].yaxis.set_major_formatter(lambda v, _: f"${v/1e6:,.1f}M")
+fig.autofmt_xdate()
+plt.tight_layout()
+plt.show()
+```
+
+## View 2: the supplier scorecard
+
+A **supplier scorecard** rates each supplier on a few measures. Buyers
+use it in two ways. In a crisis, it shows whom to chase and whom to
+trust with an urgent order. In a calm quarter, it is the agenda for the
+review meeting with each supplier. Ours has four measures:
+
+| Measure | Question | Good is |
+|---|---|---|
+| On-time rate | Do the goods come by the due date? | High |
+| Median lead time | How many days from PO to first receipt? | Low |
+| Spend | How much do we buy from this supplier? | (no good or bad) |
+| Exception rate | What share of its invoices fail the three-way match? | Low |
+
+The **median** lead time is the middle value: half the POs arrived
+faster, half slower. We use the median, not the average, because a few
+very late POs would pull the average up. The **exception rate** is the
+number of match exceptions divided by the number of invoices. We count
+invoices by the year of the invoice date, and duplicates are left out.
+
+```{python}
+EXC_SQL = """
+SELECT supplier_id, substr(CAST(invoice_date AS TEXT), 1, 4) AS year,
+       COUNT(*) AS vouchers,
+       SUM(CAST(match_exception AS INTEGER)) AS exceptions
+FROM voucher_header
+WHERE CAST(is_duplicate AS INTEGER) = 0
+GROUP BY supplier_id, substr(CAST(invoice_date AS TEXT), 1, 4)
+"""
+exc = query(engine, EXC_SQL)
+exc["year"] = exc.year.astype(int)
+received = deliveries[deliveries.first_receipt.notna()]
+score = (received.assign(year=received.po_date.dt.year)
+         .groupby(["supplier_id", "supplier", "year"])
+         .agg(pos=("po_id", "count"), on_time_rate=("on_time", "mean"),
+              median_lead_days=("lead_days", "median"), spend=("amount", "sum"))
+         .reset_index().merge(exc, on=["supplier_id", "year"], how="left"))
+score["spend"] = score.spend.round(2)
+score["exception_rate"] = score.exceptions / score.vouchers
+score["on_time_band"] = pd.cut(score.on_time_rate, [0, 0.6, 0.9, 1.01], right=False,
+                               labels=["Problem", "Watch", "Good"]).astype(str)
+score["exception_band"] = pd.cut(score.exception_rate, [-0.01, 0.03, 0.06, 1.0],
+                                 labels=["Good", "Watch", "Problem"]).astype(str)
+print(len(score), "rows")
+score[score.year == 2020].drop(columns=["supplier_id"]).round(3)
+```
+
+Each rate also gets a **band**: Good, Watch or Problem. An on-time rate
+of 90% or more is good, below 60% is a problem. An exception rate of 3%
+or less is good, above 6% is a problem. These limits are a choice, not
+a law. Each team sets its own, and writes them on the dashboard.
+
+The 2020 rows already tell the story of the pandemic. Valley Medical
+Distributors and Meridian Pharma Wholesale, two regional distributors,
+delivered more than 90% of their POs on time. Bluewater PPE Imports,
+which ships from overseas, delivered 19% on time, with a median lead
+time of 26 days against a normal 12. Bluewater was also the largest
+supplier by spend that year.
+
+The scorecard is a history view, so it is the one place where the year
+picker goes past our as-of date. On a live dashboard, the last year
+would be "year to date". The table has 32 rows: eight suppliers times
+four years.
+
+```{python}
+ojs_define(score_cols=to_cols(score))
+```
+
+Two inputs drive the view. A **slider** (`Inputs.range`) picks the year
+of the purchase order. A radio button picks the measure.
+
+```{ojs}
+viewof scoreYear = Inputs.range([2019, 2022], {value: 2020, step: 1, label: "Year of the PO"})
+```
+
+```{ojs}
+viewof scoreMetric = Inputs.radio(new Map([
+  ["On-time rate", "on_time_rate"], ["Median lead time (days)", "median_lead_days"],
+  ["Spend (USD)", "spend"], ["Exception rate", "exception_rate"]]),
+  {label: "Measure", value: "on_time_rate"})
+```
+
+```{ojs}
+scoreRows = transpose(score_cols).filter(d => d.year === scoreYear)
+```
+
+```{ojs}
+scoreBand = d => scoreMetric === "on_time_rate" ? d.on_time_band
+  : scoreMetric === "exception_rate" ? d.exception_band : "Info"
+```
+
+`scoreBand` is a small function. For the two rates it returns the band
+we computed in Python. For lead time and spend it returns "Info", which
+we draw in plain blue, because a high spend is neither good nor bad.
+
+```{ojs}
+//| label: fig-ojs-scorecard
+//| fig-cap: "Interactive: supplier scorecard by year of the purchase order (sample data). Pick a year and a measure. Teal is good, amber is watch, red is a problem, blue is information."
+Plot.plot({
+  height: 300, marginLeft: 210,
+  x: {label: scoreMetric === "median_lead_days" ? "Median lead time (days)"
+       : scoreMetric === "spend" ? "Spend (USD)" : "Share", grid: true,
+      tickFormat: scoreMetric === "spend" ? fmtK
+       : scoreMetric === "median_lead_days" ? "," : ".0%"},
+  y: {label: null},
+  color: {domain: ["Good", "Watch", "Problem", "Info"],
+          range: [book_colors.teal, book_colors.amber, book_colors.red, book_colors.blue],
+          legend: true},
+  marks: [
+    Plot.barX(scoreRows, {x: scoreMetric, y: "supplier", fill: scoreBand,
+                          sort: {y: "x", reverse: true}, tip: true}),
+    Plot.ruleX([0])
+  ]
+})
+```
+
+```{ojs}
+Inputs.table(scoreRows, {
+  columns: ["supplier", "pos", "on_time_rate", "median_lead_days", "spend", "vouchers", "exception_rate"],
+  header: {supplier: "Supplier", pos: "POs received", on_time_rate: "On time",
+           median_lead_days: "Median lead days", spend: "Spend", vouchers: "Invoices",
+           exception_rate: "Exceptions"},
+  format: {on_time_rate: d3.format(".0%"), spend: fmtUSD, exception_rate: d3.format(".1%")}
+})
+```
+
+`Inputs.table` shows the same rows as a table. You can sort it by
+clicking a column header. A chart shows the pattern. A table shows the
+exact numbers. A scorecard needs both, because the supplier on the
+other side of the review meeting will ask for the exact numbers.
+
+Move the slider from 2019 to 2022 with the on-time rate picked. In 2019
+most bars are teal. In 2020 the overseas supplier, the respiratory
+supplier, the cleaning supplier and the equipment supplier turn red. In
+2022 several improve, but Bluewater and Tri-County are still red. Now
+pick the exception rate. The colours are a different mix: the late
+suppliers are not always the ones that send wrong prices. A dashboard that
+showed only one measure would hide that.
+
+The static twin shows on-time rate and median lead time for 2020, the
+default year.
+
+```{python}
+#| label: fig-static-scorecard
+#| fig-cap: "Static version of the supplier scorecard for 2020: on-time rate (left, coloured by band) and median lead time in days (right), by supplier (sample data)."
+BAND_COLOR = {"Good": TEAL, "Watch": AMBER, "Problem": RED}
+y2020 = score[score.year == 2020].sort_values("on_time_rate")
+fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
+axes[0].barh(y2020.supplier, y2020.on_time_rate, color=y2020.on_time_band.map(BAND_COLOR))
+axes[0].xaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+axes[0].set_title("On-time rate, 2020")
+axes[0].set_xlim(0, 1)
+axes[1].barh(y2020.supplier, y2020.median_lead_days, color=BLUE)
+axes[1].set_title("Median lead time (days), 2020")
+for ax in axes:
+    ax.set_axisbelow(True)
+plt.tight_layout()
+plt.show()
+```
+
+## View 3: backorders and stock
+
+The third view is the buyer's stock list. It answers "what is short,
+and what is far too long?". The table we built has one row per stocked
+item: 28 rows. We send only the columns the view needs.
+
+```{python}
+stock_view = stock[["item_id", "description", "category", "supplier_id", "on_hand",
+                    "on_order", "weekly_demand", "reorder_point", "days_of_cover",
+                    "shortfall", "status"]]
+ojs_define(stock_cols=to_cols(stock_view))
+stock_view.status.value_counts()
+```
+
+This view uses a **search box**. `Inputs.search` is different from the
+other inputs. Its value is not a word but the list of rows that match
+what you type. Type "glove" and the value is the rows with "glove" in
+any column. Type "SUP-0107" and you get Clearbrook's items. Type
+"Backordered" and you get the items with a status of "Backordered".
+The chart and the table below both use that value, so they always show
+the same rows.
+
+```{ojs}
+viewof stockFound = Inputs.search(transpose(stock_cols),
+  {placeholder: "Type an item, a category, a supplier or a status", label: "Find items"})
+```
+
+```{ojs}
+//| label: fig-ojs-stock
+//| fig-cap: "Interactive: days of cover at DC1 by item, as of 11 January 2021 (sample data). Type in the search box to filter. Red items had a backorder last week, amber items are below the reorder point. The dashed line marks seven days."
+Plot.plot({
+  height: Math.max(120, 22 * stockFound.length + 60), marginLeft: 270,
+  x: {label: "Days of cover (stock on hand / daily demand)", grid: true},
+  y: {label: null},
+  color: {domain: ["Backordered", "Below reorder point", "OK"],
+          range: [book_colors.red, book_colors.amber, book_colors.teal], legend: true},
+  marks: [
+    Plot.barX(stockFound, {x: "days_of_cover", y: "description", fill: "status",
+                           sort: {y: "x"}, tip: true}),
+    Plot.ruleX([7], {stroke: book_colors.grey, strokeDasharray: "4,4"}),
+    Plot.ruleX([0])
+  ]
+})
+```
+
+The chart grows with the number of rows, so 3 items and 28 items both
+fit. Items with zero days of cover have no bar at all. Their status
+shows only in the tooltip and the table, so the table matters here.
+
+```{ojs}
+Inputs.table(stockFound, {
+  columns: ["item_id", "description", "status", "on_hand", "on_order", "reorder_point",
+            "days_of_cover", "shortfall", "supplier_id"],
+  header: {item_id: "Item", description: "Description", status: "Status",
+           on_hand: "On hand", on_order: "On order", reorder_point: "Reorder point",
+           days_of_cover: "Days of cover", shortfall: "Short last week", supplier_id: "Supplier"},
+  sort: "days_of_cover"
+})
+```
+
+The static twin shows all 28 items, the view before you type anything.
+
+```{python}
+#| label: fig-static-stock
+#| fig-cap: "Static version of the stock view: days of cover at DC1 for all 28 stocked items, as of 11 January 2021 (sample data). Red items had a backorder last week, amber items are below the reorder point. The dashed line marks seven days."
+STOCK_COLOR = {"Backordered": RED, "Below reorder point": AMBER, "OK": TEAL}
+rows = stock_view.sort_values("days_of_cover", ascending=False)
+fig, ax = plt.subplots(figsize=(9, 7.5))
+ax.barh(rows.description, rows.days_of_cover, color=rows.status.map(STOCK_COLOR))
+for y, (cover, status) in enumerate(zip(rows.days_of_cover, rows.status)):
+    if status != "OK":
+        ax.text(cover + 0.5, y, status.lower(), va="center", fontsize=8,
+                color=STOCK_COLOR[status])
+ax.axvline(7, color=GREY, ls="--", lw=1)
+ax.set_axisbelow(True)
+ax.set_xlabel("Days of cover (stock on hand / daily demand)")
+ax.set_title("DC1 stock as of 11 January 2021")
+ax.tick_params(axis="y", labelsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+In the static chart we write the status next to each problem bar. The
+three backordered items have zero days of cover, so without the text
+there would be nothing to see. This is a general rule. Never let colour
+carry a message alone. Some readers cannot tell red from green, some
+print in black and white, and a bar of length zero has no colour at all.
+
+The chart has a strong shape. The five Bluewater items stand far to the
+right, with weeks of stock. The cleaning items and the respiratory
+items crowd the left. In one picture the buyer sees where the money is
+tied up and where the risk is.
+
+## View 4: the work queue
+
+The last view is the list the buyer works through before lunch: the
+match exceptions and the discount deadlines. It is small on purpose. A
+work queue with 200 rows is not a queue, it is a report, and nobody
+finishes it.
+
+```{python}
+queue_suppliers = sorted(queue.supplier.unique())
+ojs_define(queue_cols=to_cols(queue), queue_suppliers=queue_suppliers)
+queue_suppliers
+```
+
+A group of **check boxes** filters the queue by supplier. This is useful
+when a buyer looks after only some suppliers, or when a supplier calls
+and the buyer wants everything about that supplier on the screen.
+
+```{ojs}
+viewof queueSuppliers = Inputs.checkbox(queue_suppliers,
+  {label: "Suppliers", value: queue_suppliers})
+```
+
+```{ojs}
+queuePicked = transpose(queue_cols).filter(d => queueSuppliers.includes(d.supplier))
+```
+
+```{ojs}
+//| label: fig-ojs-queue
+//| fig-cap: "Interactive: the invoice work queue as of 11 January 2021 (sample data). Each bar is one voucher, sorted by the date to act. Untick a supplier to hide its rows."
+Plot.plot({
+  height: Math.max(120, 30 * queuePicked.length + 60), marginLeft: 100,
+  x: {label: "Invoice total (USD)", grid: true, tickFormat: fmtK},
+  y: {label: null, domain: queuePicked.map(d => d.voucher_id)},
+  color: {domain: ["Resolve match exception", "Pay to keep the discount"],
+          range: [book_colors.red, book_colors.amber], legend: true},
+  marks: [
+    Plot.barX(queuePicked, {x: "total", y: "voucher_id", fill: "task", tip: true}),
+    Plot.text(queuePicked, {x: "total", y: "voucher_id", text: d => "act by " + d.act_by,
+                            textAnchor: "start", dx: 4, fill: book_colors.navy}),
+    Plot.ruleX([0])
+  ]
+})
+```
+
+The y-axis keeps the order of the rows from Python. We sorted them by
+the date to act, so the top bar is always the first job. Each bar also
+carries its act-by date as text.
+
+```{ojs}
+Inputs.table(queuePicked, {
+  columns: ["task", "supplier", "voucher_id", "po_id", "total", "at_stake", "act_by", "days_waiting"],
+  header: {task: "Task", supplier: "Supplier", voucher_id: "Voucher", po_id: "PO",
+           total: "Invoice total", at_stake: "At stake", act_by: "Act by",
+           days_waiting: "Days since invoice"},
+  format: {total: fmtUSD, at_stake: d3.format("$,.2f")}
+})
+```
+
+Untick Meridian Pharma Wholesale and four of the eight rows disappear.
+Meridian sends many pharmacy invoices, so it fills the discount part of
+the queue. Each discount is small, but they add up over a year.
+@sec-ch13 showed why taking such a discount usually beats keeping the
+cash in the bank.
+
+Here is the static twin, with every supplier ticked.
+
+```{python}
+#| label: fig-static-queue
+#| fig-cap: "Static version of the work queue: all eight vouchers as of 11 January 2021, sorted by the date to act (sample data). Red bars are match exceptions, amber bars are discounts that end this week."
+from matplotlib.patches import Patch
+TASK_COLOR = {"Resolve match exception": RED, "Pay to keep the discount": AMBER}
+q = queue.iloc[::-1]                               # first job at the top
+fig, ax = plt.subplots(figsize=(9, 3.8))
+ax.barh(q.voucher_id, q.total, color=q.task.map(TASK_COLOR))
+for y, row in enumerate(q.itertuples()):
+    ax.text(row.total + 300, y, f"{row.supplier}, act by {row.act_by:%d %b}",
+            va="center", fontsize=8, color=NAVY)
+ax.set_xlim(0, q.total.max() * 1.9)
+money_axis(ax, "x")
+ax.set_xlabel("Invoice total (USD)")
+ax.set_title("Work queue, Monday 11 January 2021")
+ax.set_axisbelow(True)
+ax.legend(handles=[Patch(color=c, label=t) for t, c in TASK_COLOR.items()],
+          loc="lower right", fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+## Designing operational dashboards
+
+We have built one dashboard. Here are the rules behind it, short
+enough to keep next to your screen.
+
+| Rule | What it means for a buyer dashboard |
+|---|---|
+| **Few numbers** | Six KPIs, four views. Every number must lead to an action. If nobody acts on a number, remove it. |
+| **Sorted by action** | Lists are sorted by what to do first: days late, date to act, days of cover. Never by document number. |
+| **Colours that mean something** | Blue is information, teal is OK, amber is a warning, red is a problem. Use the same four everywhere, and never use red for decoration. |
+| **Never colour alone** | Write the status as a word too, for colour-blind readers, black and white print and bars of length zero. |
+| **Show the time** | Every page says "data as of" with the date and time. A buyer who sees stale data must know it is stale. |
+| **Know the refresh** | Decide how often the data updates, and say it: every morning at 6, every hour, or live. |
+| **Drill to the document** | Every row carries its document number (`PO-102532`, `VCH-203147`), so the buyer can open the real document in the ERP. |
+| **Write the rules down** | The due date, the grace window, the 90-day short-close and the KPI limits all go on the page, in plain words. |
+
+Book 1, chapter 19, adds the **5-second rule**. Show the dashboard to a
+buyer for five seconds and hide it. If the buyer can say "three items
+are backordered, Clearbrook is late, three exceptions wait", the
+dashboard works.
+
+The **refresh** of our dashboard is the build of the page. A small
+scheduler, such as `cron` on Linux or Task Scheduler on Windows, can run
+`quarto render` every morning at five, with `AS_OF` set to today's date.
+The buyer then opens a page that is a few hours old. For a morning
+list, that is often good enough. A buyer who wants to see a receipt
+the moment it is posted needs a live system, which is the subject of the
+next section.
+
+::: {.callout-tip title="In the real world"}
+Large ERP systems ship their own buyer pages. PeopleSoft has the Buyer
+WorkCenter, SAP has Fiori apps for monitoring purchase order items, and
+Oracle has a procurement work area for buyers. They look different, but
+they show the same things you built here: late POs, exceptions, tiles
+with counts, and a click that opens the document. Many hospitals still
+build their own dashboard on top, because the standard pages do not
+know their par levels, their critical items or their local rules.
+:::
+
+::: {.callout-warning title="Common mistakes"}
+- **Using today's running totals for an as-of view.** `po_line.qty_received`
+  holds the total at the end of the data. Rebuild the state from dated
+  receipts, or a late PO looks received.
+- **Using `date.today()` in ten places.** Put the date in one variable.
+  Tests, reruns and "what did the dashboard show last Monday?" all need it.
+- **Sending raw tables to the browser.** Summarise in SQL and pandas first.
+- **`NaN` in `ojs_define`.** It is not valid JSON and the page breaks.
+  Turn missing values into `None` and dates into text.
+- **Counting the current month as a full month.** Leave it out, or label
+  it "month to date".
+- **A red that means nothing.** If every bar is red, nothing is urgent.
+:::
+
+## Where this goes next
+
+Our dashboard has two limits, and both come from the static website.
+
+First, the data is only as fresh as the last build. Second, the buyer
+can look but not act. Seeing a match exception is useful, but the buyer
+also wants to approve it, with a reason, from the same screen
+(@sec-ch12). A static page cannot write to the database.
+
+Chapter 30 builds a **REST API** for procure to pay: a small web server
+that answers requests such as "give me the open PO lines as of today"
+or "approve this exception". A web app can call that API. Its pages can
+show live data and send the buyer's decisions back to the ERP. The
+queries in this chapter move into the API almost unchanged. The OJS
+views become pages of the web app. The rules for good dashboards do
+not change at all.
+
+Part 5 adds predictions to the same views.
+
+- Chapter 25 predicts which open POs will arrive late. The open PO list
+  can then show "likely late" before the due date, not after.
+- Chapter 27 predicts lead times. A predicted lead time is a better due
+  date than the normal lead time we used here.
+- Chapter 26 forecasts material requests by region. Days of cover can then
+  use the forecast demand instead of the average of the last eight weeks.
+- Chapter 23 predicts item surges, the early warning that the first
+  edition asked for: why did essentials run out when we had the data?
+
+This chapter ends part 4. In @sec-ch18 we put the data in a real
+database and asked it sixteen questions. In @sec-ch19 we analysed spend,
+in @sec-ch20 delays and backlogs, and in @sec-ch21 the networks of
+suppliers and items. Here we turned the most useful answers into one
+page that a buyer reads every morning. We can now read, write and
+understand the data. Part 5 starts to predict it.
+
+## Summary
+
+- A **buyer dashboard** answers the questions of every morning on one
+  page: late and due POs, short items, stuck invoices, discount
+  deadlines and supplier performance.
+- A real dashboard uses today's date. With sample data we fix an
+  **as-of date** in one variable, and rebuild the state from dated
+  documents, never from running totals.
+- SQL picks and joins rows, pandas does the date arithmetic and the
+  rules, and `ojs_define()` sends **small** tables to the page, where OJS
+  `Inputs` and `Plot` filter and redraw them.
+- The **KPI row** shows a few counts with a status: act today, watch, OK.
+- Four views: spend over time (select boxes), a **supplier scorecard**
+  (slider and table), stock with **days of cover** and the **reorder
+  point** (search box), and a **work queue** (check boxes).
+- Every interactive view has a **static twin** in matplotlib, for print,
+  video and readers without JavaScript.
+- Good operational dashboards have few numbers, sort by action, use
+  colours with a meaning, show the time of the data and link to the
+  documents.
+
+## Try it yourself
+
+1. Change `AS_OF` to Monday, 6 April 2020, at the peak of the first wave,
+   and run the chapter again. How many PO lines have nothing received?
+   Which items are backordered? Is the work queue longer or shorter?
+2. Add a seventh KPI: the value of open PO lines that are more than 14
+   days late. Which status should it get, and why?
+3. In View 2, add a fifth measure to the radio buttons: the number of
+   POs received. Does a supplier with few POs deserve the same attention
+   as one with many when its on-time rate is low?
+4. Add a "critical items only" check box to View 3. The `items` table has
+   a `critical` column. Add it to `STOCK_SQL` and to `stock_view`, pass it
+   to the page in `stock_cols`, and filter `stockFound` with it.
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Dashboard | One screen of numbers and charts that answers repeated questions |
+| Operational dashboard | A dashboard about today and what to do next, read daily |
+| Analytical dashboard | A dashboard that looks back to understand, read monthly or yearly |
+| As-of date | The date a report treats as today |
+| Promised date | The date a supplier agreed to deliver a PO line |
+| Normal lead time | A supplier's usual lead time; here its median in the calm year 2019 |
+| Short-close | Close a PO line before all of it arrives; the rest is no longer expected |
+| On-time rate | The share of POs whose goods arrived by the due date plus the grace window |
+| Grace window | A few days after the due date that still count as on time |
+| Days of cover | How many days the stock on hand lasts at the current demand |
+| Backorder | A request that could be filled only in part |
+| Supplier scorecard | A table that rates suppliers on a few measures |
+| Exception rate | The share of a supplier's invoices that fail the three-way match |
+| Work queue | A short list of tasks, sorted by what to do first |
+| KPI | Key performance indicator: one number that shows how the work is going |
+| OJS | Observable JavaScript, the language of interactive charts in Quarto |
+| `ojs_define()` | The function that sends Python data to OJS in the page |
+| Static twin | A fixed chart of an interactive view, for print and video |
+| Refresh | How often the data behind a dashboard is updated |

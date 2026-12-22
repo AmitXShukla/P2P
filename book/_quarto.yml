@@ -1,0 +1,71 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "Procure to Pay from Scratch"
+  subtitle: "ERP from Scratch, with Python"
+  author: "Amit Shukla"
+  date: last-modified
+  site-url: https://amitxshukla.github.io/P2P/
+  repo-url: https://github.com/AmitXShukla/P2P
+  chapters:
+    - index.qmd
+    - part: "Part 1: The story and the process"
+      chapters:
+        - part1/ch01-billion-dollar-toilet-paper.qmd
+        - part1/ch02-first-graph.qmd
+        - part1/ch03-procure-to-pay.qmd
+        - part1/ch04-setting-up.qmd
+        - part1/ch05-data-model.qmd
+        - part1/ch06-item-master.qmd
+    - part: "Part 2: Buying and paying"
+      chapters:
+        - part2/ch07-suppliers.qmd
+        - part2/ch08-requisitions-msr-approvals.qmd
+        - part2/ch09-purchase-orders.qmd
+        - part2/ch10-receipts-grir.qmd
+        - part2/ch11-supplier-invoices.qmd
+        - part2/ch12-three-way-match.qmd
+        - part2/ch13-payments.qmd
+        - part2/ch14-aging-accruals-statements.qmd
+    - part: "Part 3: Inventory and supply"
+      chapters:
+        - part3/ch15-inventory-par-carts.qmd
+        - part3/ch16-auto-replenishment.qmd
+        - part3/ch17-pandemic-sample-data.qmd
+    - part: "Part 4: Analytics"
+      chapters:
+        - part4/ch18-postgres-sixteen-questions.qmd
+        - part4/ch19-spend-analytics.qmd
+        - part4/ch20-delays-backlogs-pipeline.qmd
+        - part4/ch21-networks-neo4j.qmd
+        - part4/ch22-buyer-dashboards.qmd
+    - part: "Part 5: Machine learning for procure to pay"
+      chapters:
+        - part5/ch23-predicting-item-surges.qmd
+        - part5/ch24-items-bought-together.qmd
+        - part5/ch25-predicting-late-deliveries.qmd
+        - part5/ch26-forecasting-requests-by-region.qmd
+        - part5/ch27-predicting-lead-times.qmd
+        - part5/ch28-forecasting-expenses-budget.qmd
+        - part5/ch29-duplicate-invoices-ocr.qmd
+        - part5/ch30-rest-api.qmd
+  appendices:
+    - appendix-julia.qmd
+
+format:
+  html:
+    theme: [cosmo, custom.scss]
+    toc: true
+    number-sections: true
+    code-fold: false
+    code-copy: true
+    fig-width: 7
+    fig-height: 4
+
+execute:
+  freeze: auto
+  warning: false
+
+jupyter: python3

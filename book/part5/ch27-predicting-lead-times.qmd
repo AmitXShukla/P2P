@@ -1,0 +1,1186 @@
+# Predicting lead times {#sec-ch27}
+
+**In this chapter**
+
+- Two numbers to predict: the supplier lead time (PO to first receipt) and the full turnaround of the procurement pipeline.
+- Features that are known on the day a PO goes out, and how to build them without looking into the future.
+- Two honest baselines, three regression models, and the error measures MAE and RMSE in days.
+- Quantile regression: a lead time range instead of one number, and a check that the range holds.
+- What a better lead time does to a reorder point, and whether to predict the pipeline step by step or in one go.
+
+## Twelve days or forty?
+
+It is Tuesday, 12 January 2021. A new COVID wave is filling the
+hospitals of the Central Valley. At the Central Distribution Center
+(DC1), the Monday batch job has written three requisitions for Bluewater
+PPE Imports: surgical masks, N95 respirators and isolation gowns. This
+morning they become three purchase orders.
+
+The buyer opens the item record for N95 respirators. The lead time field
+says 12 days. Somebody typed that number in 2019, when Bluewater shipped
+on time, week after week. The replenishment rule of @sec-ch16 has its own number.
+It takes the average of Bluewater's last ten receipts, which today is a
+little over 28 days. The two numbers are far apart, and the stock plan
+depends on which one is right.
+
+Neither is right. The three POs will arrive after 36 to 48 days. The
+buyer cannot know that today, but can know other things: how slow
+Bluewater's recent deliveries were, how many of its POs are still open,
+and how much the wards asked for last month. This chapter turns those
+facts into a forecast.
+
+The first edition of this book listed this idea among its machine
+learning goals: predict the turnaround time by item, that is, the
+procurement pipeline. @sec-ch25 asked a yes or no question about the
+same POs: will this delivery be late? Here we ask for a **number**: how
+many days? A model that predicts a number is a **regression** model. A
+model that predicts a class, such as late or on time, is a
+**classification** model.
+
+## Two targets
+
+The thing a model predicts is its **target**. We predict two targets,
+both measured in days.
+
+1. **Supplier lead time.** Days from the PO date to the first receipt.
+   This is the number the replenishment rule needs. We use the *first*
+   receipt, as in @sec-ch20, because that is when DC1 first has stock on
+   the shelf.
+2. **Turnaround.** Days from the requisition date to the first receipt,
+   and from the requisition date to the payment of that receipt's
+   invoice. This is the whole pipeline of @sec-ch20, and it is what the
+   first edition meant by turnaround.
+
+The moment of prediction is the PO date. Everything to the left of that
+moment is known. Everything to the right is the future.
+
+```{mermaid}
+%%| label: fig-timeline
+%%| fig-cap: "The life of one purchase order. We predict on the PO date. Target (a) ends at the first receipt. Target (b) runs from the requisition to the receipt, or on to the payment. Features may only use facts known on the PO date."
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    R["Requisition date"] --> P["PO date: we predict here"]
+    P --> G["First receipt: lead time ends"]
+    G --> I["Invoice date"]
+    I --> V["Voucher posted"]
+    V --> Y["Payment: turnaround ends"]
+    K["Known on the PO date: supplier, item, quantity, month, past receipts, open POs, recent demand"] -.-> P
+```
+
+## Loading the purchase orders
+
+We use the database of part 4. `get_engine()` opens it, and the same
+code runs on SQLite or on Postgres. `ensure_loaded(engine)` loads the
+simulated data only if it is not there yet. We also tell scikit-learn
+to use one CPU thread. Our models are small, so one thread is enough,
+and it keeps the run time steady on a busy machine.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
+from sklearn.inspection import permutation_importance
+from threadpoolctl import threadpool_limits
+from erp_p2p.db import get_engine, ensure_loaded, query
+from erp_p2p.simulate import SUPPLIER_PROFILE, SHIPPING_CRISIS
+from erp_p2p.charts import use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY
+
+use_book_style()
+threadpool_limits(1)       # small models: one CPU thread keeps the run time steady
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+
+engine = get_engine()
+ensure_loaded(engine)
+print(engine.dialect.name)
+```
+
+::: {.callout-note title="This is sample data"}
+Cedar Valley Health and its suppliers are not real. The tables come from
+the simulation of @sec-ch17. It plays out a hospital network week by
+week, from 2019 to 2022. Each supplier has a normal lead time. In each
+COVID wave the lead time stretches, more for the overseas PPE supplier
+than for the local distributors, and a random factor makes every PO a
+little different. Some deliveries come in two parts. Invoices follow
+receipts, and accounts payable pays close to the due date. Real ERP data
+has the same documents and the same kinds of delays, so the code in this
+chapter works on real data too. But a model can learn the simulator's
+rules, and we will see where that makes it look better than it would in
+real life.
+:::
+
+The `sql()` helper from @sec-ch20 runs a query and turns date columns
+into pandas dates, because SQLite returns dates as text and Postgres
+returns timestamps. One query gives every PO with its requisition date,
+item and category. A second gives every receipt. Every PO has exactly
+one line, so one row per PO is enough.
+
+```{python}
+def sql(text, **params):
+    """Run a query; turn every date column into a pandas datetime."""
+    df = query(engine, text, **params)
+    for col in df.columns:
+        if col.endswith("_date") or col == "week":
+            df[col] = pd.to_datetime(df[col])
+    return df
+
+po = sql("""
+    SELECT h.po_id, h.po_date, h.supplier_id, r.req_date,
+           l.item_id, l.qty, l.amount, i.category
+      FROM po_header h
+      JOIN po_line l ON l.po_id = h.po_id
+      JOIN requisition_header r ON r.req_id = h.req_id
+      JOIN items i ON i.item_id = l.item_id
+""")
+rcv = sql("SELECT receipt_id, receipt_date, po_id FROM receipt_header")
+first = rcv.sort_values(["receipt_date", "receipt_id"]).groupby("po_id").first()
+po["first_receipt"] = po.po_id.map(first.receipt_date)
+po["first_receipt_id"] = po.po_id.map(first.receipt_id)
+po["lead_days"] = (po.first_receipt - po.po_date).dt.days
+po = po.sort_values(["po_date", "po_id"]).reset_index(drop=True)
+print(len(po), "POs,", po.lead_days.isna().sum(), "without a receipt yet")
+```
+
+The POs without a receipt have no target, so they cannot teach or test
+a model. We keep them for now, because they still count as open POs
+when we build features.
+
+## Why a number matters
+
+@sec-ch16 built the **reorder point**: the stock level at which DC1
+orders again. Here it is once more.
+
+$$
+ROP = d \, L + z \, \sigma_d \sqrt{L}
+$$
+
+- $ROP$: the reorder point, in units (boxes).
+- $d$: average demand per week.
+- $\sigma_d$: standard deviation of weekly demand, how much it jumps around.
+- $L$: the lead time, in weeks.
+- $z$: the safety factor. $z = 1.65$ aims at running out in only 5% of lead times.
+- $d \, L$ is the demand we expect while we wait. $z \, \sigma_d \sqrt{L}$ is the **safety stock**, the cushion.
+
+The lead time sits in both parts of the formula. So an error in $L$ is
+an error in the reorder point. Here is the formula in Python, with N95
+respirator demand from 2019 and four lead times.
+
+```{python}
+def reorder_point(d, sigma_d, lead_days, z=1.65):
+    """Reorder point in units; d and sigma_d per week, lead time in days."""
+    L = lead_days / 7
+    return d * L + z * sigma_d * np.sqrt(L)
+
+n95_2019 = sql("""SELECT week, requested FROM stock_weekly
+                  WHERE item_id = 'ITM-20005' ORDER BY week""").set_index("week").requested.loc["2019"]
+d, s = n95_2019.mean(), n95_2019.std(ddof=0)
+for lead in [12, 13, 24, 36]:
+    print(f"lead time {lead:2d} days: reorder point {reorder_point(d, s, lead):6,.0f} boxes")
+```
+
+One more day of lead time adds about one day of demand to the reorder
+point. Three times the lead time needs almost three times the stock. A
+yes or no answer, late or on time, cannot fill $L$ in this formula. A
+number in days can. That is why we predict the number.
+
+The safety stock part only covers jumps in *demand*. It assumes the lead
+time is known. When the lead time itself is uncertain, we need a cushion
+for that too. Later in the chapter we get one from a lead time *range*.
+
+## Four years of lead times
+
+Before any model, we look at the target. @sec-ch20 showed the median
+lead time by supplier. The median hardly moved. So here is the 90th
+percentile by supplier and year: the lead time that nine POs in ten
+beat.
+
+```{python}
+names = sql("SELECT supplier_id, name FROM suppliers").set_index("supplier_id").name
+po["year"] = po.po_date.dt.year
+table = po.pivot_table(index="supplier_id", columns="year", values="lead_days",
+                       aggfunc=lambda s: s.quantile(0.9))
+table.insert(0, "name", names)
+table.round(0)
+```
+
+The local suppliers change by a few days. Three change a lot. Granite State Respiratory goes from 9 days in 2019 to 22 in 2020.
+Tri-County Biomedical Equipment goes from 24 to 61. And Bluewater PPE
+Imports, the overseas supplier, goes from 17 days in 2019 to 50 or more
+in each of the next three years. Bluewater sells gloves, masks, N95s and
+gowns, the items that ran out in 2020. So Bluewater is where a good
+forecast matters most, and we will score every method on Bluewater's POs
+as well as on all POs.
+
+```{python}
+#| label: fig-lead-scatter
+#| fig-cap: "Days from PO date to first receipt for every purchase order. Bluewater PPE Imports (blue) jumps in each COVID wave and again in the shipping crisis of late 2021 (shaded). The other seven suppliers (grey) stay low. The dashed line is where we split the data into a training part and a test part."
+cut = pd.Timestamp("2021-01-01")
+bw = po.supplier_id == "SUP-0105"
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.scatter(po.po_date[~bw], po.lead_days[~bw], s=5, color=GREY, alpha=0.5,
+           label="The other seven suppliers")
+ax.scatter(po.po_date[bw], po.lead_days[bw], s=9, color=BLUE, label="Bluewater PPE Imports")
+ax.axvspan(*SHIPPING_CRISIS, color=AMBER, alpha=0.15, label="Shipping crisis")
+ax.axvline(cut, color=NAVY, ls="--", lw=1.5)
+ax.text(cut - pd.Timedelta(days=15), 85, "train", ha="right", color=NAVY)
+ax.text(cut + pd.Timedelta(days=15), 85, "test", ha="left", color=NAVY)
+ax.set(title="Days from PO to first receipt, every purchase order",
+       xlabel="PO date", ylabel="Lead time (days)")
+ax.legend(loc="upper right", fontsize=9)
+plt.show()
+```
+
+Three things in this picture shape the rest of the chapter.
+
+- Most POs arrive within a week, in every year. A model that is right
+  for those POs is easy to build. The hard part is the blue dots.
+- Bluewater's lead time moves in waves. The waves do not repeat at the
+  same time each year, so the calendar month is a weak guide.
+- The shipping crisis on the right only exists after our split. A model
+  trained on the left side has never seen it.
+
+## Features known on the PO date
+
+A **feature** is a fact the model uses to make its forecast: one column
+of the input table. The main rule is simple. A feature may only use
+facts that were known on the PO date. Breaking this rule is called
+**leakage**, because information from the future leaks into the model.
+A model with leakage looks excellent in testing and fails on the first
+real day.
+
+Leakage is easy to commit by accident. "The supplier's median lead
+time this month" includes POs that arrive after our PO date, so it does
+not exist yet on the day the buyer places the PO. Every feature below is
+built from documents dated *before* the PO date.
+
+| Feature | What it means | Why it may help |
+|---|---|---|
+| `supplier_id`, `category` | Who ships, and what kind of item | Suppliers and categories have their own normal speed |
+| `log_qty` | Log of the ordered quantity | Big orders might take longer |
+| `month` | Month of the PO date | Seasons, if there are any |
+| `recent_median` | Median lead time of the supplier's last 10 POs whose first receipt arrived before the PO date | The newest evidence on how slow the supplier is |
+| `planner_rule` | Mean days of the supplier's last 10 receipts before the PO date | What the replenishment rule of @sec-ch16 believes |
+| `open_pos` | POs to this supplier placed before this one and not yet received | A growing backlog means the supplier is falling behind |
+| `demand_ratio` | Boxes the wards asked for in the last 4 weeks, divided by the 2019 average | A sign that a wave is under way |
+| `normal_2019` | The supplier's 2019 median lead time | The number on the item record |
+
+The supplier features need care. For each PO we must look back from its
+own date. A small helper does this with `np.searchsorted`, which finds
+in a sorted list of dates how many fall before a given date. Then we
+take the last ten values before that point.
+
+```{python}
+def last_n(times, values, at, n, how):
+    """Apply `how` to the last n values whose time is before each date in `at`."""
+    k = np.searchsorted(times, at, side="left")
+    return np.array([how(values[max(0, j - n):j]) if j > 0 else np.nan for j in k])
+
+got = po.dropna(subset=["first_receipt"]).sort_values(["first_receipt", "po_id"])
+every = rcv.merge(po[["po_id", "po_date", "supplier_id"]], on="po_id")
+every["days"] = (every.receipt_date - every.po_date).dt.days
+every = every.sort_values(["receipt_date", "receipt_id"])
+
+for sid, idx in po.groupby("supplier_id").groups.items():
+    at = po.loc[idx, "po_date"].to_numpy()          # already in date order
+    f = got[got.supplier_id == sid]
+    a = every[every.supplier_id == sid]
+    po.loc[idx, "recent_median"] = last_n(f.first_receipt.to_numpy(),
+                                          f.lead_days.to_numpy(), at, 10, np.median)
+    po.loc[idx, "planner_rule"] = last_n(a.receipt_date.to_numpy(),
+                                         a.days.to_numpy(), at, 10, np.mean)
+    placed = np.searchsorted(at, at, side="left")   # POs placed before this one
+    arrived = np.searchsorted(f.first_receipt.to_numpy(), at, side="left")
+    po.loc[idx, "open_pos"] = placed - arrived
+```
+
+`side="left"` matters. It counts only receipts dated strictly before the
+PO date. A receipt on the same day may come in the afternoon, after the
+PO went out.
+
+`recent_median` and `planner_rule` look alike, but they differ in two
+ways. The planner rule copies the rule inside `simulate.py`: the plain
+average of the last ten *receipts*. A PO that arrives in two parts gives
+two receipts, and the second one can come months after the PO date. The
+planner rule counts it, so one split delivery can pull the average up
+for weeks. `recent_median` uses only first receipts and takes the
+median, which ignores a few extreme values. (The rule in `simulate.py`
+also sees every receipt of the week at its Monday review, a small peek
+at the coming days. We do not allow that peek.)
+
+`open_pos` counts the POs placed before this one, minus the POs whose
+first receipt came before this one. What is left is still waiting. It is
+the backlog of @sec-ch20, one supplier at a time.
+
+Now the demand feature. The table `stock_weekly` has the boxes asked for
+each week at DC1. We take the four weeks *before* the PO's week. The
+week of the PO itself is not over yet, so we leave it out.
+
+```{python}
+sw = sql("SELECT week, item_id, requested FROM stock_weekly").sort_values(["item_id", "week"])
+normal_use = sw[sw.week.dt.year == 2019].groupby("item_id").requested.mean()
+sw["last4"] = sw.groupby("item_id").requested.transform(lambda s: s.shift(1).rolling(4).mean())
+sw["demand_ratio"] = sw.last4 / sw.item_id.map(normal_use)
+
+po["week"] = po.po_date - pd.to_timedelta(po.po_date.dt.day_of_week, unit="D")
+po = po.merge(sw[["week", "item_id", "demand_ratio"]], on=["week", "item_id"], how="left")
+po["demand_ratio"] = po.demand_ratio.fillna(1.0)     # equipment has no MSR demand
+po["log_qty"] = np.log1p(po.qty)
+po["month"] = po.po_date.dt.month
+normal_2019 = po[po.year == 2019].groupby("supplier_id").lead_days.median()
+po["normal_2019"] = po.supplier_id.map(normal_2019)
+
+cols = ["po_id", "po_date", "item_id", "lead_days", "recent_median", "planner_rule",
+        "open_pos", "demand_ratio", "normal_2019"]
+po[(po.supplier_id == "SUP-0105") & (po.po_date >= "2021-01-01")][cols].head(4).round(2)
+```
+
+`shift(1)` moves each week's number down one row, so a week only sees
+the weeks before it. Equipment items have no MSR demand, so they get a
+ratio of 1, which means "normal".
+
+The first three rows are the POs from the start of the chapter. On 12
+January 2021 the recent median was 25 days and the planner rule said a
+little over 28. The wards had asked for more than three times their 2019
+demand over the past four weeks. The real lead times were 36 to 48 days.
+Even the newest evidence was too low, because the wave was still
+growing.
+
+## Split by time
+
+To test a model fairly, we hide some data from it, train it on the
+rest, and score it on the hidden part. The part we train on is the
+**training set**. The hidden part is the **test set**.
+
+Many tutorials split rows at random. For our data that would be a
+mistake. POs placed in the same week to the same supplier share the
+same wave, and they share most of the same past receipts. With a random
+split, the model trains on a Bluewater PO from 14 April 2020 and is
+tested on its neighbour from 15 April. It does not have to predict
+anything. It only has to remember. A random split leaks the future into
+training. So we split **by time**: train on POs placed before 1 January
+2021, test on POs placed in 2021 and 2022.
+
+One more detail makes the split honest. On 1 January 2021, a PO placed
+in December 2020 might still be on its way. Its lead time is not known
+yet. A model trained on that day cannot use it. So the training set
+only keeps POs whose first receipt came before the cut.
+
+```{python}
+train = po[(po.po_date < cut) & (po.first_receipt < cut)].dropna(subset=["recent_median"])
+test = po[po.po_date >= cut].dropna(subset=["lead_days"])
+waiting = ((po.po_date < cut) & ~(po.first_receipt < cut)).sum()
+print(f"train {len(train)} POs, test {len(test)} POs, "
+      f"{waiting} POs placed before the cut were still open on the cut date")
+```
+
+The POs that were still open are the slow ones, so dropping them biases
+the training set a little toward fast deliveries. That is the real
+situation of any model trained on a given day: the slowest news is
+always the last to arrive. We also drop each supplier's first few POs
+of 2019, placed before any of its receipts had arrived, because they
+have no history to build `recent_median` from.
+
+The test period is hard on purpose. It holds the winter wave of early
+2021, a wave in late summer 2021, the shipping crisis, and a wave in
+January 2022.
+
+## Baselines and how we score
+
+A **baseline** is the simple method we must beat. If a model cannot beat
+it, we do not need the model. We use three.
+
+1. **2019 median (fixed).** The number on the item record. It never changes.
+2. **Planner rule.** The mean of the last ten receipts, as in `simulate.py`.
+3. **Recent median.** The median of the last ten first receipts. A careful planner could compute it in a spreadsheet.
+
+To score a forecast we measure its errors. The **mean absolute error**
+(MAE) is the average size of the error, ignoring the sign.
+
+$$
+\text{MAE} = \frac{1}{n} \sum_{i=1}^{n} \left| y_i - \hat{y}_i \right|
+$$
+
+- $n$: the number of POs in the test set.
+- $y_i$: the real lead time of PO $i$, in days.
+- $\hat{y}_i$: the forecast for PO $i$, in days.
+- $|y_i - \hat{y}_i|$: the error, always counted as positive.
+
+The **root mean squared error** (RMSE) squares each error before it
+averages, then takes the square root to get back to days.
+
+$$
+\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
+$$
+
+The symbols are the same. Squaring makes a 20-day miss count 400 times
+as much as a 1-day miss, not 20 times. So RMSE punishes big misses
+hard, and MAE treats every day of error the same.
+
+A planner should read MAE first. "On average, the forecast is off by
+two days" is a sentence a buyer can repeat in a meeting. RMSE is a
+useful second number, because it shows whether a method has a few
+terrible misses.
+
+```{python}
+def mae(y, pred):
+    return np.mean(np.abs(np.asarray(y) - np.asarray(pred)))
+
+def rmse(y, pred):
+    return np.sqrt(np.mean((np.asarray(y) - np.asarray(pred)) ** 2))
+
+preds = {
+    "2019 median (fixed)": test.normal_2019.to_numpy(),
+    "Planner rule (mean of last 10 receipts)": test.planner_rule.fillna(test.normal_2019).to_numpy(),
+    "Recent median (last 10 POs)": test.recent_median.to_numpy(),
+}
+is_bw = (test.supplier_id == "SUP-0105").to_numpy()
+
+def score_table(preds):
+    rows = {name: {"MAE all": mae(test.lead_days, p), "RMSE all": rmse(test.lead_days, p),
+                   "MAE Bluewater": mae(test.lead_days[is_bw], p[is_bw]),
+                   "RMSE Bluewater": rmse(test.lead_days[is_bw], p[is_bw])}
+            for name, p in preds.items()}
+    return pd.DataFrame(rows).T.round(2)
+
+score_table(preds)
+```
+
+The fixed 2019 number is off by 2.73 days on average over all POs, and
+by 16.52 days on Bluewater's POs. The planner rule is worse than the
+fixed number: 3.86 days overall and 19.91 on Bluewater, with the highest
+RMSE of the three. That is the split-delivery problem from @sec-ch16. A
+late second part pushes the average far up, long after the supplier has
+recovered. The recent median is the best baseline, at 2.38 days overall
+and 13.89 on Bluewater. Using only first receipts and the median fixes
+most of the planner rule's trouble. This is the number to beat.
+
+## Three models
+
+Now three models. Book 1 (General Ledger from Scratch) has a full
+machine learning part, so we only recall the idea of each one.
+
+First, the inputs. Models need numbers, so `pd.get_dummies` turns each
+supplier and each category into its own 0 or 1 column. This is called
+**one-hot encoding**. `features()` builds the same columns for the
+training set and the test set, in the same order.
+
+```{python}
+numeric = ["log_qty", "month", "recent_median", "open_pos", "demand_ratio", "normal_2019"]
+
+def features(df, columns=None):
+    X = pd.get_dummies(df[numeric + ["supplier_id", "category"]],
+                       columns=["supplier_id", "category"], dtype=float)
+    return X if columns is None else X.reindex(columns=columns, fill_value=0.0)
+
+X_train = features(train)
+X_test = features(test, X_train.columns)
+y_train = train.lead_days
+print(X_train.shape, X_test.shape)
+```
+
+**Linear regression on log days.** A linear model adds up its inputs,
+each times a weight. Lead times do not behave like sums. A wave
+*multiplies* the lead time: a supplier that takes 12 days takes 48 at
+the top of a full wave, while one that takes 3 days takes about 4.
+Logarithms turn products into sums. So we fit the model to the log of
+the lead time.
+
+$$
+\log y_i = \beta_0 + \beta_1 x_{i1} + \dots + \beta_k x_{ik} + \varepsilon_i
+$$
+
+- $y_i$: the lead time of PO $i$ in days.
+- $x_{i1}, \dots, x_{ik}$: the features of PO $i$.
+- $\beta_0, \dots, \beta_k$: the weights the model learns.
+- $\varepsilon_i$: the part the features do not explain.
+
+To get days back, we take $e$ to the power of the forecast. The model
+gets the log of the recent median too, so that "twice as slow as usual"
+means the same thing for every supplier. It does not get `month` as a
+number, because month 12 is not "twelve times" month 1. It does not
+need `normal_2019` either, because the supplier columns already carry
+it.
+
+**Random forest.** A **decision tree** asks a chain of yes or no
+questions about the features ("Is the supplier Bluewater? Is the recent
+median above 20 days?") and ends in a forecast. One tree learns the
+training data too closely. A **random forest** trains a few hundred
+trees, each on a random sample of rows and features, and averages them.
+
+**Gradient boosting.** Gradient boosting also uses many small trees, but
+it builds them one after another. Each new tree learns to fix the errors
+the trees before it still make. `HistGradientBoostingRegressor` is
+scikit-learn's fast version. We give it `loss="absolute_error"`. The
+**loss** is the error a model tries to make small while it trains. An
+absolute error loss aims at the median, and it scores the model the same
+way we will: with MAE.
+
+```{python}
+def linear_features(df):
+    X = features(df, X_train.columns).drop(columns=["month", "recent_median", "normal_2019"])
+    X["log_recent"] = np.log(df.recent_median)
+    return X
+
+lin = LinearRegression().fit(linear_features(train), np.log(y_train))
+preds["Linear regression on log days"] = np.exp(lin.predict(linear_features(test)))
+
+rf = RandomForestRegressor(n_estimators=200, min_samples_leaf=5, random_state=0)
+preds["Random forest"] = rf.fit(X_train, y_train).predict(X_test)
+
+hgb = HistGradientBoostingRegressor(loss="absolute_error", max_iter=300,
+                                    learning_rate=0.05, random_state=0)
+preds["Gradient boosting"] = hgb.fit(X_train, y_train).predict(X_test)
+scores = score_table(preds)
+scores
+```
+
+All three models beat all three baselines, on every measure. Gradient
+boosting is best: 1.97 days of MAE over all POs against 2.38 for the
+recent median, and 9.22 days on Bluewater against 13.89. Its RMSE is the
+lowest too, so it does not buy a better average with a few wild misses.
+The linear model comes close on MAE, at 2.11 days. That is a good result
+for a model you can explain with a table of weights.
+
+```{python}
+#| label: fig-mae-bars
+#| fig-cap: "Mean absolute error on the test set (2021 and 2022) for the three baselines (grey) and the three models. Left: all POs. Right: Bluewater PPE Imports only. The gap between the best baseline and the best model is about 0.4 days over all POs and about 4.7 days on Bluewater."
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), sharey=True)
+colors = [GREY, GREY, GREY, TEAL, TEAL, BLUE]
+for ax, col in zip(axes, ["MAE all", "MAE Bluewater"]):
+    ax.barh(scores.index, scores[col], color=colors)
+    for y, v in enumerate(scores[col]):
+        ax.text(v, y, f" {v:.1f}", va="center", fontsize=9)
+    ax.set(title="All suppliers" if col == "MAE all" else "Bluewater PPE Imports",
+           xlabel="Mean absolute error (days)")
+axes[0].invert_yaxis()
+plt.tight_layout()
+plt.show()
+```
+
+Over all POs the gain looks small, because most POs come from local
+distributors that take three to five days. On Bluewater the model cuts
+the error of the fixed number by almost half. That panel decides whether
+DC1 runs out of N95s.
+
+```{python}
+#| label: fig-bluewater-test
+#| fig-cap: "Bluewater PPE Imports in the test period. Grey dots are real lead times. The fixed 2019 number (dashed) never moves. The planner rule (amber) swings far above the real values after each wave, because late second deliveries pull its average up. The gradient boosting forecast (blue) follows the waves, but it is often below the dots when a wave is still rising. The shaded band is the shipping crisis."
+view = test[is_bw].assign(model=preds["Gradient boosting"][is_bw],
+                          planner=preds["Planner rule (mean of last 10 receipts)"][is_bw])
+fig, ax = plt.subplots(figsize=(8, 4.4))
+ax.scatter(view.po_date, view.lead_days, s=12, color=GREY, label="Actual lead time")
+ax.plot(view.po_date, view.normal_2019, color=NAVY, ls="--", label="2019 median (fixed)")
+ax.plot(view.po_date, view.planner, color=AMBER, label="Planner rule")
+ax.plot(view.po_date, view.model, color=BLUE, label="Gradient boosting")
+ax.axvspan(*SHIPPING_CRISIS, color=AMBER, alpha=0.12)
+ax.set(title="Bluewater PPE Imports, test period", xlabel="PO date", ylabel="Days")
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=4, fontsize=8)
+plt.tight_layout()
+plt.show()
+for col in ["lead_days", "planner", "model"]:
+    print(f"{col:10s} from {view[col].min():5.1f} to {view[col].max():5.1f} days")
+```
+
+In the test period, Bluewater's real lead times run from 7 to 72 days.
+The planner rule ranges from about 11 to 113 days, far beyond anything
+real. The model stays between about 10 and 44 days. It is not perfect.
+Look at January 2021 in @fig-bluewater-test: the model says 30 to 45
+days, and many POs take longer. The model learns the wave from evidence
+that is a few weeks old, so it trails a rising wave. But it does not
+swing far above the real values after the wave, as the planner rule
+does.
+
+### What the model leans on
+
+Which features does the model use? One honest way to ask is
+**permutation importance**. We take one column of the test set and
+shuffle it, so it carries no information any more. Then we score the
+model again. If the MAE rises a lot, the model needed that column.
+
+```{python}
+#| label: fig-ch27-importance
+#| fig-cap: "Permutation importance of the gradient boosting model on the test set: how much the MAE rises, in days, when one column is shuffled. The recent median and the supplier's 2019 normal lead time carry most of the weight. The open PO backlog and the demand ratio add a little. Month adds almost nothing."
+imp = permutation_importance(hgb, X_test, test.lead_days, scoring="neg_mean_absolute_error",
+                             n_repeats=5, random_state=0)
+imp = pd.Series(imp.importances_mean, index=X_test.columns).sort_values().tail(8)
+fig, ax = plt.subplots(figsize=(7, 3.6))
+ax.barh(imp.index, imp.values, color=BLUE)
+ax.set(title="What the model leans on (test set)",
+       xlabel="Rise in MAE when the column is shuffled (days)")
+plt.tight_layout()
+plt.show()
+print(imp.sort_values(ascending=False).round(3).head(4))
+```
+
+Two features do most of the work. Shuffling `recent_median` raises the
+MAE by 1.122 days, and shuffling `normal_2019` by 1.052 days. The first
+says how slow the supplier is now. The second says how slow it is in
+normal times, and it is also a compact name for the supplier. Then come
+`open_pos` (0.216) and `demand_ratio` (0.173). They are the early
+warnings: a backlog and a surge in requests show up before the slow
+receipts do. `month` hardly matters. That fits what we saw in
+@fig-lead-scatter: the waves do not come back in the same month each
+year.
+
+A small importance does not prove that a feature is useless. Two
+features that tell the same story share the credit. Shuffling one of
+them hurts little, because the other is still there.
+
+## A range instead of one number
+
+A forecast of 30 days hides a question. Could it be 50? For the reorder
+point, that question matters more than the forecast itself. Shelves run
+empty in the slow lead times, not in the typical ones. So we want a
+**range**: a low value, a middle value and a high value.
+
+A **quantile** is a cut point. The 0.9 quantile, or 90th percentile, is
+the value that 90% of outcomes stay at or below. **Quantile regression**
+predicts a quantile instead of the average. We fit three models: one for
+the 0.1 quantile, one for the median (0.5), and one for the 0.9
+quantile. If they work, about 80% of real lead times fall between the
+0.1 and the 0.9 forecasts, and about 90% fall below the 0.9 forecast.
+
+The trick is in the loss. Quantile regression uses the **pinball loss**.
+
+$$
+\ell_q(y, \hat{y}) =
+\begin{cases}
+q \, (y - \hat{y}) & \text{if } y \ge \hat{y} \\
+(1 - q) \, (\hat{y} - y) & \text{if } y < \hat{y}
+\end{cases}
+$$
+
+- $q$: the quantile we want, for example 0.9.
+- $y$: the real lead time.
+- $\hat{y}$: the forecast.
+
+For $q = 0.9$, a forecast that is too low costs 0.9 per day of error,
+and a forecast that is too high costs only 0.1 per day. Being short is
+nine times as bad as being long. The model learns to aim high, just high
+enough that it is too low only one time in ten. For $q = 0.5$ both sides
+cost the same, and we are back to the median and the MAE.
+
+`HistGradientBoostingRegressor` takes `loss="quantile"` and a `quantile`
+value. Three separate models sometimes give a 0.1 forecast above the 0.5
+forecast for the same PO. This is called **quantile crossing**. We count
+it and fix it by sorting the three numbers in each row. Lead times are
+whole days, so we round the low and high ends of the range to whole
+days too.
+
+```{python}
+def pinball(y, pred, q):
+    err = np.asarray(y) - np.asarray(pred)
+    return np.mean(np.maximum(q * err, (q - 1) * err))
+
+band = {}
+for q in [0.1, 0.5, 0.9]:
+    m = HistGradientBoostingRegressor(loss="quantile", quantile=q, max_iter=300,
+                                      learning_rate=0.05, random_state=0)
+    band[q] = m.fit(X_train, y_train).predict(X_test)
+raw = np.column_stack([band[0.1], band[0.5], band[0.9]])
+print("rows where the quantiles cross:", int((np.diff(raw, axis=1) < 0).any(axis=1).sum()))
+raw = np.sort(raw, axis=1)                       # put them back in order
+test = test.assign(q10=raw[:, 0].round(), q50=raw[:, 1], q90=raw[:, 2].round())
+
+p90_2019 = po[po.year == 2019].groupby("supplier_id").lead_days.quantile(0.9)
+print("pinball loss at 0.9, model:    ", round(pinball(test.lead_days, test.q90, 0.9), 2))
+print("pinball loss at 0.9, 2019 p90: ",
+      round(pinball(test.lead_days, test.supplier_id.map(p90_2019), 0.9), 2))
+```
+
+The quantiles crossed in 27 of the test POs, a small share. The pinball
+loss of the model's 0.9 line is 0.71. The baseline, each supplier's 2019
+90th percentile, scores 1.54. Lower is better, so the model's high line
+is the better one. But a loss number does not tell a planner whether to
+trust the range. Coverage does.
+
+### Does the range hold?
+
+**Coverage** is the share of real outcomes that fall inside the range.
+An 80% range should hold about 80% of the actuals, and a 90% line should
+be above about 90% of them. When it does, we call the range
+**calibrated**. We check it on the test set, overall and for Bluewater.
+We also compare it with a range taken from 2019: each supplier's 10th
+and 90th percentile that year.
+
+```{python}
+p10_2019 = po[po.year == 2019].groupby("supplier_id").lead_days.quantile(0.1)
+y = test.lead_days
+crisis = test.po_date.between(*SHIPPING_CRISIS)
+groups = {"All suppliers": y == y, "Bluewater": is_bw,
+          "Bluewater, shipping crisis": is_bw & crisis,
+          "Bluewater, rest of the test": is_bw & ~crisis, "The other seven": ~is_bw}
+
+def coverage(lo, hi):
+    inside = (y >= lo) & (y <= hi)
+    return {g: inside[m].mean() for g, m in groups.items()}
+
+cov = pd.DataFrame({
+    "POs": {g: int(m.sum()) for g, m in groups.items()},
+    "Model band (10% to 90%)": coverage(test.q10, test.q90),
+    "Model: below the 90% line": {g: (y <= test.q90)[m].mean() for g, m in groups.items()},
+    "2019 band": coverage(test.supplier_id.map(p10_2019), test.supplier_id.map(p90_2019)),
+})
+cov.round(2)
+```
+
+Over all POs the range looks perfect. The model band holds 80% of the
+actuals, and the 90% line is at or above 90% of them. The 2019 band
+holds 76%, which is not bad either. But the overall number is mostly the
+seven calm suppliers.
+
+Bluewater tells a different story. The model band holds only 48% of
+Bluewater's POs, and the 90% line is at or above only 67% of them. In
+the shipping crisis it is worse: 36% inside, 52% at or below the high
+line. The 2019 band is useless there, with 6% inside. Outside the crisis
+the model does better, 60% inside and 82% at or below the high line,
+still short of the targets.
+
+So the model's range is calibrated for the suppliers that matter least
+and too narrow for the one that matters most. The reason is not a bug.
+The training years never had a shipping crisis. The model cannot know
+that a 2021 PO from Bluewater takes 40% longer than a 2020 PO in the
+same conditions. It can only learn that from evidence, and the evidence
+arrives late.
+
+```{python}
+#| label: fig-band
+#| fig-cap: "The model's lead time range for Bluewater PPE Imports in the test period. The blue band runs from the 0.1 to the 0.9 forecast, with the median as a line. Dots inside the band are navy; crosses outside it are red. Most misses are above the band, at the start of the winter wave in January 2021 and in the shipping crisis (shaded)."
+v = test[is_bw]
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.fill_between(v.po_date, v.q10, v.q90, color=BLUE, alpha=0.2, step="mid",
+                label="Model range, 10% to 90%")
+ax.plot(v.po_date, v.q50, color=BLUE, lw=1, label="Model median")
+inside = (v.lead_days >= v.q10) & (v.lead_days <= v.q90)
+ax.scatter(v.po_date[inside], v.lead_days[inside], s=12, color=NAVY, label="Actual, inside")
+ax.scatter(v.po_date[~inside], v.lead_days[~inside], s=16, color=RED, marker="x",
+           label="Actual, outside")
+ax.axvspan(*SHIPPING_CRISIS, color=AMBER, alpha=0.12)
+ax.set(title="Bluewater PPE Imports: lead time range", xlabel="PO date", ylabel="Days")
+ax.legend(loc="upper right", fontsize=9)
+plt.show()
+print("Bluewater misses above the band:", int((v.lead_days > v.q90).sum()),
+      " below the band:", int((v.lead_days < v.q10).sum()))
+```
+
+The misses are not spread evenly. For Bluewater, 73 POs took longer
+than the band and 42 were faster. Above the band is the dangerous side.
+A lead time below the range means stock arrives early and DC1 holds a
+little extra for a while. A lead time above the range means the shelf
+can go empty.
+
+The same check by supplier shows who else falls short. `inside` is the
+share of POs inside the band (target 0.8). `below90` is the share at or
+below the 90% line (target 0.9).
+
+```{python}
+by_sup = test.assign(inside=(y >= test.q10) & (y <= test.q90),
+                     below90=y <= test.q90).groupby("supplier_id")[["inside", "below90"]].mean()
+by_sup.index = [names[s] for s in by_sup.index]
+by_sup.round(2)
+```
+
+The local distributors sit near or above both targets. Granite State
+Respiratory, the other supplier that slows down a lot in a wave, falls
+short: 0.71 inside and 0.83 below the high line. Bluewater is the
+weakest, at 0.48 and 0.67. The range is least reliable exactly where
+lead times swing most.
+
+### Why the high end matters for safety stock
+
+If we plug the median lead time into the reorder point, we plan for a
+typical delivery, and half of all deliveries are slower. The safety
+stock term $z \, \sigma_d \sqrt{L}$ covers busy weeks of demand, not a
+slow supplier. There are two common ways to add a cushion for a slow
+supplier.
+
+1. Keep the formula and use a **high quantile of the lead time** for
+   $L$, such as the 0.9 forecast. Then the expected demand $d \, L$
+   already covers a slow delivery. This is simple, and it is what we try
+   next.
+2. Add the lead time spread to the safety stock:
+   $z \sqrt{L \sigma_d^2 + d^2 \sigma_L^2}$, where $\sigma_L$ is the
+   standard deviation of the lead time in weeks. Many ERPs offer this
+   formula. It needs a good $\sigma_L$, and a calibrated range is a good
+   way to get one.
+
+Either way, the high end of the range decides the stock.
+
+## What it means for N95 stock in 2021
+
+Now a rough test. For every N95 PO that DC1 placed in 2021,
+we compute three reorder points with the formula above. All three use
+the same demand forecast as the replenishment rule: the mean and
+standard deviation of the last 8 weeks of requests. They differ only in
+$L$.
+
+- **Fixed 12 days**, Bluewater's 2019 median, the number on the item record.
+- **Planner rule**, the mean of the last ten receipts.
+- **Model 90%**, the model's 0.9 forecast for that PO.
+
+Then we ask what really happened. During the real lead time of each PO,
+how many boxes did the wards ask for? If the reorder point was at least
+that big, the stock at the trigger would have lasted until the delivery.
+We call that PO **covered**.
+
+```{python}
+N95 = "ITM-20005"
+use = sw[sw.item_id == N95].set_index("week").requested
+daily = use.resample("D").ffill() / 7            # spread each week over its days
+n95 = test[(test.item_id == N95) & (test.year == 2021)]
+
+rows = []
+for r in n95.itertuples():
+    hist = use[use.index < r.week].tail(8)        # the planner's 8-week forecast
+    d, s = hist.mean(), hist.std(ddof=0)
+    actual = daily[r.po_date: r.po_date + pd.Timedelta(days=int(r.lead_days) - 1)].sum()
+    rows.append({"po_id": r.po_id, "po_date": r.po_date, "lead_days": r.lead_days,
+                 "demand_in_lead_time": actual,
+                 "ROP fixed 12 days": reorder_point(d, s, r.normal_2019),
+                 "ROP planner rule": reorder_point(d, s, r.planner_rule),
+                 "ROP model 90%": reorder_point(d, s, r.q90)})
+rop = pd.DataFrame(rows)
+print(len(rop), "N95 POs in 2021, lead times from",
+      int(rop.lead_days.min()), "to", int(rop.lead_days.max()), "days")
+```
+
+```{python}
+cost = float(sql("SELECT standard_cost FROM items WHERE item_id = :i", i=N95).standard_cost[0])
+summary = pd.DataFrame({
+    c: {"average ROP (boxes)": rop[c].mean(),
+        "average ROP at cost ($)": rop[c].mean() * cost,
+        "POs covered": (rop[c] >= rop.demand_in_lead_time).mean(),
+        "boxes short, all POs": (rop.demand_in_lead_time - rop[c]).clip(lower=0).sum()}
+    for c in ["ROP fixed 12 days", "ROP planner rule", "ROP model 90%"]})
+summary.round(2)
+```
+
+The 23 POs waited between 14 and 58 days. The fixed 12 days covers only
+13% of them. Added over all 23 POs, it falls short by about 34,000
+boxes. The model's 90% lead time covers 57% and falls short by about
+13,000 boxes. It does this with an average reorder point about three
+times as high: about $84,000 of N95s at cost, against about $28,000.
+
+Be honest about the planner rule here. It covers 61%, a little more than
+the model, with a similar average reorder point. In 2021 its habit of
+overshooting after each wave happened to act like a safety margin for
+N95s. That is luck, not design. The same habit made it the worst
+forecast of single POs in the whole test, and in @sec-ch16 it drove the
+overstock of 2020. A method that is right for the wrong reason fails
+when the reason goes away.
+
+```{python}
+#| label: fig-rop
+#| fig-cap: "N95 respirators, every PO placed in 2021. Grey bars: boxes the wards asked for during the real lead time of that PO. Dashed line: the reorder point with the fixed 12-day lead time. Blue line: the reorder point with the model's 90% lead time. The fixed number stays far below the bars in both busy periods. The model's line reaches the bars for many POs, but not for all."
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.bar(rop.po_date, rop.demand_in_lead_time, width=8, color=GREY, alpha=0.6,
+       label="Boxes asked for during the real lead time")
+ax.plot(rop.po_date, rop["ROP fixed 12 days"], color=NAVY, ls="--", marker="o", ms=3,
+        label="Reorder point, fixed 12 days")
+ax.plot(rop.po_date, rop["ROP model 90%"], color=BLUE, marker="o", ms=3,
+        label="Reorder point, model 90% lead time")
+ax.set(title="N95 respirators in 2021: is the reorder point high enough?",
+       xlabel="PO date", ylabel="Boxes")
+ax.legend(loc="upper right", fontsize=9)
+plt.show()
+```
+
+This test is rough, and you should know its limits.
+
+- It uses 23 POs of one item in one year. That is a small sample.
+- It checks the trigger level only. It ignores the stock already on
+  order, the size of each order, and the fact that a real rule would
+  have ordered differently with a different $L$. A full answer needs a
+  new run of the replenishment simulation, as in @sec-ch16.
+- The demand forecast is the same in all three. Part of every shortfall
+  comes from the demand forecast, not the lead time. A wave raises both
+  at once.
+
+Still, the direction is clear. The lead time on the item record is the
+biggest danger. Any method that learns from recent deliveries does far
+better, and a calibrated high quantile is the honest way to do it.
+
+## The whole pipeline: step by step or in one go?
+
+Now the second target, the turnaround. A purchase moves through five
+steps, as in @sec-ch20. We join each PO to the voucher of its first
+receipt and to that voucher's payment, and count the days in each step.
+
+```{python}
+vch = sql("""
+    SELECT v.voucher_id, v.receipt_id, v.invoice_date, v.posted_date, p.payment_date
+      FROM voucher_header v
+      LEFT JOIN payment p ON p.voucher_id = v.voucher_id
+     WHERE CAST(v.is_duplicate AS INTEGER) = 0
+""")
+pipe = po.merge(vch, left_on="first_receipt_id", right_on="receipt_id", how="left")
+days = lambda a, b: (pipe[b] - pipe[a]).dt.days
+pipe["s1 requisition to PO"] = days("req_date", "po_date")
+pipe["s2 PO to receipt"] = days("po_date", "first_receipt")
+pipe["s3 receipt to invoice"] = days("first_receipt", "invoice_date")
+pipe["s4 invoice to posted"] = days("invoice_date", "posted_date")
+pipe["s5 posted to paid"] = days("posted_date", "payment_date")
+pipe["to_receipt"] = days("req_date", "first_receipt")
+pipe["to_payment"] = days("req_date", "payment_date")
+stage_cols = [c for c in pipe.columns if c[:1] == "s" and c[1:2].isdigit()]
+pipe[stage_cols + ["to_receipt", "to_payment"]].describe().loc[["count", "mean", "50%"]].round(1)
+```
+
+From requisition to payment takes 44 days on average. Most of it is the
+last step: a posted voucher waits about four weeks for its payment,
+because accounts payable pays close to the due date (@sec-ch13). The
+lead time and the wait for the invoice come next, about a week each on
+average. The lead time is the only step the pandemic changed much.
+
+There are two ways to predict the total.
+
+1. **Sum of stages.** Train one model per step, predict each step, and
+   add the five forecasts.
+2. **Direct.** Train one model on the total days.
+
+The sum of stages sounds more careful, but the steps are not
+independent. Look at how they move together.
+
+```{python}
+pipe[stage_cols].corr().round(2)
+```
+
+This is a table of **correlations**. A correlation runs from $-1$ to
+$1$. Zero means two steps move independently. A negative value means
+that when one step is long, the other tends to be short. The steps
+"invoice to posted" and "posted to paid" have a correlation of $-0.15$.
+That is the payment run at work. A voucher that waits for a price check
+posts late, but its due date does not move, so it waits less for its
+payment. The total from invoice to payment is steadier than either step.
+"Requisition to PO" and "PO to receipt" have a positive correlation of
+0.23. Automatic requisitions always become a PO the next day. Only
+equipment POs can take longer to place, and equipment also ships
+slowly.
+
+There is a second trap. Each stage model aims at the median of its step,
+because it uses the absolute error loss. But the sum of medians is not
+the median of the sum. Unlike averages, medians do not simply add up.
+
+We test both ways with the same features and the same split. The test
+set stops at POs placed before October 2022, so that most test POs have
+had time to be paid. The training set keeps only POs paid before the
+cut.
+
+```{python}
+p_train = pipe[(pipe.po_date < cut) & (pipe.payment_date < cut)].dropna(subset=["recent_median"])
+p_test = pipe[(pipe.po_date >= cut) & (pipe.po_date < "2022-10-01")].dropna(subset=["to_payment"])
+Xp_train = features(p_train)
+Xp_test = features(p_test, Xp_train.columns)
+
+def fit_predict(target):
+    m = HistGradientBoostingRegressor(loss="absolute_error", max_iter=300,
+                                      learning_rate=0.05, random_state=0)
+    return m.fit(Xp_train, p_train[target]).predict(Xp_test)
+
+stage_pred = {s: fit_predict(s) for s in stage_cols}
+print(len(p_train), "train and", len(p_test), "test POs with a payment")
+pd.Series({s: mae(p_test[s], p) for s, p in stage_pred.items()}).round(2)
+```
+
+These are the MAEs of each stage model on its own step. The lead time
+model is off by 2.09 days. "Receipt to invoice" is the hardest step, at
+4.15 days, even though nothing dramatic happens there. In the simulation
+a supplier sends its invoice a random number of days after delivery, so
+there is nothing to learn. "Posted to paid" is off by 2.23 days. It is
+long but steady, because each supplier has fixed payment terms.
+
+Now the totals, with a baseline: each supplier's median total from the
+training years.
+
+```{python}
+rows = {}
+for target, stages in [("to_receipt", stage_cols[:2]), ("to_payment", stage_cols)]:
+    base = p_test.supplier_id.map(p_train.groupby("supplier_id")[target].median())
+    rows[target] = {"Supplier median (baseline)": mae(p_test[target], base),
+                    "Sum of stage models": mae(p_test[target], sum(stage_pred[s] for s in stages)),
+                    "One model for the total": mae(p_test[target], fit_predict(target))}
+turn = pd.DataFrame(rows).round(2)
+turn
+```
+
+```{python}
+#| label: fig-pipeline
+#| fig-cap: "Mean absolute error of three ways to predict the turnaround, on POs placed from January 2021 to September 2022. Left: requisition to first receipt. Right: requisition to payment. To the receipt, the sum of stages and the direct model are almost the same. To the payment, the direct model wins, and the sum of stages is barely better than the supplier median."
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
+for ax, target in zip(axes, turn.columns):
+    ax.barh(turn.index, turn[target], color=[GREY, TEAL, BLUE])
+    for yv, v in enumerate(turn[target]):
+        ax.text(v, yv, f" {v:.2f}", va="center", fontsize=9)
+    ax.set(title="Requisition to receipt" if target == "to_receipt" else "Requisition to payment",
+           xlabel="MAE on the test set (days)", xlim=(0, turn[target].max() * 1.2))
+axes[0].invert_yaxis()
+plt.tight_layout()
+plt.show()
+```
+
+From requisition to receipt, the two ways tie: 2.11 days for the sum and
+2.08 for the direct model. Both are well below the supplier median at
+2.91. That is no surprise. The first step is almost always one day, so
+the total is the lead time plus one.
+
+From requisition to payment, the direct model wins clearly: 4.97 days
+against 5.47 for the sum of stages. The sum of stages hardly beats the
+supplier median at 5.53. The steps after the receipt are where the sum
+goes wrong. They move against each other, and the direct model sees the
+total as it really is.
+
+So for one forecast on the PO date, predict the total directly. Stage
+models are still useful, for another reason. When a step finishes,
+its real duration replaces its forecast, and only the remaining steps
+are uncertain. A buyer dashboard (@sec-ch22) can show a forecast that
+gets sharper as the document moves: the direct model on the PO date,
+stage models as the real dates come in.
+
+## The simulator knows the answer
+
+Our models did well. Part of that is the data. The simulation draws
+every lead time from a short formula in `simulate.py`, and the formula
+has few moving parts.
+
+$$
+L = L_0 \, \bigl(1 + (m - 1) \, w_t\bigr) \, c_t \, \varepsilon
+$$
+
+- $L$: the lead time of one PO, in days.
+- $L_0$: the supplier's normal lead time (`lead_days` in `SUPPLIER_PROFILE`).
+- $m$: how many times longer the lead time gets at the top of a full wave (`lead_mult`).
+- $w_t$: the wave strength in the week of the PO, from 0 (calm) to 1 (the first wave).
+- $c_t$: 1.4 for Bluewater during the shipping crisis, otherwise 1.
+- $\varepsilon$: lognormal noise, usually close to 1.
+
+```{python}
+profile = pd.DataFrame({sid: vars(p) for sid, p in SUPPLIER_PROFILE.items()}).T
+profile.insert(0, "name", names)
+profile["lead at a full wave"] = profile.lead_days * profile.lead_mult
+profile[["name", "lead_days", "lead_mult", "lead at a full wave"]]
+```
+
+Compare this with real life.
+
+- **One cause.** In the simulation, every supplier slows down for one
+  reason: the wave $w_t$. Our demand ratio and the recent receipts are
+  good stand-ins for $w_t$, because the same wave drives them. Real
+  suppliers slow down for many reasons at once: port congestion, a
+  factory fire, a carrier change, allocation to bigger customers,
+  holidays in the country of origin. Some of these never show up in
+  your own data.
+- **Clean dates.** Simulated receipts are dated the day the goods
+  arrived. Real receipts are sometimes keyed in days later, which adds
+  noise that no model can remove.
+- **The shipping crisis.** It is a single multiplier for one supplier,
+  over fixed dates, and the training data could not teach it. A real
+  shock may be bigger, last longer, and hit several suppliers.
+- **Same suppliers.** No supplier was added or dropped. A new real
+  supplier has no history, so only the item record or similar suppliers
+  can guide you.
+
+So read the MAE numbers here as a best case. The lessons travel: learn
+from recent receipts, never peek past the PO date, split by time, and
+check the high end of the range. The exact numbers do not.
+
+::: {.callout-warning title="Common mistakes"}
+- **Peeking past the PO date.** A "supplier average lead time" computed
+  over the whole year, or over the month of the PO, includes deliveries
+  that had not arrived yet. Always filter receipts by date before the PO
+  date.
+- **A random train and test split.** Neighbouring POs share the same
+  wave. A random split lets the model remember its neighbours, and it
+  reports an error that you will never see in real use.
+- **Averaging all receipts.** A split delivery gives a second receipt
+  months after the PO. A plain average of receipt days, as in the
+  planner rule, jumps after every wave. Use first receipts, the median,
+  or both.
+- **Planning with the median lead time.** The median is the typical
+  delivery. Half are slower. Safety stock must cover the slow ones, so
+  use a high quantile or the lead time spread.
+- **Trusting overall coverage.** A range that holds 80% of all POs can
+  hold half of the POs that matter. Check coverage by supplier, and in
+  the bad periods.
+:::
+
+::: {.callout-tip title="In the real world"}
+Large ERPs keep a planned delivery time on the item or supplier-item
+record (in SAP, the material master or purchasing info record; Oracle
+and PeopleSoft have similar fields). Many companies never update it. A
+monthly job that recomputes the recent median from receipts, and flags
+items whose stored value is far off, already removes the worst error in
+this chapter. A model like ours can run on top, with its range shown
+next to the stored number.
+:::
+
+## Summary
+
+- We predicted a **number** of days, with **regression**, for two
+  targets: the supplier lead time (PO to first receipt) and the
+  turnaround from requisition to receipt and to payment.
+- The lead time enters the **reorder point** twice, in the expected
+  demand and in the safety stock. An error in days is an error in boxes.
+- Every feature was built from facts known on the PO date: the recent
+  median of first receipts, the open PO backlog, recent demand, the
+  supplier and the item. We **split by time** and kept only training
+  labels that had arrived before the cut.
+- The fixed 2019 lead time and the planner rule were weak baselines.
+  The recent median was a strong one. **Gradient boosting** with an
+  absolute error loss beat all baselines, by a little over all POs and
+  by a lot on Bluewater PPE Imports.
+- **Quantile regression** gave a range. Over all POs it was calibrated.
+  For Bluewater, and above all in the shipping crisis, it was too
+  narrow, mostly on the high side.
+- For N95s in 2021, a reorder point with the model's 90% lead time
+  covered far more POs than the fixed 12 days, at about three times the
+  stock. The planner rule did about as well, for the wrong reason.
+- For the full turnaround to payment, one model for the total beat the
+  sum of stage models, because the steps after the receipt move against
+  each other.
+
+## Try it yourself
+
+1. Move the split to 1 July 2021, so that the winter wave of early 2021
+   is in the training set. Retrain gradient boosting. How do the MAE on
+   Bluewater and the coverage in the shipping crisis change?
+2. Replace `recent_median` with the median of the last 5 and of the last
+   20 first receipts. Which window gives the lowest MAE on Bluewater?
+   Why might a short window help in a wave and hurt in calm times?
+3. Add a feature for the age of the supplier's oldest open PO on the PO
+   date. If a Bluewater PO placed 40 days ago has not arrived, what does
+   that tell you about today's PO? Does the new feature change the MAE
+   or the permutation importance?
+4. Use the 0.8 and the 0.95 quantile instead of 0.9 in the N95 reorder
+   point test. Plot the share of POs covered against the average reorder
+   point in dollars for each choice. Where would you set the line for a
+   critical item, and for a paper towel?
+
+## Words to remember
+
+| Word | Meaning |
+|---|---|
+| Regression | A model that predicts a number, such as days |
+| Classification | A model that predicts a class, such as late or on time |
+| Target | The value a model predicts |
+| Feature | A fact the model uses as input |
+| Leakage | A feature that uses information not known at the moment of prediction |
+| Training set | The data a model learns from |
+| Test set | Data hidden from the model and used only to score it |
+| Time split | Train on earlier data, test on later data |
+| Baseline | A simple method that a model must beat |
+| MAE | Mean absolute error: the average size of the error |
+| RMSE | Root mean squared error: like MAE, but big misses count much more |
+| One-hot encoding | One 0 or 1 column for each value of a category |
+| Random forest | The average of many decision trees, each trained on a random sample |
+| Gradient boosting | Trees built one after another, each fixing the errors of the ones before |
+| Loss | The error a model makes small while it trains |
+| Permutation importance | How much the error rises when one feature is shuffled |
+| Quantile | A cut point; the 0.9 quantile is at or above 90% of outcomes |
+| Quantile regression | A model that predicts a quantile instead of the average |
+| Pinball loss | The loss of quantile regression; it charges misses on one side more |
+| Coverage | The share of real outcomes inside a predicted range |
+| Calibrated | A range whose coverage matches what it promises |
+| Correlation | A number from -1 to 1 that shows how two values move together |
+| Turnaround | Days from the requisition to the receipt, or to the payment |
