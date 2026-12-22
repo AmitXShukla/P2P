@@ -2,20 +2,25 @@
 
 By Amit Shukla
 
+## **[eBook](https://amitxshukla.github.io/P2P/)** | **[Download the PDF](https://github.com/user-attachments/files/36730253/Procure-to-Pay-from-Scratch.pdf)**
+<br/>
+
+
 > **About this edition (version 2.0)**
 >
 > This book is a revised edition of my earlier procure to pay book, Billion $ Toilet Paper, which was written in Julia in 2022. The original book and code are at https://github.com/AmitXShukla/P2P/tree/v1-julia.
 >
 > Version 2.0 is rewritten in Python and posts every purchase into the general ledger from book 1. It keeps the first edition's story and questions, and adds new topics such as the three-way match, supplier networks in Neo4j, invoice OCR and machine learning on purchasing data.
 
-Part of the **ERP from Scratch** series ([General ledger](https://amitxshukla.github.io/GeneralLedger/), [Procure to pay](https://amitxshukla.github.io/P2P/), [E-commerce](https://amitxshukla.github.io/ecommerce/), [AI agents](https://amitxshukla.github.io/erpagents/)): build a working procure to pay module in Python,
-post every purchase into the general ledger from book 1, then use the data to see,
-predict and prevent supply shortages. It starts from one question: in 2020, why did
-hospitals run out of masks, disinfectant and toilet paper when they had years of data
-about them?
+## **ERP from Scratch** series
+build a working general ledger in Python, then use statistics and machine learning on ledger data. 42 chapters in five parts.
+- [General ledger](https://amitxshukla.github.io/GeneralLedger/)
+- [Procure to pay](https://amitxshukla.github.io/P2P/)
+- [E-commerce](https://amitxshukla.github.io/ecommerce/)
+- [AI agents](https://amitxshukla.github.io/erpagents/)
 
-The book is written in simple English for developers who know basic Python
-and have no accounting or supply chain background. Every chapter is also a YouTube episode.
+These books are written in simple English for developers who know basic Python
+and have no accounting background. Every chapter is also a YouTube episode.
 
 ## What is in this repository
 
