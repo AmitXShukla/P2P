@@ -1,0 +1,2716 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>5&nbsp; The procure to pay data model – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part1/ch06-item-master.html" rel="next">
+<link href="../part1/ch04-setting-up.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch05-data-model.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#why-has-sierra-paper-not-been-paid" id="toc-why-has-sierra-paper-not-been-paid" class="nav-link active" data-scroll-target="#why-has-sierra-paper-not-been-paid"><span class="header-section-number">5.1</span> “Why has Sierra Paper not been paid?”</a></li>
+  <li><a href="#two-pictures-from-the-first-edition" id="toc-two-pictures-from-the-first-edition" class="nav-link" data-scroll-target="#two-pictures-from-the-first-edition"><span class="header-section-number">5.2</span> Two pictures from the first edition</a></li>
+  <li><a href="#master-data-and-transaction-data" id="toc-master-data-and-transaction-data" class="nav-link" data-scroll-target="#master-data-and-transaction-data"><span class="header-section-number">5.3</span> Master data and transaction data</a></li>
+  <li><a href="#header-and-line-tables" id="toc-header-and-line-tables" class="nav-link" data-scroll-target="#header-and-line-tables"><span class="header-section-number">5.4</span> Header and line tables</a></li>
+  <li><a href="#keys-primary-and-foreign" id="toc-keys-primary-and-foreign" class="nav-link" data-scroll-target="#keys-primary-and-foreign"><span class="header-section-number">5.5</span> Keys: primary and foreign</a></li>
+  <li><a href="#status-columns" id="toc-status-columns" class="nav-link" data-scroll-target="#status-columns"><span class="header-section-number">5.6</span> Status columns</a></li>
+  <li><a href="#the-physical-model" id="toc-the-physical-model" class="nav-link" data-scroll-target="#the-physical-model"><span class="header-section-number">5.7</span> The physical model</a></li>
+  <li><a href="#the-life-of-a-status" id="toc-the-life-of-a-status" class="nav-link" data-scroll-target="#the-life-of-a-status"><span class="header-section-number">5.8</span> The life of a status</a></li>
+  <li><a href="#a-week-in-march-2020" id="toc-a-week-in-march-2020" class="nav-link" data-scroll-target="#a-week-in-march-2020"><span class="header-section-number">5.9</span> A week in March 2020</a>
+  <ul class="collapse">
+  <li><a href="#requisitions" id="toc-requisitions" class="nav-link" data-scroll-target="#requisitions"><span class="header-section-number">5.9.1</span> Requisitions</a></li>
+  <li><a href="#purchase-orders" id="toc-purchase-orders" class="nav-link" data-scroll-target="#purchase-orders"><span class="header-section-number">5.9.2</span> Purchase orders</a></li>
+  <li><a href="#receipts" id="toc-receipts" class="nav-link" data-scroll-target="#receipts"><span class="header-section-number">5.9.3</span> Receipts</a></li>
+  <li><a href="#supplier-invoices" id="toc-supplier-invoices" class="nav-link" data-scroll-target="#supplier-invoices"><span class="header-section-number">5.9.4</span> Supplier invoices</a></li>
+  <li><a href="#a-payment-and-two-internal-transfers" id="toc-a-payment-and-two-internal-transfers" class="nav-link" data-scroll-target="#a-payment-and-two-internal-transfers"><span class="header-section-number">5.9.5</span> A payment and two internal transfers</a></li>
+  </ul></li>
+  <li><a href="#the-tables" id="toc-the-tables" class="nav-link" data-scroll-target="#the-tables"><span class="header-section-number">5.10</span> The tables</a>
+  <ul class="collapse">
+  <li><a href="#checking-the-keys" id="toc-checking-the-keys" class="nav-link" data-scroll-target="#checking-the-keys"><span class="header-section-number">5.10.1</span> Checking the keys</a></li>
+  <li><a href="#reading-the-status-columns" id="toc-reading-the-status-columns" class="nav-link" data-scroll-target="#reading-the-status-columns"><span class="header-section-number">5.10.2</span> Reading the status columns</a></li>
+  </ul></li>
+  <li><a href="#question-1-trace-each-po-line-to-its-receipts-and-invoices" id="toc-question-1-trace-each-po-line-to-its-receipts-and-invoices" class="nav-link" data-scroll-target="#question-1-trace-each-po-line-to-its-receipts-and-invoices"><span class="header-section-number">5.11</span> Question 1: trace each PO line to its receipts and invoices</a></li>
+  <li><a href="#question-2-drill-down-from-the-ledger-and-back" id="toc-question-2-drill-down-from-the-ledger-and-back" class="nav-link" data-scroll-target="#question-2-drill-down-from-the-ledger-and-back"><span class="header-section-number">5.12</span> Question 2: drill down from the ledger and back</a></li>
+  <li><a href="#question-3-received-but-not-invoiced" id="toc-question-3-received-but-not-invoiced" class="nav-link" data-scroll-target="#question-3-received-but-not-invoiced"><span class="header-section-number">5.13</span> Question 3: received but not invoiced</a></li>
+  <li><a href="#reconciling-with-the-ledger" id="toc-reconciling-with-the-ledger" class="nav-link" data-scroll-target="#reconciling-with-the-ledger"><span class="header-section-number">5.14</span> Reconciling with the ledger</a></li>
+  <li><a href="#the-first-editions-dictionary" id="toc-the-first-editions-dictionary" class="nav-link" data-scroll-target="#the-first-editions-dictionary"><span class="header-section-number">5.15</span> The first edition’s dictionary</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">5.16</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">5.17</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">5.18</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch05-data-model.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch05" class="quarto-section-identifier"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>The difference between master data and transaction data.</li>
+<li>Why every document is stored as a header table and a line table.</li>
+<li>Primary keys, foreign keys and status columns, in plain words.</li>
+<li>The full procure to pay data model as one entity diagram, and the life of a purchase order and a voucher as state diagrams.</li>
+<li>How to answer real questions by joining the tables: trace an order, drill down from the ledger to a document and back, and find goods received but not yet billed.</li>
+</ul>
+<section id="why-has-sierra-paper-not-been-paid" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="why-has-sierra-paper-not-been-paid"><span class="header-section-number">5.1</span> “Why has Sierra Paper not been paid?”</h2>
+<p>It is Friday, 13 March 2020, at Cedar Valley Health. The week was hard. Many hospitals saw hand sanitizer and masks go missing from hallways. Departments asked for masks and gowns in numbers nobody had seen before. The supply chain team ordered, received and paid as fast as it could.</p>
+<p>Late on Friday, Sierra Paper and Janitorial calls the accounts payable desk. “We delivered 40 cases of toilet tissue on Wednesday. Our invoice went in on Thursday. Why is it not scheduled for payment?”</p>
+<p>The clerk has one supplier name and one item. To answer, the clerk must walk through the system:</p>
+<ol type="1">
+<li>Find the purchase order for Sierra Paper.</li>
+<li>Check the receipt. Did the dock really accept 40 cases?</li>
+<li>Find the invoice. What did it say?</li>
+<li>Check the general ledger. Did the invoice post? Is it in accounts payable?</li>
+</ol>
+<p>Each step is a jump from one table to another. The jump works only if the tables share the right columns. That set of tables and the links between them is the <strong>data model</strong>. It decides which questions the ERP can answer, and how fast.</p>
+<p>In this chapter we draw the procure to pay data model, we fill it with one realistic week of activity, and we answer the Sierra Paper question with a few pandas joins.</p>
+</section>
+<section id="two-pictures-from-the-first-edition" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="two-pictures-from-the-first-edition"><span class="header-section-number">5.2</span> Two pictures from the first edition</h2>
+<p>The first edition of this book showed the data model as two images. The first was a <strong>logical</strong> diagram: the business process, drawn as boxes for each kind of record and arrows for the order in which they happen. The second was a <strong>physical</strong> entity relationship diagram (ERD): the real tables, their columns and their links. Logical means “what the business sees”. Physical means “what the database stores”.</p>
+<p>Images are hard to search, copy or change. So in this edition we rebuild both pictures as text, using Mermaid. Here is the logical picture first.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  subgraph MD["Master data"]
+    LOC["Locations"]
+    ORG["Departments"]
+    SUP["Suppliers"]
+    ITM["Item master"]
+  end
+  subgraph TX["Transactions"]
+    REQ["Requisition"] --&gt; PO["Purchase order"]
+    PO --&gt; RCV["Receipt"]
+    RCV --&gt; VCH["Voucher (supplier invoice)"]
+    VCH --&gt; PAY["Payment"]
+    DC["Distribution center stock"] --&gt; MSR["Material service request"]
+  end
+  MD --&gt; TX
+  RCV -- "journal" --&gt; GL["General ledger"]
+  VCH -- "journal" --&gt; GL
+  PAY -- "journal" --&gt; GL
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>The left box holds the records that describe <em>who</em> and <em>what</em>. The right box holds the records of <em>what happened</em>. Three steps of the process move money, so three steps send a journal entry to the general ledger. <a href="ch03-procure-to-pay.html" class="quarto-xref"><span>Chapter 3</span></a> walked through each step. Now we look at how they are stored.</p>
+</section>
+<section id="master-data-and-transaction-data" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="master-data-and-transaction-data"><span class="header-section-number">5.3</span> Master data and transaction data</h2>
+<p>Every ERP table belongs to one of two families.</p>
+<p><strong>Master data</strong> describes the things the business works with. It changes slowly. A supplier gets a new address once in a few years. An item gets a new price a few times a year. The first edition called these the <strong>dimensions</strong> of supply chain data: item master, vendor master, ship-to and warehouse locations, and the organization.</p>
+<p><strong>Transaction data</strong> records events. Each row happens once, on a date. A requisition, a purchase order, a receipt, an invoice and a payment are all transactions. Transaction tables grow every day. A mid-size hospital group creates thousands of purchase order lines a week.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Master data</th>
+<th>Transaction data</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>What it holds</td>
+<td>Things: items, suppliers, locations, departments</td>
+<td>Events: orders, receipts, invoices, payments</td>
+</tr>
+<tr class="even">
+<td>How it changes</td>
+<td>Slowly, by editing a row</td>
+<td>Fast, by adding new rows</td>
+</tr>
+<tr class="odd">
+<td>Typical size</td>
+<td>Hundreds to a few hundred thousand rows</td>
+<td>Millions of rows over the years</td>
+</tr>
+<tr class="even">
+<td>Has a date of its own</td>
+<td>No (but often an “effective date”)</td>
+<td>Yes, every row</td>
+</tr>
+<tr class="odd">
+<td>Example at Cedar Valley</td>
+<td><code>ITM-10001</code> Toilet tissue, 2-ply, 96 rolls</td>
+<td><code>PO-100231</code> to Sierra Paper on 9 March 2020</td>
+</tr>
+</tbody>
+</table>
+<p>A transaction never repeats the master data. A purchase order line does not store the item’s description, its UNSPSC code or its barcode. It stores only <code>item_id</code>, and we look the rest up in the item master. This keeps one truth in one place. If the description changes, every old order shows the new description without a single update.</p>
+<p>Cedar Valley’s master data has five tables:</p>
+<ul>
+<li><code>location</code>: the five sites (FRE, SAC, BAK, MOD and the DC1 warehouse).</li>
+<li><code>department</code>: the nine departments, from D110 Emergency to D900 Administration.</li>
+<li><code>supplier</code>: the eight suppliers.</li>
+<li><code>item</code>: the item master.</li>
+<li><code>unspsc</code>: the public product codes that group our items. <a href="ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a> explains them.</li>
+</ul>
+</section>
+<section id="header-and-line-tables" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="header-and-line-tables"><span class="header-section-number">5.4</span> Header and line tables</h2>
+<p>A purchase order on paper has a top part and a list. The top part says who the supplier is, the date and the buyer. The list says which items, how many and at what price.</p>
+<p>ERPs store every document the same way, in two tables:</p>
+<ul>
+<li>The <strong>header</strong> table has one row per document. It holds what is true for the whole document: id, date, supplier, status.</li>
+<li>The <strong>line</strong> table has one row per line of the document. It holds what differs on each line: item, quantity, price, the department to charge.</li>
+</ul>
+<p>Book 1 used the same split for journal entries: <code>journal_header</code> and <code>journal_line</code>. Procure to pay has four documents with this shape: requisitions, purchase orders, receipts and vouchers. A payment in our model is a single table, because one payment pays one voucher.</p>
+<p>The question “one row per what?” is called the <strong>grain</strong> of a table. It is the first thing to know before you add up a column. The grain of <code>po_header</code> is one purchase order. The grain of <code>po_line</code> is one line of one purchase order. If you join the two tables and add up the header’s <code>total</code> column, a PO with three lines counts three times. We come back to this mistake later in the chapter.</p>
+</section>
+<section id="keys-primary-and-foreign" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="keys-primary-and-foreign"><span class="header-section-number">5.5</span> Keys: primary and foreign</h2>
+<p>A <strong>key</strong> is a column, or a group of columns, that finds rows.</p>
+<p>A <strong>primary key</strong> names exactly one row of its own table. No two rows share it, and it is never empty.</p>
+<ul>
+<li><code>po_header</code>: the primary key is <code>po_id</code>, like <code>PO-100231</code>.</li>
+<li><code>po_line</code>: the primary key is two columns together, <code>po_id</code> and <code>line_no</code>. Line 1 of <code>PO-100231</code> and line 1 of <code>PO-100232</code> are different rows. A key made of two or more columns is a <strong>composite key</strong>.</li>
+</ul>
+<p>A <strong>foreign key</strong> is a column that holds the primary key of <em>another</em> table. It is the link between them.</p>
+<ul>
+<li><code>po_header.supplier_id</code> points to <code>supplier.supplier_id</code>.</li>
+<li><code>po_line.item_id</code> points to <code>item.item_id</code>.</li>
+<li><code>receipt_line.po_id</code> and <code>receipt_line.po_line</code> point to one row of <code>po_line</code>.</li>
+<li><code>voucher_header.entry_id</code> points to <code>journal_header.entry_id</code>.</li>
+</ul>
+<p>The last one is special. It connects procure to pay to the general ledger. Every receipt, posted voucher and payment stores the <code>entry_id</code> of the journal entry it created. That one column makes the <strong>drill-down</strong> from the ledger to the document possible, and the <strong>drill-back</strong> from the document to the ledger.</p>
+<p>A foreign key must always point to a row that exists. A purchase order line for item <code>ITM-99999</code>, which is not in the item master, is broken data. Databases can enforce this rule. We check it with pandas below.</p>
+</section>
+<section id="status-columns" class="level2" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="status-columns"><span class="header-section-number">5.6</span> Status columns</h2>
+<p>A document changes over its life. A purchase order starts open, gets received bit by bit and, one day, is closed. We do not create a new row for each change. We keep one <strong>status</strong> column in the header and update it.</p>
+<p>Status columns are the most useful columns for daily work. A buyer’s work list is “all POs with status <code>open</code> older than seven days”. An AP clerk’s work list is “all vouchers with status <code>exception</code>”. Most ERP screens are a filter on a status column.</p>
+<p>A status column should take only a short, fixed list of values. Our package uses these:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Status values</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>requisition_header</code></td>
+<td>draft, submitted, approved, rejected, ordered</td>
+</tr>
+<tr class="even">
+<td><code>po_header</code></td>
+<td>open, partially_received, received, closed, cancelled</td>
+</tr>
+<tr class="odd">
+<td><code>voucher_header</code></td>
+<td>entered, matched, exception, posted, paid</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="the-physical-model" class="level2" data-number="5.7">
+<h2 data-number="5.7" class="anchored" data-anchor-id="the-physical-model"><span class="header-section-number">5.7</span> The physical model</h2>
+<p>Now we can read the full physical model. Each box is a table. <code>PK</code> marks the primary key and <code>FK</code> a foreign key. The symbols at the ends of each line say how many rows can be on each side: <code>||</code> means exactly one, <code>o|</code> zero or one, <code>|{</code> one or more and <code>o{</code> zero or more.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">erDiagram
+  location {
+    string location PK
+    string name
+    string kind
+  }
+  department {
+    string department PK
+    string name
+    string group
+  }
+  supplier {
+    string supplier_id PK
+    string name
+    int terms_days
+    string tax_id
+  }
+  unspsc {
+    string code PK
+    string title
+    string level
+  }
+  item {
+    string item_id PK
+    string description
+    string unspsc FK
+    string uom
+    decimal standard_cost
+    string gtin
+  }
+  requisition_header {
+    string req_id PK
+    date req_date
+    string department FK
+    string location FK
+    string status
+  }
+  requisition_line {
+    string req_id PK, FK
+    int line_no PK
+    string item_id FK
+    decimal qty
+  }
+  po_header {
+    string po_id PK
+    date po_date
+    string supplier_id FK
+    string req_id FK
+    string status
+  }
+  po_line {
+    string po_id PK, FK
+    int line_no PK
+    string item_id FK
+    decimal qty
+    decimal unit_price
+    string department FK
+    string location FK
+  }
+  receipt_header {
+    string receipt_id PK
+    date receipt_date
+    string po_id FK
+    int entry_id FK
+  }
+  receipt_line {
+    string receipt_id PK, FK
+    int line_no PK
+    string po_id FK
+    int po_line FK
+    decimal qty
+  }
+  voucher_header {
+    string voucher_id PK
+    string invoice_no
+    string supplier_id FK
+    string po_id FK
+    string status
+    int entry_id FK
+  }
+  voucher_line {
+    string voucher_id PK, FK
+    int line_no PK
+    int po_line FK
+    decimal qty
+    decimal unit_price
+  }
+  payment {
+    string payment_id PK
+    date payment_date
+    string voucher_id FK
+    decimal amount
+    int entry_id FK
+  }
+  msr {
+    string msr_id PK
+    date msr_date
+    string from_location FK
+    string to_location FK
+    string department FK
+    string item_id FK
+    decimal qty
+  }
+  journal_header {
+    int entry_id PK
+    date entry_date
+    string source
+    string reference
+  }
+  journal_line {
+    int entry_id PK, FK
+    int line_no PK
+    string account
+    string department
+    string location
+    decimal debit
+    decimal credit
+  }
+
+  unspsc ||--o{ item : "classifies"
+  department ||--o{ requisition_header : "raises"
+  location ||--o{ requisition_header : "needs at"
+  requisition_header ||--|{ requisition_line : "has"
+  item ||--o{ requisition_line : "requested"
+  requisition_header |o--o{ po_header : "becomes"
+  supplier ||--o{ po_header : "receives"
+  po_header ||--|{ po_line : "has"
+  item ||--o{ po_line : "ordered"
+  department ||--o{ po_line : "charged to"
+  po_header ||--o{ receipt_header : "received by"
+  receipt_header ||--|{ receipt_line : "has"
+  po_line ||--o{ receipt_line : "received on"
+  supplier ||--o{ voucher_header : "bills"
+  po_header |o--o{ voucher_header : "billed on"
+  voucher_header ||--|{ voucher_line : "has"
+  po_line |o--o{ voucher_line : "billed on"
+  voucher_header ||--o{ payment : "paid by"
+  location ||--o{ msr : "ships"
+  department ||--o{ msr : "receives"
+  item ||--o{ msr : "moves"
+  journal_header ||--|{ journal_line : "has"
+  receipt_header |o--|| journal_header : "posts"
+  voucher_header |o--o| journal_header : "posts"
+  payment |o--|| journal_header : "posts"
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Read it from the top. Master tables sit at the edges, and transactions point to them. The chain in the middle follows the process: requisition, purchase order, receipt, voucher, payment. Three of them link to <code>journal_header</code> through <code>entry_id</code>. A voucher’s link is “zero or one”, because a voucher in exception has not posted yet, so its <code>entry_id</code> is empty.</p>
+<p>Two tables need a word more.</p>
+<p>The <strong>material service request</strong> (<code>msr</code>) is an internal transfer. The Central Distribution Center (DC1) holds stock for the whole network. A nursing unit at Cedar Valley Medical Center asks the DC for 40 boxes of gloves. No supplier is involved and no invoice arrives. The goods only move from one of our locations to another. That is why <code>msr</code> links to locations, a department and an item, but not to a supplier. Chapter 8 builds material service requests in full.</p>
+<p><code>journal_header</code> and <code>journal_line</code> come from book 1, unchanged. The procure to pay tables never store debits and credits themselves. They send a journal entry to the ledger and keep its <code>entry_id</code>.</p>
+</section>
+<section id="the-life-of-a-status" class="level2" data-number="5.8">
+<h2 data-number="5.8" class="anchored" data-anchor-id="the-life-of-a-status"><span class="header-section-number">5.8</span> The life of a status</h2>
+<p>A status column is easier to understand as a picture of its allowed moves. A <strong>state diagram</strong> shows each status as a box and each allowed change as an arrow. Here is the purchase order.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">stateDiagram-v2
+  [*] --&gt; open : PO created
+  open --&gt; partially_received : some lines received
+  open --&gt; received : everything received at once
+  partially_received --&gt; partially_received : another delivery
+  partially_received --&gt; received : last open quantity received
+  received --&gt; closed : fully invoiced, buyer closes
+  partially_received --&gt; closed : rest will never come
+  open --&gt; cancelled : not needed any more
+  closed --&gt; [*]
+  cancelled --&gt; [*]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p><code>ProcureToPay.receive()</code> sets the first three statuses for us. After each receipt it compares the ordered and received quantities. If every line is complete, the PO becomes <code>received</code>. Otherwise it becomes <code>partially_received</code>. Closing and cancelling are decisions made by a person, and we add them when we build purchase orders in chapter 9.</p>
+<p>Here is the voucher, the supplier invoice inside the ERP.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">stateDiagram-v2
+  [*] --&gt; entered : invoice keyed or scanned
+  entered --&gt; matched : PO, receipt and invoice agree
+  entered --&gt; exception : quantity or price outside tolerance
+  entered --&gt; posted : no PO to match
+  exception --&gt; posted : a person approves it
+  matched --&gt; posted : journal entry created
+  posted --&gt; paid : payment made
+  paid --&gt; [*]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p><code>ProcureToPay.enter_invoice()</code> runs the three-way match. If every line agrees, the voucher becomes <code>matched</code> and posts at once. If any line fails, it stays as <code>exception</code> with no journal entry. A person must look at it. When they approve, <code>post_invoice()</code> posts it. Chapter 12 covers the match in detail.</p>
+</section>
+<section id="a-week-in-march-2020" class="level2" data-number="5.9">
+<h2 data-number="5.9" class="anchored" data-anchor-id="a-week-in-march-2020"><span class="header-section-number">5.9</span> A week in March 2020</h2>
+<p>Now we fill the model with data. We create one realistic week at Cedar Valley Health: Monday 9 March to Friday 13 March 2020. On the Friday of this week, the United States declared a national emergency. Departments asked for paper, cleaning products, masks and breathing supplies.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its suppliers are not real. We type in this week by hand so that every row is easy to follow. It mimics a real hospital supply week in March 2020: five departments at four sites ask for paper, disinfectant, PPE and respiratory supplies. Orders go to four suppliers. One delivery arrives short, one supplier raises its price above the PO, and one bill includes freight. Items, suppliers and prices come from <code>erp_p2p.sample_data</code>. Real ERP data has the same tables and keys, so every join in this chapter works on real data too.</p>
+</div>
+</div>
+<p>First we build the ledger from book 1 and the procure to pay module on top of it, and load the master data.</p>
+<div id="8a54e294" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_gl <span class="im">import</span> Ledger</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p <span class="im">import</span> (ProcureToPay, Requisition, Receipt, SupplierInvoice,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>                     to_frames, match_invoice)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> (cedar_valley_chart, COMPANY, BUSINESS_UNIT, SUPPLIERS,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>                                 item_master, LOCATIONS, DEPARTMENTS,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>                                 suppliers_frame, items_frame, unspsc_codes)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, money_axis</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>pd.set_option(<span class="st">"display.width"</span>, <span class="dv">120</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>pd.set_option(<span class="st">"display.max_columns"</span>, <span class="dv">12</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>gl <span class="op">=</span> Ledger(chart<span class="op">=</span>cedar_valley_chart(), company<span class="op">=</span>COMPANY, business_unit<span class="op">=</span>BUSINESS_UNIT)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>p2p <span class="op">=</span> ProcureToPay(gl)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> s <span class="kw">in</span> SUPPLIERS:</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    p2p.add_supplier(s)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> it <span class="kw">in</span> item_master():</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    p2p.add_item(it)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>gl<span class="sc">.</span>company<span class="sc">}</span><span class="ss"> (</span><span class="sc">{</span>gl<span class="sc">.</span>business_unit<span class="sc">}</span><span class="ss">): </span><span class="sc">{</span><span class="bu">len</span>(p2p.suppliers)<span class="sc">}</span><span class="ss"> suppliers, "</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(p2p.items)<span class="sc">}</span><span class="ss"> items"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Cedar Valley Health (CVH01): 8 suppliers, 33 items</code></pre>
+</div>
+</div>
+<section id="requisitions" class="level3" data-number="5.9.1">
+<h3 data-number="5.9.1" class="anchored" data-anchor-id="requisitions"><span class="header-section-number">5.9.1</span> Requisitions</h3>
+<p>Five departments ask for supplies. Each requisition names a requester, a department and a location, and lists items and quantities. A manager approves each one. Our code does not allow anyone to approve their own request.</p>
+<div id="68d5f538" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>reqs <span class="op">=</span> [</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    Requisition(<span class="st">"REQ-30101"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">9</span>), <span class="st">"ltran"</span>, <span class="st">"D310"</span>, <span class="st">"FRE"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>        .add(<span class="st">"ITM-10001"</span>, <span class="dv">40</span>).add(<span class="st">"ITM-10002"</span>, <span class="dv">30</span>),                       <span class="co"># toilet tissue, towels</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    Requisition(<span class="st">"REQ-30102"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">9</span>), <span class="st">"mgarcia"</span>, <span class="st">"D110"</span>, <span class="st">"FRE"</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        .add(<span class="st">"ITM-20004"</span>, <span class="dv">200</span>).add(<span class="st">"ITM-20005"</span>, <span class="dv">50</span>).add(<span class="st">"ITM-20006"</span>, <span class="dv">20</span>),  <span class="co"># masks, N95, gowns</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    Requisition(<span class="st">"REQ-30103"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">10</span>), <span class="st">"kpatel"</span>, <span class="st">"D130"</span>, <span class="st">"SAC"</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        .add(<span class="st">"ITM-40001"</span>, <span class="dv">10</span>).add(<span class="st">"ITM-40002"</span>, <span class="dv">8</span>),                         <span class="co"># oxygen masks, filters</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    Requisition(<span class="st">"REQ-30104"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">10</span>), <span class="st">"jnguyen"</span>, <span class="st">"D150"</span>, <span class="st">"BAK"</span>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        .add(<span class="st">"ITM-10008"</span>, <span class="dv">60</span>).add(<span class="st">"ITM-10007"</span>, <span class="dv">80</span>),                        <span class="co"># sanitizer, wipes</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    Requisition(<span class="st">"REQ-30105"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">11</span>), <span class="st">"sokafor"</span>, <span class="st">"D150"</span>, <span class="st">"MOD"</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        .add(<span class="st">"ITM-10005"</span>, <span class="dv">24</span>).add(<span class="st">"ITM-10006"</span>, <span class="dv">36</span>),                        <span class="co"># disinfectant, bleach</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r <span class="kw">in</span> reqs:</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    p2p.submit(r)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    p2p.approve(r.req_id, approver<span class="op">=</span><span class="st">"dlee"</span>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>([(r.req_id, r.department, r.location, r.status) <span class="cf">for</span> r <span class="kw">in</span> reqs])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[('REQ-30101', 'D310', 'FRE', 'approved'), ('REQ-30102', 'D110', 'FRE', 'approved'), ('REQ-30103', 'D130', 'SAC', 'approved'), ('REQ-30104', 'D150', 'BAK', 'approved'), ('REQ-30105', 'D150', 'MOD', 'approved')]</code></pre>
+</div>
+</div>
+</section>
+<section id="purchase-orders" class="level3" data-number="5.9.2">
+<h3 data-number="5.9.2" class="anchored" data-anchor-id="purchase-orders"><span class="header-section-number">5.9.2</span> Purchase orders</h3>
+<p>A buyer turns each approved requisition into a purchase order to the item’s usual supplier. <code>create_po()</code> copies the lines and prices from the requisition and the item master, and marks the requisition as <code>ordered</code>. Two orders go to Clearbrook, so we have five POs to four suppliers.</p>
+<div id="58bed222" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>plan <span class="op">=</span> [(<span class="st">"PO-100231"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">9</span>),  <span class="st">"SUP-0101"</span>, <span class="st">"REQ-30101"</span>),   <span class="co"># Sierra Paper</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"PO-100232"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">9</span>),  <span class="st">"SUP-0105"</span>, <span class="st">"REQ-30102"</span>),   <span class="co"># Bluewater PPE</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"PO-100233"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">10</span>), <span class="st">"SUP-0104"</span>, <span class="st">"REQ-30103"</span>),   <span class="co"># Granite State Respiratory</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"PO-100234"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">10</span>), <span class="st">"SUP-0107"</span>, <span class="st">"REQ-30104"</span>),   <span class="co"># Clearbrook Cleaning</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"PO-100235"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">11</span>), <span class="st">"SUP-0107"</span>, <span class="st">"REQ-30105"</span>)]   <span class="co"># Clearbrook Cleaning</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> po_id, po_date, supplier_id, req_id <span class="kw">in</span> plan:</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    po <span class="op">=</span> p2p.create_po(po_id, po_date, supplier_id, req<span class="op">=</span>p2p.requisitions[req_id], buyer<span class="op">=</span><span class="st">"rwong"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>po<span class="sc">.</span>po_id<span class="sc">}</span><span class="ss">  </span><span class="sc">{</span>po<span class="sc">.</span>supplier<span class="sc">.</span>name<span class="sc">:&lt;30}</span><span class="ss"> </span><span class="sc">{</span><span class="bu">len</span>(po.lines)<span class="sc">}</span><span class="ss"> lines  $</span><span class="sc">{</span>po<span class="sc">.</span>total<span class="sc">:&gt;9,}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>PO-100231  Sierra Paper and Janitorial    2 lines  $ 3,565.00
+PO-100232  Bluewater PPE Imports          3 lines  $ 3,740.00
+PO-100233  Granite State Respiratory      2 lines  $ 1,464.00
+PO-100234  Clearbrook Cleaning Products   2 lines  $ 1,508.00
+PO-100235  Clearbrook Cleaning Products   2 lines  $   721.20</code></pre>
+</div>
+</div>
+<p>Remember that a purchase order is a promise. It moves no money, so no journal entry exists yet.</p>
+</section>
+<section id="receipts" class="level3" data-number="5.9.3">
+<h3 data-number="5.9.3" class="anchored" data-anchor-id="receipts"><span class="header-section-number">5.9.3</span> Receipts</h3>
+<p>Goods arrive at the docks. Four POs are received. Bluewater PPE ships only part of the order: 120 of 200 boxes of masks, all 50 boxes of N95 respirators and none of the gowns. That is a <strong>partial receipt</strong>. The Modesto order (<code>PO-100235</code>) has not arrived by Friday.</p>
+<div id="79397236" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>pos <span class="op">=</span> p2p.pos</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>p2p.receive(Receipt(<span class="st">"RCV-40011"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">11</span>), pos[<span class="st">"PO-100231"</span>]).add(<span class="dv">1</span>, <span class="dv">40</span>).add(<span class="dv">2</span>, <span class="dv">30</span>))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>p2p.receive(Receipt(<span class="st">"RCV-40012"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">11</span>), pos[<span class="st">"PO-100232"</span>]).add(<span class="dv">1</span>, <span class="dv">120</span>).add(<span class="dv">2</span>, <span class="dv">50</span>))</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>p2p.receive(Receipt(<span class="st">"RCV-40013"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), pos[<span class="st">"PO-100234"</span>]).add(<span class="dv">1</span>, <span class="dv">60</span>).add(<span class="dv">2</span>, <span class="dv">80</span>))</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>p2p.receive(Receipt(<span class="st">"RCV-40014"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>), pos[<span class="st">"PO-100233"</span>]).add(<span class="dv">1</span>, <span class="dv">10</span>).add(<span class="dv">2</span>, <span class="dv">8</span>))</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> po <span class="kw">in</span> pos.values():</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>po<span class="sc">.</span>po_id<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>po<span class="sc">.</span>status<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>PO-100231: received
+PO-100232: partially_received
+PO-100233: received
+PO-100234: received
+PO-100235: open</code></pre>
+</div>
+</div>
+<p>Each receipt posted a journal entry: debit inventory, credit <strong>GR/IR</strong> (goods received, invoice not yet received). GR/IR is a holding account. It says “we have the goods, and we will owe the supplier once the bill comes”. Chapter 10 explains it in full.</p>
+</section>
+<section id="supplier-invoices" class="level3" data-number="5.9.4">
+<h3 data-number="5.9.4" class="anchored" data-anchor-id="supplier-invoices"><span class="header-section-number">5.9.4</span> Supplier invoices</h3>
+<p>Three invoices arrive on Thursday.</p>
+<ul>
+<li>Sierra Paper bills the toilet tissue at $64.00 a case. The PO says $58.00. Prices jumped that week.</li>
+<li>Bluewater PPE bills the masks and respirators it shipped, at the PO price, plus $85.00 freight.</li>
+<li>Clearbrook bills the Bakersfield order exactly as ordered.</li>
+</ul>
+<div id="e9f4b5c8" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>sup <span class="op">=</span> p2p.suppliers</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>invoices <span class="op">=</span> [</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    SupplierInvoice(<span class="st">"VCH-20451"</span>, <span class="st">"SP-88123"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), sup[<span class="st">"SUP-0101"</span>], pos[<span class="st">"PO-100231"</span>])</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>        .add(<span class="dv">1</span>, <span class="dv">40</span>, <span class="fl">64.00</span>).add(<span class="dv">2</span>, <span class="dv">30</span>, <span class="fl">41.50</span>),</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    SupplierInvoice(<span class="st">"VCH-20452"</span>, <span class="st">"BW-5521"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), sup[<span class="st">"SUP-0105"</span>], pos[<span class="st">"PO-100232"</span>],</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>                    freight<span class="op">=</span><span class="dv">85</span>).add(<span class="dv">1</span>, <span class="dv">120</span>, <span class="fl">6.50</span>).add(<span class="dv">2</span>, <span class="dv">50</span>, <span class="fl">24.00</span>),</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    SupplierInvoice(<span class="st">"VCH-20453"</span>, <span class="st">"CB-30917"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), sup[<span class="st">"SUP-0107"</span>], pos[<span class="st">"PO-100234"</span>])</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>        .add(<span class="dv">1</span>, <span class="dv">60</span>, <span class="fl">12.60</span>).add(<span class="dv">2</span>, <span class="dv">80</span>, <span class="fl">9.40</span>),</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> inv <span class="kw">in</span> invoices:</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    p2p.enter_invoice(inv)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>inv<span class="sc">.</span>voucher_id<span class="sc">}</span><span class="ss">  </span><span class="sc">{</span>inv<span class="sc">.</span>supplier<span class="sc">.</span>name<span class="sc">:&lt;30}</span><span class="ss"> $</span><span class="sc">{</span>inv<span class="sc">.</span>total<span class="sc">:&gt;9,}</span><span class="ss">  </span><span class="sc">{</span>inv<span class="sc">.</span>status<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>VCH-20451  Sierra Paper and Janitorial    $ 3,805.00  exception
+VCH-20452  Bluewater PPE Imports          $ 2,065.00  posted
+VCH-20453  Clearbrook Cleaning Products   $ 1,508.00  posted</code></pre>
+</div>
+</div>
+<p>Two vouchers matched and posted. Sierra Paper’s voucher stopped as an <code>exception</code>. The match result shows why:</p>
+<div id="2ea78d3d" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>match_invoice(invoices[<span class="dv">0</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="6">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">inv_line</th>
+<th data-quarto-table-cell-role="th">po_line</th>
+<th data-quarto-table-cell-role="th">check</th>
+<th data-quarto-table-cell-role="th">ok</th>
+<th data-quarto-table-cell-role="th">detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>1</td>
+<td>1</td>
+<td>price</td>
+<td>False</td>
+<td>price 64.00 vs PO 58.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>2</td>
+<td>2</td>
+<td>ok</td>
+<td>True</td>
+<td>matched</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The price on line 1 is $6.00 above the PO, on 40 cases. That is $240, far above our tolerance of 2% and $5 per line. So the voucher waits for a buyer to accept the new price or ask for a credit. This is the answer to the phone call from the start of the chapter. We will find the same answer again with joins, the way you would in a real database.</p>
+</section>
+<section id="a-payment-and-two-internal-transfers" class="level3" data-number="5.9.5">
+<h3 data-number="5.9.5" class="anchored" data-anchor-id="a-payment-and-two-internal-transfers"><span class="header-section-number">5.9.5</span> A payment and two internal transfers</h3>
+<p>On Friday, AP pays the Clearbrook voucher by ACH.</p>
+<div id="6c109b1c" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>pay <span class="op">=</span> p2p.pay(<span class="st">"PAY-50001"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>), <span class="st">"VCH-20453"</span>, method<span class="op">=</span><span class="st">"ACH"</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>pay<span class="sc">.</span>payment_id<span class="sc">}</span><span class="ss">: $</span><span class="sc">{</span>pay<span class="sc">.</span>amount<span class="sc">:,}</span><span class="ss"> to </span><span class="sc">{</span>pay<span class="sc">.</span>invoice<span class="sc">.</span>supplier<span class="sc">.</span>name<span class="sc">}</span><span class="ss">, entry </span><span class="sc">{</span>pay<span class="sc">.</span>entry_id<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>PAY-50001: $1,508.00 to Clearbrook Cleaning Products, entry 7</code></pre>
+</div>
+</div>
+<p>The package does not have material service requests yet. We build the <code>msr</code> table by hand for now: the distribution center sends gloves and wipes to two nursing units.</p>
+<div id="393d58e0" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>msr <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"msr_id"</span>: <span class="st">"MSR-70021"</span>, <span class="st">"msr_date"</span>: date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">10</span>), <span class="st">"from_location"</span>: <span class="st">"DC1"</span>,</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>     <span class="st">"to_location"</span>: <span class="st">"FRE"</span>, <span class="st">"department"</span>: <span class="st">"D140"</span>, <span class="st">"item_id"</span>: <span class="st">"ITM-20001"</span>, <span class="st">"qty"</span>: <span class="fl">40.0</span>},</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"msr_id"</span>: <span class="st">"MSR-70022"</span>, <span class="st">"msr_date"</span>: date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), <span class="st">"from_location"</span>: <span class="st">"DC1"</span>,</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>     <span class="st">"to_location"</span>: <span class="st">"SAC"</span>, <span class="st">"department"</span>: <span class="st">"D140"</span>, <span class="st">"item_id"</span>: <span class="st">"ITM-10007"</span>, <span class="st">"qty"</span>: <span class="fl">24.0</span>},</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>msr</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="8">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">msr_id</th>
+<th data-quarto-table-cell-role="th">msr_date</th>
+<th data-quarto-table-cell-role="th">from_location</th>
+<th data-quarto-table-cell-role="th">to_location</th>
+<th data-quarto-table-cell-role="th">department</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>MSR-70021</td>
+<td>2020-03-10</td>
+<td>DC1</td>
+<td>FRE</td>
+<td>D140</td>
+<td>ITM-20001</td>
+<td>40.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>MSR-70022</td>
+<td>2020-03-12</td>
+<td>DC1</td>
+<td>SAC</td>
+<td>D140</td>
+<td>ITM-10007</td>
+<td>24.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="the-tables" class="level2" data-number="5.10">
+<h2 data-number="5.10" class="anchored" data-anchor-id="the-tables"><span class="header-section-number">5.10</span> The tables</h2>
+<p><code>to_frames(p2p)</code> turns every document inside the module into header and line tables, exactly like the boxes in the entity diagram. Here is the size of each table.</p>
+<div id="9684f0cc" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>frames <span class="op">=</span> to_frames(p2p)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>pd.DataFrame({name: df.shape <span class="cf">for</span> name, df <span class="kw">in</span> frames.items()},</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>             index<span class="op">=</span>[<span class="st">"rows"</span>, <span class="st">"columns"</span>]).T</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="9">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">rows</th>
+<th data-quarto-table-cell-role="th">columns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">requisition_header</td>
+<td>5</td>
+<td>7</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">requisition_line</td>
+<td>11</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">po_header</td>
+<td>5</td>
+<td>8</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">po_line</td>
+<td>11</td>
+<td>11</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">receipt_header</td>
+<td>4</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">receipt_line</td>
+<td>8</td>
+<td>7</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">voucher_header</td>
+<td>3</td>
+<td>12</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">voucher_line</td>
+<td>6</td>
+<td>6</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">payment</td>
+<td>1</td>
+<td>8</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">msr_header</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">msr_line</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Five requisitions have 11 lines. Five purchase orders have 11 lines too, because each PO came from one requisition. Four receipts have 8 lines, because one PO was not received. Three vouchers have 6 lines.</p>
+<p>Here are the first rows of each table. Look for the keys: every line table starts with the id of its header.</p>
+<div id="ea085c1d" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name <span class="kw">in</span> [<span class="st">"requisition_header"</span>, <span class="st">"requisition_line"</span>, <span class="st">"po_header"</span>, <span class="st">"po_line"</span>]:</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"--- </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(frames[name].head(<span class="dv">3</span>).to_string(index<span class="op">=</span><span class="va">False</span>), <span class="st">"</span><span class="ch">\n</span><span class="st">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>--- requisition_header
+   req_id   req_date requester department location  status approved_by
+REQ-30101 2020-03-09     ltran       D310      FRE ordered        dlee
+REQ-30102 2020-03-09   mgarcia       D110      FRE ordered        dlee
+REQ-30103 2020-03-10    kpatel       D130      SAC ordered        dlee 
+
+--- requisition_line
+   req_id  line_no   item_id   qty need_by
+REQ-30101        1 ITM-10001  40.0    None
+REQ-30101        2 ITM-10002  30.0    None
+REQ-30102        1 ITM-20004 200.0    None 
+
+--- po_header
+    po_id    po_date supplier_id    req_id buyer             status  revision  total
+PO-100231 2020-03-09    SUP-0101 REQ-30101 rwong           received         0 3565.0
+PO-100232 2020-03-09    SUP-0105 REQ-30102 rwong partially_received         0 3740.0
+PO-100233 2020-03-10    SUP-0104 REQ-30103 rwong           received         0 1464.0 
+
+--- po_line
+    po_id  line_no   item_id   qty  unit_price  amount account department location  qty_received  qty_invoiced
+PO-100231        1 ITM-10001  40.0        58.0  2320.0    1220       D310      FRE          40.0           0.0
+PO-100231        2 ITM-10002  30.0        41.5  1245.0    1220       D310      FRE          30.0           0.0
+PO-100232        1 ITM-20004 200.0         6.5  1300.0    1220       D110      FRE         120.0         120.0 
+</code></pre>
+</div>
+</div>
+<div id="06956113" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name <span class="kw">in</span> [<span class="st">"receipt_header"</span>, <span class="st">"receipt_line"</span>, <span class="st">"voucher_header"</span>, <span class="st">"voucher_line"</span>, <span class="st">"payment"</span>]:</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"--- </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(frames[name].head(<span class="dv">3</span>).to_string(index<span class="op">=</span><span class="va">False</span>), <span class="st">"</span><span class="ch">\n</span><span class="st">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>--- receipt_header
+receipt_id receipt_date     po_id  entry_id
+ RCV-40011   2020-03-11 PO-100231         1
+ RCV-40012   2020-03-11 PO-100232         2
+ RCV-40013   2020-03-12 PO-100234         3 
+
+--- receipt_line
+receipt_id  line_no     po_id  po_line   qty  qty_rejected  value
+ RCV-40011        1 PO-100231        1  40.0           0.0 2320.0
+ RCV-40011        2 PO-100231        2  30.0           0.0 1245.0
+ RCV-40012        1 PO-100232        1 120.0           0.0  780.0 
+
+--- voucher_header
+voucher_id invoice_no invoice_date supplier_id     po_id  merchandise  freight  tax  total   due_date    status  entry_id
+ VCH-20451   SP-88123   2020-03-12    SUP-0101 PO-100231       3805.0      0.0  0.0 3805.0 2020-04-11 exception       NaN
+ VCH-20452    BW-5521   2020-03-12    SUP-0105 PO-100232       1980.0     85.0  0.0 2065.0 2020-04-11    posted       5.0
+ VCH-20453   CB-30917   2020-03-12    SUP-0107 PO-100234       1508.0      0.0  0.0 1508.0 2020-04-11      paid       6.0 
+
+--- voucher_line
+voucher_id  line_no  po_line   qty  unit_price  amount
+ VCH-20451        1        1  40.0        64.0  2560.0
+ VCH-20451        2        2  30.0        41.5  1245.0
+ VCH-20452        1        1 120.0         6.5   780.0 
+
+--- payment
+payment_id payment_date voucher_id supplier_id  amount  discount method  entry_id
+ PAY-50001   2020-03-13  VCH-20453    SUP-0107  1508.0       0.0    ACH         7 
+</code></pre>
+</div>
+</div>
+<p>Notice <code>entry_id</code> in <code>receipt_header</code>, <code>voucher_header</code> and <code>payment</code>. The exception voucher <code>VCH-20451</code> has no <code>entry_id</code> (<code>NaN</code>), because it has not posted.</p>
+<p>The master tables come straight from <code>erp_p2p.sample_data</code>:</p>
+<div id="350bf718" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>master <span class="op">=</span> {<span class="st">"location"</span>: LOCATIONS, <span class="st">"department"</span>: DEPARTMENTS, <span class="st">"supplier"</span>: suppliers_frame(),</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">"item"</span>: items_frame(), <span class="st">"unspsc"</span>: unspsc_codes()}</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, df <span class="kw">in</span> master.items():</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;11}</span><span class="ss"> </span><span class="sc">{</span>df<span class="sc">.</span>shape[<span class="dv">0</span>]<span class="sc">:&gt;3}</span><span class="ss"> rows   key: </span><span class="sc">{</span>df<span class="sc">.</span>columns[<span class="dv">0</span>]<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>location      5 rows   key: location
+department    9 rows   key: department
+supplier      8 rows   key: supplier_id
+item         33 rows   key: item_id
+unspsc       74 rows   key: code</code></pre>
+</div>
+</div>
+<p>The last two tables are book 1’s journal header and journal line. We build them from the ledger, the same way book 1 did.</p>
+<div id="d5348aa4" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>journal_line <span class="op">=</span> gl.lines_frame()</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>journal_header <span class="op">=</span> pd.DataFrame([{</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"entry_id"</span>: e.entry_id, <span class="st">"entry_date"</span>: e.entry_date, <span class="st">"source"</span>: e.source,</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"reference"</span>: e.reference, <span class="st">"description"</span>: e.description, <span class="st">"status"</span>: e.status,</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>} <span class="cf">for</span> e <span class="kw">in</span> gl.entries])</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>journal_header</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">entry_date</th>
+<th data-quarto-table-cell-role="th">source</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>1</td>
+<td>2020-03-11</td>
+<td>PO</td>
+<td>RCV-40011</td>
+<td>Receipt RCV-40011 for PO-100231 from Sierra Pa...</td>
+<td>posted</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>2</td>
+<td>2020-03-11</td>
+<td>PO</td>
+<td>RCV-40012</td>
+<td>Receipt RCV-40012 for PO-100232 from Bluewater...</td>
+<td>posted</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>3</td>
+<td>2020-03-12</td>
+<td>PO</td>
+<td>RCV-40013</td>
+<td>Receipt RCV-40013 for PO-100234 from Clearbroo...</td>
+<td>posted</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>4</td>
+<td>2020-03-13</td>
+<td>PO</td>
+<td>RCV-40014</td>
+<td>Receipt RCV-40014 for PO-100233 from Granite S...</td>
+<td>posted</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>5</td>
+<td>2020-03-12</td>
+<td>AP</td>
+<td>VCH-20452</td>
+<td>Invoice BW-5521 from Bluewater PPE Imports</td>
+<td>posted</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>6</td>
+<td>2020-03-12</td>
+<td>AP</td>
+<td>VCH-20453</td>
+<td>Invoice CB-30917 from Clearbrook Cleaning Prod...</td>
+<td>posted</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>7</td>
+<td>2020-03-13</td>
+<td>AP</td>
+<td>VCH-20453</td>
+<td>Payment PAY-50001 to Clearbrook Cleaning Products</td>
+<td>posted</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Seven entries: four receipts (source <code>PO</code>), two invoices and one payment (source <code>AP</code>). The exception voucher is not here.</p>
+<section id="checking-the-keys" class="level3" data-number="5.10.1">
+<h3 data-number="5.10.1" class="anchored" data-anchor-id="checking-the-keys"><span class="header-section-number">5.10.1</span> Checking the keys</h3>
+<p>A data model is only as good as its keys. Two checks are worth running on any new data. First, every primary key must be unique.</p>
+<div id="4f03b89e" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>primary_keys <span class="op">=</span> {<span class="st">"po_header"</span>: [<span class="st">"po_id"</span>], <span class="st">"po_line"</span>: [<span class="st">"po_id"</span>, <span class="st">"line_no"</span>],</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>                <span class="st">"receipt_line"</span>: [<span class="st">"receipt_id"</span>, <span class="st">"line_no"</span>],</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>                <span class="st">"voucher_line"</span>: [<span class="st">"voucher_id"</span>, <span class="st">"line_no"</span>], <span class="st">"payment"</span>: [<span class="st">"payment_id"</span>]}</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, key <span class="kw">in</span> primary_keys.items():</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> <span class="kw">not</span> frames[name].duplicated(key).<span class="bu">any</span>()</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;13}</span><span class="ss"> unique on </span><span class="sc">{</span>key<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>ok<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>po_header     unique on ['po_id']: True
+po_line       unique on ['po_id', 'line_no']: True
+receipt_line  unique on ['receipt_id', 'line_no']: True
+voucher_line  unique on ['voucher_id', 'line_no']: True
+payment       unique on ['payment_id']: True</code></pre>
+</div>
+</div>
+<p>Second, every foreign key must find its row. We use a left join with <code>indicator=True</code>. Rows marked <code>left_only</code> point to nothing. This kind of check is called an <strong>orphan</strong> check.</p>
+<div id="7a6ee85f" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> orphans(child, fk, parent, pk):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> child.merge(parent[[pk]].drop_duplicates(), left_on<span class="op">=</span>fk, right_on<span class="op">=</span>pk,</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>                    how<span class="op">=</span><span class="st">"left"</span>, indicator<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">int</span>((m[<span class="st">"_merge"</span>] <span class="op">==</span> <span class="st">"left_only"</span>).<span class="bu">sum</span>())</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>checks <span class="op">=</span> [(<span class="st">"po_line.item_id"</span>, frames[<span class="st">"po_line"</span>], <span class="st">"item_id"</span>, master[<span class="st">"item"</span>], <span class="st">"item_id"</span>),</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>          (<span class="st">"po_header.supplier_id"</span>, frames[<span class="st">"po_header"</span>], <span class="st">"supplier_id"</span>, master[<span class="st">"supplier"</span>], <span class="st">"supplier_id"</span>),</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>          (<span class="st">"msr.department"</span>, msr, <span class="st">"department"</span>, master[<span class="st">"department"</span>], <span class="st">"department"</span>),</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>          (<span class="st">"item.unspsc"</span>, master[<span class="st">"item"</span>], <span class="st">"unspsc"</span>, master[<span class="st">"unspsc"</span>], <span class="st">"code"</span>)]</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label, child, fk, parent, pk <span class="kw">in</span> checks:</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>label<span class="sc">:&lt;22}</span><span class="ss"> orphans: </span><span class="sc">{</span>orphans(child, fk, parent, pk)<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>po_line.item_id        orphans: 0
+po_header.supplier_id  orphans: 0
+msr.department         orphans: 0
+item.unspsc            orphans: 0</code></pre>
+</div>
+</div>
+<p>Zero everywhere. When you load real data from an old system, these numbers are often not zero. Fix orphans before you build any report on top of them.</p>
+</section>
+<section id="reading-the-status-columns" class="level3" data-number="5.10.2">
+<h3 data-number="5.10.2" class="anchored" data-anchor-id="reading-the-status-columns"><span class="header-section-number">5.10.2</span> Reading the status columns</h3>
+<p>A count of each status is the quickest health check of a procure to pay system.</p>
+<div id="0d40f329" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(frames[<span class="st">"po_header"</span>][<span class="st">"status"</span>].value_counts().to_string(), <span class="st">"</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(frames[<span class="st">"voucher_header"</span>][<span class="st">"status"</span>].value_counts().to_string())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>status
+received              3
+partially_received    1
+open                  1 
+
+status
+exception    1
+posted       1
+paid         1</code></pre>
+</div>
+</div>
+<p>One PO is still open, one is partly received, three are received. One voucher is paid, one is posted and waits for its due date, and one is an exception.</p>
+</section>
+</section>
+<section id="question-1-trace-each-po-line-to-its-receipts-and-invoices" class="level2" data-number="5.11">
+<h2 data-number="5.11" class="anchored" data-anchor-id="question-1-trace-each-po-line-to-its-receipts-and-invoices"><span class="header-section-number">5.11</span> Question 1: trace each PO line to its receipts and invoices</h2>
+<p>The first question a buyer asks is “where is my order?”. To answer it for every line, we start from <code>po_line</code> and add up what was received and what was billed.</p>
+<p>Receipt lines point to PO lines with <code>po_id</code> and <code>po_line</code>. Voucher lines have only <code>po_line</code>, so we first join <code>voucher_header</code> to get the <code>po_id</code>. We also keep the voucher status. An invoice in exception exists on paper, but it is not in the ledger.</p>
+<div id="83fc6b82" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>received <span class="op">=</span> (frames[<span class="st">"receipt_line"</span>].groupby([<span class="st">"po_id"</span>, <span class="st">"po_line"</span>], as_index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>            .agg(qty_received<span class="op">=</span>(<span class="st">"qty"</span>, <span class="st">"sum"</span>)))</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>vl <span class="op">=</span> frames[<span class="st">"voucher_line"</span>].merge(frames[<span class="st">"voucher_header"</span>][[<span class="st">"voucher_id"</span>, <span class="st">"po_id"</span>, <span class="st">"status"</span>]],</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>                                  on<span class="op">=</span><span class="st">"voucher_id"</span>)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>vl[<span class="st">"posted"</span>] <span class="op">=</span> vl[<span class="st">"status"</span>].isin([<span class="st">"posted"</span>, <span class="st">"paid"</span>])</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>billed <span class="op">=</span> (vl.groupby([<span class="st">"po_id"</span>, <span class="st">"po_line"</span>], as_index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>          .agg(qty_billed<span class="op">=</span>(<span class="st">"qty"</span>, <span class="st">"sum"</span>),</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>               qty_billed_posted<span class="op">=</span>(<span class="st">"qty"</span>, <span class="kw">lambda</span> q: q[vl.loc[q.index, <span class="st">"posted"</span>]].<span class="bu">sum</span>())))</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>trace <span class="op">=</span> (frames[<span class="st">"po_line"</span>][[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>, <span class="st">"item_id"</span>, <span class="st">"qty"</span>, <span class="st">"unit_price"</span>]]</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>         .merge(received, left_on<span class="op">=</span>[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>], right_on<span class="op">=</span>[<span class="st">"po_id"</span>, <span class="st">"po_line"</span>], how<span class="op">=</span><span class="st">"left"</span>)</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>         .merge(billed, on<span class="op">=</span>[<span class="st">"po_id"</span>, <span class="st">"po_line"</span>], how<span class="op">=</span><span class="st">"left"</span>)</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>         .drop(columns<span class="op">=</span><span class="st">"po_line"</span>).fillna({<span class="st">"qty_received"</span>: <span class="dv">0</span>, <span class="st">"qty_billed"</span>: <span class="dv">0</span>, <span class="st">"qty_billed_posted"</span>: <span class="dv">0</span>}))</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>trace</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">po_id</th>
+<th data-quarto-table-cell-role="th">line_no</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty</th>
+<th data-quarto-table-cell-role="th">unit_price</th>
+<th data-quarto-table-cell-role="th">qty_received</th>
+<th data-quarto-table-cell-role="th">qty_billed</th>
+<th data-quarto-table-cell-role="th">qty_billed_posted</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>PO-100231</td>
+<td>1</td>
+<td>ITM-10001</td>
+<td>40.0</td>
+<td>58.0</td>
+<td>40.0</td>
+<td>40.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>PO-100231</td>
+<td>2</td>
+<td>ITM-10002</td>
+<td>30.0</td>
+<td>41.5</td>
+<td>30.0</td>
+<td>30.0</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>PO-100232</td>
+<td>1</td>
+<td>ITM-20004</td>
+<td>200.0</td>
+<td>6.5</td>
+<td>120.0</td>
+<td>120.0</td>
+<td>120.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>PO-100232</td>
+<td>2</td>
+<td>ITM-20005</td>
+<td>50.0</td>
+<td>24.0</td>
+<td>50.0</td>
+<td>50.0</td>
+<td>50.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>PO-100232</td>
+<td>3</td>
+<td>ITM-20006</td>
+<td>20.0</td>
+<td>62.0</td>
+<td>0.0</td>
+<td>0.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>PO-100233</td>
+<td>1</td>
+<td>ITM-40001</td>
+<td>10.0</td>
+<td>52.0</td>
+<td>10.0</td>
+<td>0.0</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>PO-100233</td>
+<td>2</td>
+<td>ITM-40002</td>
+<td>8.0</td>
+<td>118.0</td>
+<td>8.0</td>
+<td>0.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">7</td>
+<td>PO-100234</td>
+<td>1</td>
+<td>ITM-10008</td>
+<td>60.0</td>
+<td>12.6</td>
+<td>60.0</td>
+<td>60.0</td>
+<td>60.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">8</td>
+<td>PO-100234</td>
+<td>2</td>
+<td>ITM-10007</td>
+<td>80.0</td>
+<td>9.4</td>
+<td>80.0</td>
+<td>80.0</td>
+<td>80.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">9</td>
+<td>PO-100235</td>
+<td>1</td>
+<td>ITM-10005</td>
+<td>24.0</td>
+<td>18.2</td>
+<td>0.0</td>
+<td>0.0</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">10</td>
+<td>PO-100235</td>
+<td>2</td>
+<td>ITM-10006</td>
+<td>36.0</td>
+<td>7.9</td>
+<td>0.0</td>
+<td>0.0</td>
+<td>0.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Every one of the 11 PO lines is here, because we used <strong>left joins</strong> from <code>po_line</code>. A left join keeps every row of the left table, even when the right table has no match. An inner join would have dropped the Modesto order, which has no receipt. That is exactly the line a buyer needs to chase.</p>
+<p>Read the table line by line:</p>
+<ul>
+<li><code>PO-100231</code>: received in full, billed in full, but not posted. That is Sierra Paper’s exception.</li>
+<li><code>PO-100232</code>: 120 of 200 masks and all N95s received and billed. Line 3, the gowns, has nothing yet.</li>
+<li><code>PO-100233</code>: received on Friday, no bill yet.</li>
+<li><code>PO-100234</code>: received, billed and posted.</li>
+<li><code>PO-100235</code>: nothing received.</li>
+</ul>
+<p>The same story in dollars, per purchase order, reads well as a chart.</p>
+<div id="cell-fig-po-trace" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> trace.assign(ordered<span class="op">=</span>trace.qty <span class="op">*</span> trace.unit_price,</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>                 received<span class="op">=</span>trace.qty_received <span class="op">*</span> trace.unit_price,</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>                 billed<span class="op">=</span>trace.qty_billed_posted <span class="op">*</span> trace.unit_price)</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>by_po <span class="op">=</span> t.groupby(<span class="st">"po_id"</span>)[[<span class="st">"ordered"</span>, <span class="st">"received"</span>, <span class="st">"billed"</span>]].<span class="bu">sum</span>()</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>paid <span class="op">=</span> (frames[<span class="st">"payment"</span>].merge(frames[<span class="st">"voucher_header"</span>][[<span class="st">"voucher_id"</span>, <span class="st">"po_id"</span>, <span class="st">"freight"</span>]], on<span class="op">=</span><span class="st">"voucher_id"</span>)</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>        .assign(goods<span class="op">=</span><span class="kw">lambda</span> d: d.amount <span class="op">-</span> d.freight).groupby(<span class="st">"po_id"</span>)[<span class="st">"goods"</span>].<span class="bu">sum</span>())</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>by_po[<span class="st">"paid"</span>] <span class="op">=</span> paid.reindex(by_po.index).fillna(<span class="dv">0</span>)</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>x, w <span class="op">=</span> np.arange(<span class="bu">len</span>(by_po)), <span class="fl">0.2</span></span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, (col, color) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">zip</span>(by_po.columns, [NAVY, BLUE, TEAL, AMBER])):</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>    ax.bar(x <span class="op">+</span> (i <span class="op">-</span> <span class="fl">1.5</span>) <span class="op">*</span> w, by_po[col], w, label<span class="op">=</span>col, color<span class="op">=</span>color)</span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(x, by_po.index)</span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Value (USD)"</span>)</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Where is each purchase order?"</span>)</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>money_axis(ax)</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>ax.legend(ncol<span class="op">=</span><span class="dv">4</span>, loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-po-trace" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-po-trace-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch05-data-model_files/figure-html/fig-po-trace-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-po-trace-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5.1: Value of each purchase order at each step, week of 9 March 2020 (sample data). Ordered, received and posted invoice value at PO prices, and cash paid.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The gap between the navy and blue bars is goods not yet received. The gap between blue and teal is goods received but not yet billed. The teal and amber bars are equal only for the Clearbrook order we paid.</p>
+</section>
+<section id="question-2-drill-down-from-the-ledger-and-back" class="level2" data-number="5.12">
+<h2 data-number="5.12" class="anchored" data-anchor-id="question-2-drill-down-from-the-ledger-and-back"><span class="header-section-number">5.12</span> Question 2: drill down from the ledger and back</h2>
+<p>The controller looks at the general ledger and sees $85.00 on account 6730 Freight In. “What is this?” To answer, we <strong>drill down</strong>: from the journal line, to its entry, to the document that created it.</p>
+<p>The journal line has three columns that help: <code>entry_id</code>, <code>source</code> and <code>reference</code>. <code>source</code> says which module posted it. <code>reference</code> holds the document number.</p>
+<div id="eb1f700b" class="cell" data-execution_count="19">
+<div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>freight <span class="op">=</span> journal_line[journal_line[<span class="st">"account"</span>] <span class="op">==</span> <span class="st">"6730"</span>]</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>freight[[<span class="st">"entry_id"</span>, <span class="st">"date"</span>, <span class="st">"source"</span>, <span class="st">"reference"</span>, <span class="st">"account_name"</span>, <span class="st">"debit"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="19">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">source</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">debit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">18</td>
+<td>5</td>
+<td>2020-03-12</td>
+<td>AP</td>
+<td>VCH-20452</td>
+<td>Freight In</td>
+<td>85.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The source is <code>AP</code> and the reference is <code>VCH-20452</code>. So we open the voucher, then its lines, then the PO lines they bill.</p>
+<div id="6ced6798" class="cell" data-execution_count="20">
+<div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>ref <span class="op">=</span> freight[<span class="st">"reference"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(frames[<span class="st">"voucher_header"</span>].query(<span class="st">"voucher_id == @ref"</span>)</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>      [[<span class="st">"voucher_id"</span>, <span class="st">"invoice_no"</span>, <span class="st">"supplier_id"</span>, <span class="st">"po_id"</span>, <span class="st">"freight"</span>, <span class="st">"total"</span>, <span class="st">"status"</span>]]</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>      .to_string(index<span class="op">=</span><span class="va">False</span>), <span class="st">"</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>po_id <span class="op">=</span> frames[<span class="st">"voucher_header"</span>].set_index(<span class="st">"voucher_id"</span>).loc[ref, <span class="st">"po_id"</span>]</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>doc_lines <span class="op">=</span> (frames[<span class="st">"voucher_line"</span>].query(<span class="st">"voucher_id == @ref"</span>).assign(po_id<span class="op">=</span>po_id)</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>             .merge(frames[<span class="st">"po_line"</span>][[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>, <span class="st">"item_id"</span>, <span class="st">"department"</span>, <span class="st">"location"</span>]],</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>                    left_on<span class="op">=</span>[<span class="st">"po_id"</span>, <span class="st">"po_line"</span>], right_on<span class="op">=</span>[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>],</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>                    suffixes<span class="op">=</span>(<span class="st">""</span>, <span class="st">"_po"</span>)))</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>doc_lines[[<span class="st">"voucher_id"</span>, <span class="st">"po_id"</span>, <span class="st">"po_line"</span>, <span class="st">"item_id"</span>, <span class="st">"qty"</span>, <span class="st">"amount"</span>, <span class="st">"department"</span>, <span class="st">"location"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>voucher_id invoice_no supplier_id     po_id  freight  total status
+ VCH-20452    BW-5521    SUP-0105 PO-100232     85.0 2065.0 posted 
+</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="20">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">voucher_id</th>
+<th data-quarto-table-cell-role="th">po_id</th>
+<th data-quarto-table-cell-role="th">po_line</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty</th>
+<th data-quarto-table-cell-role="th">amount</th>
+<th data-quarto-table-cell-role="th">department</th>
+<th data-quarto-table-cell-role="th">location</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>VCH-20452</td>
+<td>PO-100232</td>
+<td>1</td>
+<td>ITM-20004</td>
+<td>120.0</td>
+<td>780.0</td>
+<td>D110</td>
+<td>FRE</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>VCH-20452</td>
+<td>PO-100232</td>
+<td>2</td>
+<td>ITM-20005</td>
+<td>50.0</td>
+<td>1200.0</td>
+<td>D110</td>
+<td>FRE</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>In four steps we went from one number in the ledger to Bluewater PPE’s invoice <code>BW-5521</code>, for masks and N95s for the Emergency department in Fresno, plus delivery.</p>
+<p>There is a trap here. Look at the payment journal:</p>
+<div id="7a0e0ae6" class="cell" data-execution_count="21">
+<div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>journal_header[journal_header[<span class="st">"reference"</span>] <span class="op">==</span> <span class="st">"VCH-20453"</span>]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="21">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">entry_date</th>
+<th data-quarto-table-cell-role="th">source</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">5</td>
+<td>6</td>
+<td>2020-03-12</td>
+<td>AP</td>
+<td>VCH-20453</td>
+<td>Invoice CB-30917 from Clearbrook Cleaning Prod...</td>
+<td>posted</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">6</td>
+<td>7</td>
+<td>2020-03-13</td>
+<td>AP</td>
+<td>VCH-20453</td>
+<td>Payment PAY-50001 to Clearbrook Cleaning Products</td>
+<td>posted</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Two entries share the reference <code>VCH-20453</code>: the invoice and the payment for it. Both have source <code>AP</code>. If you join on <code>reference</code> alone, the payment looks like a second invoice. The <code>reference</code> column is a helpful hint for people. The <code>entry_id</code> is the real key. So a safe drill-down looks for the <code>entry_id</code> in every document table that stores one.</p>
+<div id="bfbf9d5d" class="cell" data-execution_count="22">
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>DOC_TABLES <span class="op">=</span> {<span class="st">"receipt_header"</span>: <span class="st">"receipt_id"</span>, <span class="st">"voucher_header"</span>: <span class="st">"voucher_id"</span>,</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>              <span class="st">"payment"</span>: <span class="st">"payment_id"</span>}</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> source_document(entry_id: <span class="bu">int</span>) <span class="op">-&gt;</span> <span class="bu">tuple</span>[<span class="bu">str</span>, <span class="bu">str</span>]:</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Drill down: which procure to pay document created this journal entry?"""</span></span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> table, doc_key <span class="kw">in</span> DOC_TABLES.items():</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>        hit <span class="op">=</span> frames[table][frames[table][<span class="st">"entry_id"</span>] <span class="op">==</span> entry_id]</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(hit):</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> table, hit[doc_key].iloc[<span class="dv">0</span>]</span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"none"</span>, <span class="st">""</span></span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> eid <span class="kw">in</span> journal_header[<span class="st">"entry_id"</span>]:</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(eid, <span class="op">*</span>source_document(eid))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>1 receipt_header RCV-40011
+2 receipt_header RCV-40012
+3 receipt_header RCV-40013
+4 receipt_header RCV-40014
+5 voucher_header VCH-20452
+6 voucher_header VCH-20453
+7 payment PAY-50001</code></pre>
+</div>
+</div>
+<p>Every journal entry finds exactly one document. Now the other direction. <strong>Drill-back</strong> starts from a document and finds its accounting. An auditor holds Bluewater’s invoice and asks “show me what this did to the books”.</p>
+<div id="36cc9fe4" class="cell" data-execution_count="23">
+<div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drill_back(table: <span class="bu">str</span>, doc_id: <span class="bu">str</span>) <span class="op">-&gt;</span> pd.DataFrame:</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""From a document to the journal lines it posted."""</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    doc <span class="op">=</span> frames[table][frames[table][DOC_TABLES[table]] <span class="op">==</span> doc_id].iloc[<span class="dv">0</span>]</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> pd.isna(doc[<span class="st">"entry_id"</span>]):</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> journal_line.iloc[<span class="dv">0</span>:<span class="dv">0</span>]          <span class="co"># not posted yet: no journal lines</span></span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> journal_line[journal_line[<span class="st">"entry_id"</span>] <span class="op">==</span> <span class="bu">int</span>(doc[<span class="st">"entry_id"</span>])]</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>drill_back(<span class="st">"voucher_header"</span>, <span class="st">"VCH-20452"</span>)[[<span class="st">"entry_id"</span>, <span class="st">"account"</span>, <span class="st">"account_name"</span>, <span class="st">"debit"</span>, <span class="st">"credit"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="23">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">debit</th>
+<th data-quarto-table-cell-role="th">credit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">16</td>
+<td>5</td>
+<td>2010</td>
+<td>GR/IR Clearing</td>
+<td>780.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">17</td>
+<td>5</td>
+<td>2010</td>
+<td>GR/IR Clearing</td>
+<td>1200.0</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">18</td>
+<td>5</td>
+<td>6730</td>
+<td>Freight In</td>
+<td>85.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">19</td>
+<td>5</td>
+<td>2000</td>
+<td>Accounts Payable</td>
+<td>0.0</td>
+<td>2065.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>GR/IR is cleared for the two received lines, freight goes to expense, and accounts payable is credited with the total of $2,065. And for Sierra Paper’s exception voucher, drill-back finds nothing, which is the honest answer:</p>
+<div id="58a5f6b3" class="cell" data-execution_count="24">
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(drill_back(<span class="st">"voucher_header"</span>, <span class="st">"VCH-20451"</span>)), <span class="st">"journal lines for VCH-20451"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>0 journal lines for VCH-20451</code></pre>
+</div>
+</div>
+</section>
+<section id="question-3-received-but-not-invoiced" class="level2" data-number="5.13">
+<h2 data-number="5.13" class="anchored" data-anchor-id="question-3-received-but-not-invoiced"><span class="header-section-number">5.13</span> Question 3: received but not invoiced</h2>
+<p>At month end, finance must know the value of goods we have but have not been billed for. This is the open balance of GR/IR. From our trace table, it is every line where the received quantity is larger than the posted billed quantity.</p>
+<div id="1809f8d1" class="cell" data-execution_count="25">
+<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>not_billed <span class="op">=</span> trace[trace[<span class="st">"qty_received"</span>] <span class="op">&gt;</span> trace[<span class="st">"qty_billed_posted"</span>]].copy()</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>not_billed[<span class="st">"open_value"</span>] <span class="op">=</span> ((not_billed.qty_received <span class="op">-</span> not_billed.qty_billed_posted)</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>                            <span class="op">*</span> not_billed.unit_price).<span class="bu">round</span>(<span class="dv">2</span>)</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>not_billed[[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>, <span class="st">"item_id"</span>, <span class="st">"qty_received"</span>, <span class="st">"qty_billed_posted"</span>, <span class="st">"open_value"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="25">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">po_id</th>
+<th data-quarto-table-cell-role="th">line_no</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty_received</th>
+<th data-quarto-table-cell-role="th">qty_billed_posted</th>
+<th data-quarto-table-cell-role="th">open_value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>PO-100231</td>
+<td>1</td>
+<td>ITM-10001</td>
+<td>40.0</td>
+<td>0.0</td>
+<td>2320.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>PO-100231</td>
+<td>2</td>
+<td>ITM-10002</td>
+<td>30.0</td>
+<td>0.0</td>
+<td>1245.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">5</td>
+<td>PO-100233</td>
+<td>1</td>
+<td>ITM-40001</td>
+<td>10.0</td>
+<td>0.0</td>
+<td>520.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">6</td>
+<td>PO-100233</td>
+<td>2</td>
+<td>ITM-40002</td>
+<td>8.0</td>
+<td>0.0</td>
+<td>944.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The package has a ready report for the same question, <code>gr_ir_open()</code>. It reads the documents directly. Our joins and the package should agree.</p>
+<div id="098cf8dc" class="cell" data-execution_count="26">
+<div class="sourceCode cell-code" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>grir <span class="op">=</span> p2p.gr_ir_open()</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(grir[[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>, <span class="st">"item_id"</span>, <span class="st">"qty_received"</span>, <span class="st">"qty_invoiced"</span>, <span class="st">"open_value"</span>]]</span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>      .to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>same <span class="op">=</span> (not_billed[[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>, <span class="st">"open_value"</span>]].reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>        .equals(grir[[<span class="st">"po_id"</span>, <span class="st">"line_no"</span>, <span class="st">"open_value"</span>]].reset_index(drop<span class="op">=</span><span class="va">True</span>)))</span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">Joins agree with gr_ir_open():"</span>, same)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    po_id  line_no   item_id  qty_received  qty_invoiced  open_value
+PO-100231        1 ITM-10001          40.0           0.0      2320.0
+PO-100231        2 ITM-10002          30.0           0.0      1245.0
+PO-100233        1 ITM-40001          10.0           0.0       520.0
+PO-100233        2 ITM-40002           8.0           0.0       944.0
+
+Joins agree with gr_ir_open(): True</code></pre>
+</div>
+</div>
+<p>Four lines, $5,029 in all. Two belong to Sierra Paper, whose bill is stuck in exception. Two belong to Granite State Respiratory, whose bill has not arrived. Note that we had to count only <em>posted</em> vouchers. If we had counted every voucher line, Sierra Paper would vanish from this list, and the report would no longer match the ledger.</p>
+</section>
+<section id="reconciling-with-the-ledger" class="level2" data-number="5.14">
+<h2 data-number="5.14" class="anchored" data-anchor-id="reconciling-with-the-ledger"><span class="header-section-number">5.14</span> Reconciling with the ledger</h2>
+<p>The last check ties the two worlds together. The procure to pay documents are a <strong>sub-ledger</strong>: the detailed records behind a ledger account. The sum of the open documents must equal the balance of the <strong>control account</strong> in the general ledger. <code>reconcile()</code> does this for accounts payable and GR/IR.</p>
+<div id="24461693" class="cell" data-execution_count="27">
+<div class="sourceCode cell-code" id="cb43"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>p2p.reconcile(date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="27">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">control</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">subledger</th>
+<th data-quarto-table-cell-role="th">gl</th>
+<th data-quarto-table-cell-role="th">difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Accounts payable</td>
+<td>2000</td>
+<td>2065.00</td>
+<td>2065.00</td>
+<td>0.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>GR/IR clearing</td>
+<td>2010</td>
+<td>5029.00</td>
+<td>5029.00</td>
+<td>0.00</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Both differences are zero. Accounts payable holds only Bluewater’s $2,065, because Clearbrook is paid and Sierra Paper has not posted. GR/IR holds the $5,029 we found in question 3. The documents and the ledger tell the same story.</p>
+<div class="callout callout-style-default callout-warning callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Mixing grains.</strong> Joining <code>po_header</code> to <code>po_line</code> and then adding up the header’s <code>total</code> counts each PO once per line. Add up line amounts, or sum the header before the join.</li>
+<li><strong>Inner joins in a trace.</strong> An inner join hides documents with no next step: orders never received, receipts never billed. Those are usually the rows you are looking for. Start from the earliest document and use left joins.</li>
+<li><strong>Joining on <code>reference</code> instead of <code>entry_id</code>.</strong> An invoice and its payment can share a reference. Use the key.</li>
+<li><strong>Counting unposted documents as money.</strong> A voucher in <code>exception</code> has no journal entry. Filter by status before you compare with the ledger.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Large ERPs use the same pattern with more tables. The names differ, the idea does not.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Our table</th>
+<th>PeopleSoft</th>
+<th>Oracle E-Business Suite</th>
+<th>SAP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>po_header</code> / <code>po_line</code></td>
+<td>PO_HDR / PO_LINE</td>
+<td>PO_HEADERS_ALL / PO_LINES_ALL</td>
+<td>EKKO / EKPO</td>
+</tr>
+<tr class="even">
+<td><code>receipt_header</code> / <code>receipt_line</code></td>
+<td>RECV_HDR / RECV_LN_SHIP</td>
+<td>RCV_SHIPMENT_HEADERS / RCV_TRANSACTIONS</td>
+<td>MKPF / MSEG</td>
+</tr>
+<tr class="odd">
+<td><code>voucher_header</code> / <code>voucher_line</code></td>
+<td>VOUCHER / VOUCHER_LINE</td>
+<td>AP_INVOICES_ALL / AP_INVOICE_LINES_ALL</td>
+<td>RBKP / RSEG</td>
+</tr>
+<tr class="even">
+<td><code>journal_header</code> / <code>journal_line</code></td>
+<td>JRNL_HEADER / JRNL_LN</td>
+<td>GL_JE_HEADERS / GL_JE_LINES</td>
+<td>BKPF / BSEG</td>
+</tr>
+</tbody>
+</table>
+<p>Real systems often add a third level under the line. A PO line has <strong>schedules</strong> (one line delivered on three dates) and <strong>distributions</strong> (one line charged to two departments). A voucher line has accounting lines. We keep two levels in this book. Adding a third level is the same idea one step deeper.</p>
+</div>
+</div>
+</section>
+<section id="the-first-editions-dictionary" class="level2" data-number="5.15">
+<h2 data-number="5.15" class="anchored" data-anchor-id="the-first-editions-dictionary"><span class="header-section-number">5.15</span> The first edition’s dictionary</h2>
+<p>The first edition ended its README with a short dictionary of the codes used in hospital supply chain systems. These words appear on ERP screens, in table names and in meetings, so they are worth learning. Here they are again, with plain meanings.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SCM</td>
+<td>Supply chain management. Everything a company does to buy, store and move the goods it needs.</td>
+</tr>
+<tr class="even">
+<td>AUTO_REPL</td>
+<td>Auto replenishment. The system orders an item by itself when stock falls below a set level. Chapter 16 builds it.</td>
+</tr>
+<tr class="odd">
+<td>Rx</td>
+<td>Pharmacy. Medicines, and the department that buys and gives them out.</td>
+</tr>
+<tr class="even">
+<td>IN / INV</td>
+<td>Inventory. Goods kept in a storeroom until someone uses them.</td>
+</tr>
+<tr class="odd">
+<td>OLTP</td>
+<td>Online transaction processing. A system that records many small business events as they happen. An ERP is an OLTP system.</td>
+</tr>
+<tr class="even">
+<td>ITEM</td>
+<td>A product we buy. Each one has one row in the item master.</td>
+</tr>
+<tr class="odd">
+<td>ITEM_CAT</td>
+<td>Item catalog or item category. A list of items staff may order, or a group of similar items.</td>
+</tr>
+<tr class="even">
+<td>UNSPSC</td>
+<td>United Nations Standard Products and Services Code. A public 8-digit code that says what kind of product an item is.</td>
+</tr>
+<tr class="odd">
+<td>PO</td>
+<td>Purchase order. Our order to a supplier, with items, quantities and prices.</td>
+</tr>
+<tr class="even">
+<td>MSR</td>
+<td>Material service request. A request to move items between our own sites, such as from the distribution center to a department. No supplier is involved.</td>
+</tr>
+<tr class="odd">
+<td>REQ</td>
+<td>Requisition. A staff member’s request to buy something. After approval it becomes a PO.</td>
+</tr>
+<tr class="even">
+<td>RECV</td>
+<td>Receiving. Counting and accepting goods at the dock. It creates a receipt.</td>
+</tr>
+<tr class="odd">
+<td>MXP</td>
+<td>Match exception. An invoice that does not agree with its PO or receipt, and waits for a person to check it.</td>
+</tr>
+<tr class="even">
+<td>ON_Contract</td>
+<td>An item with a price agreed in a contract with a supplier.</td>
+</tr>
+<tr class="odd">
+<td>PREF_ITEM</td>
+<td>Preferred item. The item the hospital wants staff to choose when several similar items exist.</td>
+</tr>
+<tr class="even">
+<td>Vendor</td>
+<td>Anyone we buy from: a supplier, manufacturer, distributor or service provider. This book says supplier.</td>
+</tr>
+<tr class="odd">
+<td>ENTITY</td>
+<td>A part of the organization that keeps its own records, such as a business unit, region or group. Cedar Valley Health is business unit CVH01.</td>
+</tr>
+<tr class="even">
+<td>AT_PAR</td>
+<td>An item kept at a <strong>par level</strong> in a unit: a fixed quantity on the shelf, refilled back to that number on a schedule. Chapter 15 covers par levels.</td>
+</tr>
+<tr class="odd">
+<td>DocRxCART</td>
+<td>The items a doctor needs on the cart before walking into an operating room. If one is missing, the procedure waits.</td>
+</tr>
+<tr class="even">
+<td>CART_ITEMS</td>
+<td>The items that make up a supply cart in a unit, such as a nursing or emergency cart. Staff count and refill them as one set.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="summary" class="level2" data-number="5.16">
+<h2 data-number="5.16" class="anchored" data-anchor-id="summary"><span class="header-section-number">5.16</span> Summary</h2>
+<ul>
+<li><strong>Master data</strong> describes things (items, suppliers, locations, departments) and changes slowly. <strong>Transaction data</strong> records events and grows every day. Transactions store only the key of master data.</li>
+<li>Every document is stored as a <strong>header</strong> table (one row per document) and a <strong>line</strong> table (one row per line). The <strong>grain</strong> answers “one row per what?”.</li>
+<li>A <strong>primary key</strong> names one row of its own table. A <strong>foreign key</strong> points to the primary key of another table. Line tables use a <strong>composite key</strong>: the header id plus a line number.</li>
+<li><strong>Status columns</strong> track the life of a document. State diagrams show the allowed moves.</li>
+<li>Receipts, posted vouchers and payments store the <code>entry_id</code> of their journal entry. That link gives us <strong>drill-down</strong> from the ledger to the document and <strong>drill-back</strong> from the document to the ledger.</li>
+<li>Left joins from the earliest document trace every order, including the ones that are stuck. The joins agree with <code>gr_ir_open()</code>, and <code>reconcile()</code> proves the documents agree with the ledger.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="5.17">
+<h2 data-number="5.17" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">5.17</span> Try it yourself</h2>
+<ol type="1">
+<li>Buyer <code>rwong</code> accepts Sierra Paper’s new price. Call <code>p2p.post_invoice(invoices[0], approved_by="rwong")</code>. Run the trace table, <code>gr_ir_open()</code> and <code>reconcile()</code> again. Which account picks up the extra $240? (Hint: drill back into the new journal entry.)</li>
+<li>Bluewater delivers the rest of the order on 16 March: 80 boxes of masks and 20 cases of gowns. Post the receipt. What is the status of <code>PO-100232</code> now?</li>
+<li>Write an orphan check for <code>receipt_line</code>: every (<code>po_id</code>, <code>po_line</code>) pair must exist in <code>po_line</code> as (<code>po_id</code>, <code>line_no</code>).</li>
+<li>Add an <code>msr_line</code> table and turn <code>msr</code> into a header with lines, like the other documents. What is the primary key of each table?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="5.18">
+<h2 data-number="5.18" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">5.18</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Data model</td>
+<td>The set of tables and the links between them</td>
+</tr>
+<tr class="even">
+<td>Master data</td>
+<td>Records of things, such as items and suppliers, that change slowly</td>
+</tr>
+<tr class="odd">
+<td>Transaction data</td>
+<td>Records of events, such as orders and invoices, one row per event</td>
+</tr>
+<tr class="even">
+<td>Header table</td>
+<td>One row per document, with what is true for the whole document</td>
+</tr>
+<tr class="odd">
+<td>Line table</td>
+<td>One row per line of a document</td>
+</tr>
+<tr class="even">
+<td>Grain</td>
+<td>What one row of a table stands for</td>
+</tr>
+<tr class="odd">
+<td>Primary key</td>
+<td>The column or columns that name exactly one row</td>
+</tr>
+<tr class="even">
+<td>Foreign key</td>
+<td>A column that holds the primary key of another table</td>
+</tr>
+<tr class="odd">
+<td>Composite key</td>
+<td>A key made of two or more columns</td>
+</tr>
+<tr class="even">
+<td>Status column</td>
+<td>A column that says where a document is in its life</td>
+</tr>
+<tr class="odd">
+<td>Orphan</td>
+<td>A row whose foreign key points to a row that does not exist</td>
+</tr>
+<tr class="even">
+<td>Drill-down</td>
+<td>Going from a ledger number to the document behind it</td>
+</tr>
+<tr class="odd">
+<td>Drill-back</td>
+<td>Going from a document to the journal lines it posted</td>
+</tr>
+<tr class="even">
+<td>Control account</td>
+<td>A ledger account, like accounts payable, whose balance must equal its sub-ledger</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part1/ch04-setting-up.html" class="pagination-link" aria-label="Setting up Python and the two packages">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part1/ch06-item-master.html" class="pagination-link" aria-label="The item master: UNSPSC, GTIN, GUDID and GMDN">
+        <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

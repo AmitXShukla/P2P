@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>8&nbsp; Requisitions, material service requests and approvals – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part2/ch09-purchase-orders.html" rel="next">
+<link href="../part2/ch07-suppliers.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html">Part 2: Buying and paying</a></li><li class="breadcrumb-item"><a href="../part2/ch08-requisitions-msr-approvals.html"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#two-requests-on-one-monday" id="toc-two-requests-on-one-monday" class="nav-link active" data-scroll-target="#two-requests-on-one-monday"><span class="header-section-number">8.1</span> Two requests on one Monday</a></li>
+  <li><a href="#two-kinds-of-request" id="toc-two-kinds-of-request" class="nav-link" data-scroll-target="#two-kinds-of-request"><span class="header-section-number">8.2</span> Two kinds of request</a></li>
+  <li><a href="#why-demand-starts-here" id="toc-why-demand-starts-here" class="nav-link" data-scroll-target="#why-demand-starts-here"><span class="header-section-number">8.3</span> Why demand starts here</a></li>
+  <li><a href="#requisitions-in-python" id="toc-requisitions-in-python" class="nav-link" data-scroll-target="#requisitions-in-python"><span class="header-section-number">8.4</span> Requisitions in Python</a>
+  <ul class="collapse">
+  <li><a href="#build-and-submit-a-requisition" id="toc-build-and-submit-a-requisition" class="nav-link" data-scroll-target="#build-and-submit-a-requisition"><span class="header-section-number">8.4.1</span> Build and submit a requisition</a></li>
+  <li><a href="#what-is-the-requisition-worth" id="toc-what-is-the-requisition-worth" class="nav-link" data-scroll-target="#what-is-the-requisition-worth"><span class="header-section-number">8.4.2</span> What is the requisition worth?</a></li>
+  <li><a href="#approval-by-role" id="toc-approval-by-role" class="nav-link" data-scroll-target="#approval-by-role"><span class="header-section-number">8.4.3</span> Approval by role</a></li>
+  <li><a href="#a-typical-approval-matrix" id="toc-a-typical-approval-matrix" class="nav-link" data-scroll-target="#a-typical-approval-matrix"><span class="header-section-number">8.4.4</span> A typical approval matrix</a></li>
+  <li><a href="#nobody-approves-their-own" id="toc-nobody-approves-their-own" class="nav-link" data-scroll-target="#nobody-approves-their-own"><span class="header-section-number">8.4.5</span> Nobody approves their own</a></li>
+  <li><a href="#saying-no" id="toc-saying-no" class="nav-link" data-scroll-target="#saying-no"><span class="header-section-number">8.4.6</span> Saying no</a></li>
+  </ul></li>
+  <li><a href="#material-service-requests" id="toc-material-service-requests" class="nav-link" data-scroll-target="#material-service-requests"><span class="header-section-number">8.5</span> Material service requests</a>
+  <ul class="collapse">
+  <li><a href="#stock-the-distribution-center" id="toc-stock-the-distribution-center" class="nav-link" data-scroll-target="#stock-the-distribution-center"><span class="header-section-number">8.5.1</span> Stock the distribution center</a></li>
+  <li><a href="#average-cost-in-one-paragraph" id="toc-average-cost-in-one-paragraph" class="nav-link" data-scroll-target="#average-cost-in-one-paragraph"><span class="header-section-number">8.5.2</span> Average cost in one paragraph</a></li>
+  <li><a href="#issue-inventory-becomes-expense" id="toc-issue-inventory-becomes-expense" class="nav-link" data-scroll-target="#issue-inventory-becomes-expense"><span class="header-section-number">8.5.3</span> Issue: inventory becomes expense</a></li>
+  <li><a href="#why-the-expense-happens-at-issue" id="toc-why-the-expense-happens-at-issue" class="nav-link" data-scroll-target="#why-the-expense-happens-at-issue"><span class="header-section-number">8.5.4</span> Why the expense happens at issue</a></li>
+  <li><a href="#stock-before-and-after" id="toc-stock-before-and-after" class="nav-link" data-scroll-target="#stock-before-and-after"><span class="header-section-number">8.5.5</span> Stock before and after</a></li>
+  <li><a href="#when-the-shelf-is-too-short-backorders" id="toc-when-the-shelf-is-too-short-backorders" class="nav-link" data-scroll-target="#when-the-shelf-is-too-short-backorders"><span class="header-section-number">8.5.6</span> When the shelf is too short: backorders</a></li>
+  </ul></li>
+  <li><a href="#panic-control-is-this-request-normal" id="toc-panic-control-is-this-request-normal" class="nav-link" data-scroll-target="#panic-control-is-this-request-normal"><span class="header-section-number">8.6</span> Panic control: is this request normal?</a>
+  <ul class="collapse">
+  <li><a href="#normal-demand-from-history" id="toc-normal-demand-from-history" class="nav-link" data-scroll-target="#normal-demand-from-history"><span class="header-section-number">8.6.1</span> Normal demand from history</a></li>
+  <li><a href="#the-z-score" id="toc-the-z-score" class="nav-link" data-scroll-target="#the-z-score"><span class="header-section-number">8.6.2</span> The z-score</a></li>
+  <li><a href="#a-picture-of-normal" id="toc-a-picture-of-normal" class="nav-link" data-scroll-target="#a-picture-of-normal"><span class="header-section-number">8.6.3</span> A picture of normal</a></li>
+  <li><a href="#the-second-approval" id="toc-the-second-approval" class="nav-link" data-scroll-target="#the-second-approval"><span class="header-section-number">8.6.4</span> The second approval</a></li>
+  <li><a href="#keep-the-request-not-only-the-result" id="toc-keep-the-request-not-only-the-result" class="nav-link" data-scroll-target="#keep-the-request-not-only-the-result"><span class="header-section-number">8.6.5</span> Keep the request, not only the result</a></li>
+  </ul></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">8.7</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">8.8</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">8.9</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html">Part 2: Buying and paying</a></li><li class="breadcrumb-item"><a href="../part2/ch08-requisitions-msr-approvals.html"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch08" class="quarto-section-identifier"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>The two ways a department asks for items: a requisition and a material service request (MSR).</li>
+<li>How a requisition is approved by role and amount, and why nobody may approve their own.</li>
+<li>How an MSR moves stock from the distribution center to a department, and why that is the moment the expense happens.</li>
+<li>What happens when the shelf is too short: backorders.</li>
+<li>A simple panic check: compare a request with normal demand and ask a second person to look when it is far outside the normal range.</li>
+</ul>
+<section id="two-requests-on-one-monday" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="two-requests-on-one-monday"><span class="header-section-number">8.1</span> Two requests on one Monday</h2>
+<p>It is Monday, March 16, 2020. Cedar Valley Health’s Central Distribution Center (DC1) in Fresno opens its request queue for the day. Two requests stand out.</p>
+<p>The intensive care unit (ICU) at North Ridge Hospital in Sacramento (SAC) asks for <strong>400 boxes of N95 respirators</strong>. In a normal week, the same unit asks for about 60. The news is full of a new virus. The ICU has started to see patients with breathing problems, and the nurses are worried.</p>
+<p>An hour later, the Emergency department at Cedar Valley Medical Center in Fresno (FRE) asks for <strong>120 cases of toilet tissue</strong>. Each case holds 96 rolls. A normal week is about 15 cases.</p>
+<p>DC1 has 270 boxes of N95s and 138 cases of toilet tissue on its shelves. These must last the whole network: two hospitals, two clinics, nine departments. If DC1 fills both requests as written, one unit gets every N95 box the network owns, and the other hospitals get nothing.</p>
+<p>Is either request wrong? Not always. The ICU may truly need more masks. The Emergency department may simply be scared. The point of this chapter is that the ERP should notice requests like these <em>before</em> the boxes leave the building, and ask a person to look. To do that, we first need to understand how a department asks for anything at all.</p>
+</section>
+<section id="two-kinds-of-request" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="two-kinds-of-request"><span class="header-section-number">8.2</span> Two kinds of request</h2>
+<p>A department at Cedar Valley can ask for items in two ways.</p>
+<p>A <strong>requisition</strong> asks the Supply Chain department to <em>buy</em> something from a supplier. The hospital does not have the item, so someone must order it. A requisition becomes a purchase order, which <a href="ch09-purchase-orders.html" class="quarto-xref"><span>Chapter 9</span></a> covers.</p>
+<p>A <strong>material service request</strong> (<strong>MSR</strong>) asks the distribution center to <em>send</em> items that it already holds. No supplier is involved. The boxes only move from one of our buildings to another. This is an <strong>internal transfer</strong>. Some ERPs call it a stock requisition, a material request or an internal requisition. The idea is the same.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Requisition</th>
+<th>Material service request (MSR)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Asks whom</td>
+<td>Supply Chain (a buyer)</td>
+<td>The distribution center DC1</td>
+</tr>
+<tr class="even">
+<td>Asks for what</td>
+<td>Items we must buy</td>
+<td>Items DC1 already has on the shelf</td>
+</tr>
+<tr class="odd">
+<td>Supplier involved</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr class="even">
+<td>Next document</td>
+<td>Purchase order</td>
+<td>Pick list and issue</td>
+</tr>
+<tr class="odd">
+<td>Journal entry</td>
+<td>None (a requisition is a wish)</td>
+<td>Yes, at issue: Dr expense, Cr inventory</td>
+</tr>
+<tr class="even">
+<td>Typical items</td>
+<td>Equipment, special orders, items DC1 does not stock</td>
+<td>Gloves, masks, paper, cleaning supplies, common drugs</td>
+</tr>
+</tbody>
+</table>
+<p>The choice depends on one question: <em>does DC1 stock the item?</em> The item master answers it with the <code>stocked</code> flag from <a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a>.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  N["A department needs items"] --&gt; Q{"Does DC1 stock the item?"}
+  Q --&gt;|Yes| M["Material service request to DC1"]
+  M --&gt; P["Panic check for essential items"]
+  P --&gt; I["DC1 picks and issues the items"]
+  I --&gt; J1["Journal: Dr department expense, Cr inventory"]
+  Q --&gt;|No| R["Requisition to Supply Chain"]
+  R --&gt; A["Approval by role and amount"]
+  A --&gt; PO["Purchase order to a supplier"]
+  PO --&gt; J2["Receipt, invoice and payment journals"]
+  I -.-&gt;|stock gets low| RD["DC1 buys more from a supplier"]
+  RD -.-&gt; PO
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>The left path is internal. The right path goes outside the company. The dotted line joins them: when DC1’s own stock gets low, DC1 buys more from a supplier, in large amounts. So a stocked item reaches a supplier too, but much later, and as one big order for many departments.</p>
+</section>
+<section id="why-demand-starts-here" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="why-demand-starts-here"><span class="header-section-number">8.3</span> Why demand starts here</h2>
+<p>The first edition of this book made a point that is easy to miss. If you want to know what a hospital really <em>needs</em>, look at the requisitions and MSRs. Do not look at purchase orders or vouchers.</p>
+<p>Here is why. Purchase orders and vouchers come later, and other people shape them:</p>
+<ul>
+<li>A buyer combines ten requisitions into one purchase order.</li>
+<li>DC1 orders 500 boxes once a month, not 40 boxes every day.</li>
+<li>A buyer cuts a quantity because the supplier has none.</li>
+<li>A voucher arrives weeks after the need, when the supplier sends a bill.</li>
+</ul>
+<p>Each step adds delay and hides detail. By the time a need becomes a voucher, you can no longer see which unit asked, on which day, for how much. The requisition and the MSR are the closest record to the patient. They hold the <strong>raw demand</strong>: what a department asked for, when, and where, before anyone changed it.</p>
+<p>This matters for the billion dollar toilet paper question from <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="quarto-xref"><span>Chapter 1</span></a>. The signal of a coming shortage shows up first in requests. When demand jumps, requests jump first. Purchase orders follow days later, and vouchers weeks later. Part 5 of this book predicts surges, and it uses request data for that reason.</p>
+</section>
+<section id="requisitions-in-python" class="level2" data-number="8.4">
+<h2 data-number="8.4" class="anchored" data-anchor-id="requisitions-in-python"><span class="header-section-number">8.4</span> Requisitions in Python</h2>
+<p>We start with a fresh Cedar Valley Health. <code>new_cedar_valley()</code> gives us a ledger with opening balances and a procure to pay module with every supplier and item loaded (see <a href="../part1/ch04-setting-up.html" class="quarto-xref"><span>Chapter 4</span></a>).</p>
+<div id="09c0411d" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> decimal <span class="im">import</span> Decimal</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p <span class="im">import</span> Requisition, MaterialServiceRequest, Receipt, APPROVAL_LIMITS</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> new_cedar_valley, weekly_usage_and_orders</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>gl, p2p <span class="op">=</span> new_cedar_valley()</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(p2p.items), <span class="st">"items,"</span>, <span class="bu">len</span>(p2p.suppliers), <span class="st">"suppliers"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>33 items, 8 suppliers</code></pre>
+</div>
+</div>
+<section id="build-and-submit-a-requisition" class="level3" data-number="8.4.1">
+<h3 data-number="8.4.1" class="anchored" data-anchor-id="build-and-submit-a-requisition"><span class="header-section-number">8.4.1</span> Build and submit a requisition</h3>
+<p>North Ridge’s ICU also needs a new intensive care ventilator, item <code>ITM-50001</code>. DC1 does not stock ventilators. They are equipment, bought one at a time. So this is a requisition, not an MSR.</p>
+<div id="ea141711" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>req <span class="op">=</span> Requisition(req_id<span class="op">=</span><span class="st">"REQ-30601"</span>, req_date<span class="op">=</span>date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">16</span>),</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>                  requester<span class="op">=</span><span class="st">"SAC ICU charge nurse"</span>, department<span class="op">=</span><span class="st">"D130"</span>, location<span class="op">=</span><span class="st">"SAC"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>req.add(<span class="st">"ITM-50001"</span>, <span class="dv">1</span>, need_by<span class="op">=</span>date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">30</span>))</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>p2p.submit(req)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>item <span class="op">=</span> p2p.items[<span class="st">"ITM-50001"</span>]</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(req.req_id, req.status, <span class="st">"|"</span>, item.description, <span class="st">"| stocked:"</span>, item.stocked)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>REQ-30601 submitted | Ventilator, intensive care | stocked: False</code></pre>
+</div>
+</div>
+<p>A requisition has a <strong>header</strong> (who asks, for which department and location, on which day) and <strong>lines</strong> (which item, how many, needed by when). <code>submit</code> checks that every item exists in the item master and sets the status to <code>submitted</code>. It does not post anything to the ledger.</p>
+</section>
+<section id="what-is-the-requisition-worth" class="level3" data-number="8.4.2">
+<h3 data-number="8.4.2" class="anchored" data-anchor-id="what-is-the-requisition-worth"><span class="header-section-number">8.4.2</span> What is the requisition worth?</h3>
+<p>Approval depends on money. <code>requisition_value</code> multiplies each line’s quantity by the item’s <strong>standard cost</strong>, the expected price kept in the item master. The buyer may later get a different price on the purchase order, but the standard cost is good enough to decide who approves.</p>
+<div id="576f1e25" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> p2p.requisition_value(req)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>req<span class="sc">.</span>req_id<span class="sc">}</span><span class="ss"> is worth $</span><span class="sc">{</span>value<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>({role: <span class="ss">f"$</span><span class="sc">{</span>limit<span class="sc">:,.0f}</span><span class="ss">"</span> <span class="cf">for</span> role, limit <span class="kw">in</span> APPROVAL_LIMITS.items()})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>REQ-30601 is worth $28,500.00
+{'manager': '$5,000', 'director': '$50,000', 'cfo': '$1,000,000,000'}</code></pre>
+</div>
+</div>
+<p><code>APPROVAL_LIMITS</code> holds the most each role may approve on one requisition. A manager may approve up to $5,000, a director up to $50,000, and the chief financial officer (<strong>CFO</strong>) any amount.</p>
+</section>
+<section id="approval-by-role" class="level3" data-number="8.4.3">
+<h3 data-number="8.4.3" class="anchored" data-anchor-id="approval-by-role"><span class="header-section-number">8.4.3</span> Approval by role</h3>
+<p>The ICU nurse manager tries to approve the ventilator first.</p>
+<div id="947450e6" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    p2p.approve(<span class="st">"REQ-30601"</span>, approver<span class="op">=</span><span class="st">"SAC ICU nurse manager"</span>, role<span class="op">=</span><span class="st">"manager"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">PermissionError</span> <span class="im">as</span> err:</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Refused:"</span>, err)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Refused: REQ-30601 is worth 28,500.00; a manager may approve up to 5,000.</code></pre>
+</div>
+</div>
+<p>The ventilator costs $28,500. The manager’s limit is $5,000, so the module refuses. The requisition goes up one level, to the director of critical care.</p>
+<div id="f5aecc19" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>p2p.approve(<span class="st">"REQ-30601"</span>, approver<span class="op">=</span><span class="st">"SAC critical care director"</span>, role<span class="op">=</span><span class="st">"director"</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(req.req_id, req.status, <span class="st">"by"</span>, req.approved_by)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>REQ-30601 approved by SAC critical care director</code></pre>
+</div>
+</div>
+<p>The director’s limit is $50,000, so the approval goes through. The requisition is now <code>approved</code> and ready for a buyer.</p>
+<p>In a real ERP, the system does not wait for a manager to try and fail. It reads the value and sends the requisition straight to the right person. This is called <strong>approval routing</strong>, and the rules it uses are an <strong>approval matrix</strong>. Here is a small function that finds the lowest role that may approve an amount.</p>
+<div id="a04fb96a" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lowest_role(amount: Decimal) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The first role whose limit covers the amount (limits go up in order)."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> role, limit <span class="kw">in</span> <span class="bu">sorted</span>(APPROVAL_LIMITS.items(), key<span class="op">=</span><span class="kw">lambda</span> kv: kv[<span class="dv">1</span>]):</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> amount <span class="op">&lt;=</span> limit:</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> role</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"No role may approve this amount."</span>)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> qty <span class="kw">in</span> [<span class="dv">1</span>, <span class="dv">3</span>]:</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    amount <span class="op">=</span> qty <span class="op">*</span> p2p.items[<span class="st">"ITM-50001"</span>].standard_cost</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>qty<span class="sc">}</span><span class="ss"> ventilator(s): $</span><span class="sc">{</span>amount<span class="sc">:&gt;10,.2f}</span><span class="ss"> -&gt; </span><span class="sc">{</span>lowest_role(amount)<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>1 ventilator(s): $ 28,500.00 -&gt; director
+3 ventilator(s): $ 85,500.00 -&gt; cfo</code></pre>
+</div>
+</div>
+</section>
+<section id="a-typical-approval-matrix" class="level3" data-number="8.4.4">
+<h3 data-number="8.4.4" class="anchored" data-anchor-id="a-typical-approval-matrix"><span class="header-section-number">8.4.4</span> A typical approval matrix</h3>
+<p>Our code has three levels. Many hospitals use a matrix like this one.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Requisition value</th>
+<th>Approver</th>
+<th>Example at Cedar Valley</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Up to $5,000</td>
+<td>Department manager</td>
+<td>60 boxes of N95 respirators ($1,440)</td>
+</tr>
+<tr class="even">
+<td>$5,000.01 to $50,000</td>
+<td>Director</td>
+<td>One ICU ventilator ($28,500)</td>
+</tr>
+<tr class="odd">
+<td>Above $50,000</td>
+<td>Chief financial officer</td>
+<td>Three ICU ventilators ($85,500)</td>
+</tr>
+<tr class="even">
+<td>Any capital equipment</td>
+<td>Also the capital committee</td>
+<td>Every ventilator and infusion pump</td>
+</tr>
+<tr class="odd">
+<td>Any software or IT device</td>
+<td>Also the IT department</td>
+<td>A tablet for bedside charting</td>
+</tr>
+</tbody>
+</table>
+<p>The last two rows are extra rules. They do not replace the money levels; they add a second approver. In a large ERP, the matrix often depends on the department as well. A surgery director may approve $50,000 of surgical supplies but only $5,000 of office furniture.</p>
+</section>
+<section id="nobody-approves-their-own" class="level3" data-number="8.4.5">
+<h3 data-number="8.4.5" class="anchored" data-anchor-id="nobody-approves-their-own"><span class="header-section-number">8.4.5</span> Nobody approves their own</h3>
+<p>What if the charge nurse who asked for the ventilator tries to approve it? We met this rule in <a href="../part1/ch03-procure-to-pay.html" class="quarto-xref"><span>Chapter 3</span></a>: <strong>segregation of duties</strong>. The person who asks must not be the person who approves. The role does not matter. Even a CFO may not approve their own requisition.</p>
+<div id="4cc5f2b4" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>req2 <span class="op">=</span> Requisition(<span class="st">"REQ-30602"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">16</span>), requester<span class="op">=</span><span class="st">"FRE critical care director"</span>,</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>                   department<span class="op">=</span><span class="st">"D130"</span>, location<span class="op">=</span><span class="st">"FRE"</span>).add(<span class="st">"ITM-50003"</span>, <span class="dv">2</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>p2p.submit(req2)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    p2p.approve(<span class="st">"REQ-30602"</span>, approver<span class="op">=</span><span class="st">"FRE critical care director"</span>, role<span class="op">=</span><span class="st">"director"</span>)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">PermissionError</span> <span class="im">as</span> err:</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Refused:"</span>, err)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>p2p.approve(<span class="st">"REQ-30602"</span>, approver<span class="op">=</span><span class="st">"Chief nursing officer"</span>, role<span class="op">=</span><span class="st">"director"</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(req2.req_id, req2.status, <span class="st">"by"</span>, req2.approved_by)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Refused: Nobody may approve their own requisition.
+REQ-30602 approved by Chief nursing officer</code></pre>
+</div>
+</div>
+<p>Two infusion pumps cost $6,400. The director had the money limit but asked for the pumps themselves, so another person approved.</p>
+</section>
+<section id="saying-no" class="level3" data-number="8.4.6">
+<h3 data-number="8.4.6" class="anchored" data-anchor-id="saying-no"><span class="header-section-number">8.4.6</span> Saying no</h3>
+<p>An approver can also reject. The Emergency department at Fresno sends a requisition to buy N95 respirators straight from Bluewater PPE Imports. But DC1 stocks N95s. A requisition for a stocked item skips the distribution center and its stock, so the Supply Chain manager rejects it and asks the department to send an MSR instead.</p>
+<div id="8dcbbce9" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>req3 <span class="op">=</span> Requisition(<span class="st">"REQ-30603"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">16</span>), requester<span class="op">=</span><span class="st">"FRE ED charge nurse"</span>,</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>                   department<span class="op">=</span><span class="st">"D110"</span>, location<span class="op">=</span><span class="st">"FRE"</span>).add(<span class="st">"ITM-20005"</span>, <span class="dv">80</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>p2p.submit(req3)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>p2p.reject(<span class="st">"REQ-30603"</span>, approver<span class="op">=</span><span class="st">"Supply Chain manager"</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(req3.req_id, req3.status, <span class="st">"by"</span>, req3.approved_by,</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| ITM-20005 stocked:"</span>, p2p.items[<span class="st">"ITM-20005"</span>].stocked)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>REQ-30603 rejected by Supply Chain manager | ITM-20005 stocked: True</code></pre>
+</div>
+</div>
+<p>A rejected requisition stays in the system with its status. Nobody deletes it. Later, an analyst can count how many requests were rejected and why. That count is also part of the raw demand.</p>
+</section>
+</section>
+<section id="material-service-requests" class="level2" data-number="8.5">
+<h2 data-number="8.5" class="anchored" data-anchor-id="material-service-requests"><span class="header-section-number">8.5</span> Material service requests</h2>
+<p>Now the left path of the diagram. Before DC1 can send anything, it must have stock. So we first fill its shelves.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its suppliers are not real. We generate these numbers with Python so they look like the supply data of a real hospital group: a central warehouse that buys common items in bulk every few weeks, departments that ask for a week of supplies at a time, and weekly usage that follows the seasons and the COVID-19 waves of 2020, with a short burst of panic orders in March. Real ERP data has the same shape, so everything you learn here works on real data too.</p>
+</div>
+</div>
+<section id="stock-the-distribution-center" class="level3" data-number="8.5.1">
+<h3 data-number="8.5.1" class="anchored" data-anchor-id="stock-the-distribution-center"><span class="header-section-number">8.5.1</span> Stock the distribution center</h3>
+<p>The DC buyer places four purchase orders on February 24, 2020, for five stocked items: exam gloves, N95 respirators, toilet tissue, hand sanitizer and dexamethasone (a steroid drug given to very sick patients). The goods arrive on February 28. Each PO line is for department D410 Supply Chain at location DC1, because the goods belong to the warehouse until a department asks for them.</p>
+<div id="83b1fc38" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>stock_pos <span class="op">=</span> {   <span class="co"># po_id: (supplier, [(item, qty, unit price)])</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"PO-100301"</span>: (<span class="st">"SUP-0105"</span>, [(<span class="st">"ITM-20001"</span>, <span class="dv">500</span>, <span class="st">"8.90"</span>), (<span class="st">"ITM-20005"</span>, <span class="dv">200</span>, <span class="st">"24.00"</span>)]),</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"PO-100302"</span>: (<span class="st">"SUP-0101"</span>, [(<span class="st">"ITM-10001"</span>, <span class="dv">150</span>, <span class="st">"58.00"</span>)]),</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"PO-100303"</span>: (<span class="st">"SUP-0107"</span>, [(<span class="st">"ITM-10008"</span>, <span class="dv">240</span>, <span class="st">"12.60"</span>)]),</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"PO-100304"</span>: (<span class="st">"SUP-0106"</span>, [(<span class="st">"ITM-60003"</span>, <span class="dv">60</span>, <span class="st">"33.00"</span>)]),</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> po_id, (supplier_id, lines) <span class="kw">in</span> stock_pos.items():</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    po <span class="op">=</span> p2p.create_po(po_id, date(<span class="dv">2020</span>, <span class="dv">2</span>, <span class="dv">24</span>), supplier_id, buyer<span class="op">=</span><span class="st">"DC buyer"</span>)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> item_id, qty, price <span class="kw">in</span> lines:</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>        account <span class="op">=</span> p2p.account_for(p2p.items[item_id])   <span class="co"># 1220, or 1230 for drugs</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        po.add(item_id, qty, price, account, department<span class="op">=</span><span class="st">"D410"</span>, location<span class="op">=</span><span class="st">"DC1"</span>)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    rcv <span class="op">=</span> Receipt(<span class="st">"RCV-6"</span> <span class="op">+</span> po_id[<span class="op">-</span><span class="dv">4</span>:], date(<span class="dv">2020</span>, <span class="dv">2</span>, <span class="dv">28</span>), po)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> line <span class="kw">in</span> po.lines:</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>        rcv.add(line.line_no, line.qty)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    p2p.receive(rcv)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>N95 prices were rising fast. On March 9, the buyer orders 100 more boxes at $30.00 a box, and they arrive on March 12.</p>
+<div id="9c390e9f" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>po <span class="op">=</span> p2p.create_po(<span class="st">"PO-100305"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">9</span>), <span class="st">"SUP-0105"</span>, buyer<span class="op">=</span><span class="st">"DC buyer"</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>po.add(<span class="st">"ITM-20005"</span>, <span class="dv">100</span>, <span class="st">"30.00"</span>, <span class="st">"1220"</span>, department<span class="op">=</span><span class="st">"D410"</span>, location<span class="op">=</span><span class="st">"DC1"</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>p2p.receive(Receipt(<span class="st">"RCV-60305"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), po).add(<span class="dv">1</span>, <span class="dv">100</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> p2p.inventory_frame()</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>before</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="10">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty</th>
+<th data-quarto-table-cell-role="th">value</th>
+<th data-quarto-table-cell-role="th">avg_cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-10001</td>
+<td>150.0</td>
+<td>8700.0</td>
+<td>58.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>ITM-10008</td>
+<td>240.0</td>
+<td>3024.0</td>
+<td>12.6</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>ITM-20001</td>
+<td>500.0</td>
+<td>4450.0</td>
+<td>8.9</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>ITM-20005</td>
+<td>300.0</td>
+<td>7800.0</td>
+<td>26.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>ITM-60003</td>
+<td>60.0</td>
+<td>1980.0</td>
+<td>33.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p><code>inventory_frame</code> lists each stocked item: quantity on hand, total value and <strong>average cost</strong> (value divided by quantity). Each receipt posted Dr inventory, Cr GR/IR, and added its quantity and value to DC1’s stock. <a href="ch10-receipts-grir.html" class="quarto-xref"><span>Chapter 10</span></a> explains receipts in full. Gloves, masks, paper and sanitizer sit in account 1220 Inventory - Supplies. The dexamethasone sits in 1230 Inventory - Pharmacy, because drugs have their own inventory account.</p>
+</section>
+<section id="average-cost-in-one-paragraph" class="level3" data-number="8.5.2">
+<h3 data-number="8.5.2" class="anchored" data-anchor-id="average-cost-in-one-paragraph"><span class="header-section-number">8.5.2</span> Average cost in one paragraph</h3>
+<p>Look at the N95 row. DC1 bought 200 boxes at $24.00 and 100 boxes at $30.00. Which price is a box worth now? The boxes on the shelf look the same, so DC1 uses one price for all of them: the <strong>weighted average cost</strong>.</p>
+<p><span class="math display">\[
+\bar{c} = \frac{\sum_i q_i \, p_i}{\sum_i q_i}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(\bar{c}\)</span> is the average cost of one unit on the shelf,</li>
+<li><span class="math inline">\(q_i\)</span> is the quantity of receipt <span class="math inline">\(i\)</span>,</li>
+<li><span class="math inline">\(p_i\)</span> is the unit price of receipt <span class="math inline">\(i\)</span>,</li>
+<li><span class="math inline">\(\sum_i\)</span> means “add up over all receipts still in stock”.</li>
+</ul>
+<div id="cf00a80a" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>receipts <span class="op">=</span> [(<span class="dv">200</span>, <span class="fl">24.00</span>), (<span class="dv">100</span>, <span class="fl">30.00</span>)]</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>avg <span class="op">=</span> <span class="bu">sum</span>(q <span class="op">*</span> p <span class="cf">for</span> q, p <span class="kw">in</span> receipts) <span class="op">/</span> <span class="bu">sum</span>(q <span class="cf">for</span> q, _ <span class="kw">in</span> receipts)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"by hand: $</span><span class="sc">{</span>avg<span class="sc">:.2f}</span><span class="ss">   by the module: $</span><span class="sc">{</span>p2p<span class="sc">.</span>average_cost(<span class="st">'ITM-20005'</span>)<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>by hand: $26.00   by the module: $26.00</code></pre>
+</div>
+</div>
+<p>Every N95 box that leaves DC1 now costs the department $26.00. <a href="ch10-receipts-grir.html" class="quarto-xref"><span>Chapter 10</span></a> looks at average cost more closely, and at what happens to it as new receipts arrive at new prices.</p>
+</section>
+<section id="issue-inventory-becomes-expense" class="level3" data-number="8.5.3">
+<h3 data-number="8.5.3" class="anchored" data-anchor-id="issue-inventory-becomes-expense"><span class="header-section-number">8.5.3</span> Issue: inventory becomes expense</h3>
+<p>On Friday, March 13, four normal MSRs arrive. Each one names the department and location that will receive the items. The <code>from_location</code> is DC1 unless we say otherwise.</p>
+<div id="d17ab3e0" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>msrs <span class="op">=</span> [</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    MaterialServiceRequest(<span class="st">"MSR-70101"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>), <span class="st">"D140"</span>, <span class="st">"FRE"</span>,</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>                           requester<span class="op">=</span><span class="st">"FRE inpatient unit clerk"</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>        .add(<span class="st">"ITM-20001"</span>, <span class="dv">40</span>).add(<span class="st">"ITM-10008"</span>, <span class="dv">24</span>),</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    MaterialServiceRequest(<span class="st">"MSR-70102"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>), <span class="st">"D130"</span>, <span class="st">"FRE"</span>,</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>                           requester<span class="op">=</span><span class="st">"FRE ICU charge nurse"</span>).add(<span class="st">"ITM-20005"</span>, <span class="dv">30</span>),</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    MaterialServiceRequest(<span class="st">"MSR-70103"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>), <span class="st">"D210"</span>, <span class="st">"SAC"</span>,</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>                           requester<span class="op">=</span><span class="st">"SAC pharmacy technician"</span>).add(<span class="st">"ITM-60003"</span>, <span class="dv">10</span>),</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    MaterialServiceRequest(<span class="st">"MSR-70104"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">13</span>), <span class="st">"D310"</span>, <span class="st">"MOD"</span>,</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>                           requester<span class="op">=</span><span class="st">"MOD housekeeping lead"</span>).add(<span class="st">"ITM-10001"</span>, <span class="dv">12</span>),</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> msr <span class="kw">in</span> msrs:</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    p2p.issue(msr)</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(msr.msr_id, msr.department, msr.to_location, msr.status, <span class="st">"entry"</span>, msr.entry_id)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>MSR-70101 D140 FRE issued entry 7
+MSR-70102 D130 FRE issued entry 8
+MSR-70103 D210 SAC issued entry 9
+MSR-70104 D310 MOD issued entry 10</code></pre>
+</div>
+</div>
+<p>To <strong>issue</strong> means that DC1 picks the items from the shelf and sends them to the department. In the ERP, <code>issue</code> does two things at once. It lowers DC1’s stock, and it posts a journal entry with source <code>IN</code> (inventory). Here are the journal lines.</p>
+<div id="0b70b43d" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>cols <span class="op">=</span> [<span class="st">"entry_id"</span>, <span class="st">"reference"</span>, <span class="st">"account"</span>, <span class="st">"account_name"</span>, <span class="st">"department"</span>,</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>        <span class="st">"location"</span>, <span class="st">"debit"</span>, <span class="st">"credit"</span>]</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>lines <span class="op">=</span> gl.lines_frame()</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>lines.loc[lines.source <span class="op">==</span> <span class="st">"IN"</span>, cols]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">department</th>
+<th data-quarto-table-cell-role="th">location</th>
+<th data-quarto-table-cell-role="th">debit</th>
+<th data-quarto-table-cell-role="th">credit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">15</td>
+<td>7</td>
+<td>MSR-70101</td>
+<td>6750</td>
+<td>Medical and Surgical Supplies Expense</td>
+<td>D140</td>
+<td>FRE</td>
+<td>356.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">16</td>
+<td>7</td>
+<td>MSR-70101</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>356.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">17</td>
+<td>7</td>
+<td>MSR-70101</td>
+<td>6770</td>
+<td>Housekeeping and Paper Supplies Expense</td>
+<td>D140</td>
+<td>FRE</td>
+<td>302.4</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">18</td>
+<td>7</td>
+<td>MSR-70101</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>302.4</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">19</td>
+<td>8</td>
+<td>MSR-70102</td>
+<td>6750</td>
+<td>Medical and Surgical Supplies Expense</td>
+<td>D130</td>
+<td>FRE</td>
+<td>780.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">20</td>
+<td>8</td>
+<td>MSR-70102</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>780.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">21</td>
+<td>9</td>
+<td>MSR-70103</td>
+<td>6760</td>
+<td>Pharmaceuticals Expense</td>
+<td>D210</td>
+<td>SAC</td>
+<td>330.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">22</td>
+<td>9</td>
+<td>MSR-70103</td>
+<td>1230</td>
+<td>Inventory - Pharmacy</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>330.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">23</td>
+<td>10</td>
+<td>MSR-70104</td>
+<td>6770</td>
+<td>Housekeeping and Paper Supplies Expense</td>
+<td>D310</td>
+<td>MOD</td>
+<td>696.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">24</td>
+<td>10</td>
+<td>MSR-70104</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>696.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Read each MSR as a pair of lines:</p>
+<ul>
+<li><strong>Debit</strong> an expense account, for the department and location that received the items. Gloves and N95s go to 6750 Medical and Surgical Supplies Expense. Hand sanitizer and toilet tissue go to 6770 Housekeeping and Paper Supplies Expense. Dexamethasone goes to 6760 Pharmaceuticals Expense. The account comes from the item master (<code>expense_account</code>).</li>
+<li><strong>Credit</strong> the inventory account at DC1: 1220 for supplies, 1230 for the drug.</li>
+</ul>
+<p>A debit to an expense account makes the expense bigger. A credit to an asset account makes the asset smaller. Book 1, chapter 4 explains debits and credits in full. The amounts are quantity times average cost: 30 N95 boxes at $26.00 is $780.00.</p>
+</section>
+<section id="why-the-expense-happens-at-issue" class="level3" data-number="8.5.4">
+<h3 data-number="8.5.4" class="anchored" data-anchor-id="why-the-expense-happens-at-issue"><span class="header-section-number">8.5.4</span> Why the expense happens at issue</h3>
+<p>When DC1 receives 500 boxes of gloves, nobody has used them yet. They still have value. They could go to any department. So they sit on the balance sheet as an <strong>asset</strong>, in inventory.</p>
+<p>When DC1 sends 40 boxes to the inpatient nursing floor at Fresno, the gloves leave the warehouse for good. They will be used on patients within days. That is the moment they stop being an asset and become a <strong>cost of running that department</strong>. So the expense is recorded at issue, and it is charged to the department and location that took the items.</p>
+<p>This gives each department a fair supplies bill. The ICU at North Ridge pays for the masks it took, not for the masks DC1 bought for everyone. It also explains why MSRs are such good demand data: each issue says <em>which unit</em> used <em>what</em>, and <em>when</em>.</p>
+</section>
+<section id="stock-before-and-after" class="level3" data-number="8.5.5">
+<h3 data-number="8.5.5" class="anchored" data-anchor-id="stock-before-and-after"><span class="header-section-number">8.5.5</span> Stock before and after</h3>
+<div id="ce75564a" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>after <span class="op">=</span> p2p.inventory_frame()</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>compare <span class="op">=</span> before.merge(after, on<span class="op">=</span><span class="st">"item_id"</span>, suffixes<span class="op">=</span>(<span class="st">"_before"</span>, <span class="st">"_after"</span>))</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>compare[<span class="st">"qty_issued"</span>] <span class="op">=</span> compare.qty_before <span class="op">-</span> compare.qty_after</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>compare[[<span class="st">"item_id"</span>, <span class="st">"qty_before"</span>, <span class="st">"qty_after"</span>, <span class="st">"qty_issued"</span>, <span class="st">"value_before"</span>, <span class="st">"value_after"</span>,</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>         <span class="st">"avg_cost_after"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="14">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty_before</th>
+<th data-quarto-table-cell-role="th">qty_after</th>
+<th data-quarto-table-cell-role="th">qty_issued</th>
+<th data-quarto-table-cell-role="th">value_before</th>
+<th data-quarto-table-cell-role="th">value_after</th>
+<th data-quarto-table-cell-role="th">avg_cost_after</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-10001</td>
+<td>150.0</td>
+<td>138.0</td>
+<td>12.0</td>
+<td>8700.0</td>
+<td>8004.0</td>
+<td>58.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>ITM-10008</td>
+<td>240.0</td>
+<td>216.0</td>
+<td>24.0</td>
+<td>3024.0</td>
+<td>2721.6</td>
+<td>12.6</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>ITM-20001</td>
+<td>500.0</td>
+<td>460.0</td>
+<td>40.0</td>
+<td>4450.0</td>
+<td>4094.0</td>
+<td>8.9</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>ITM-20005</td>
+<td>300.0</td>
+<td>270.0</td>
+<td>30.0</td>
+<td>7800.0</td>
+<td>7020.0</td>
+<td>26.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>ITM-60003</td>
+<td>60.0</td>
+<td>50.0</td>
+<td>10.0</td>
+<td>1980.0</td>
+<td>1650.0</td>
+<td>33.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The quantity fell by exactly what was issued. The value fell by exactly the journal amounts. The average cost did not change, because an issue takes units out at the average. Only a receipt at a new price moves the average.</p>
+<p>The ledger agrees with the stock records. The two inventory accounts should hold the same total as <code>inventory_frame</code>.</p>
+<div id="71f79a63" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>ledger_inv <span class="op">=</span> gl.balance(<span class="st">"1220"</span>) <span class="op">+</span> gl.balance(<span class="st">"1230"</span>)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"GL 1220 + 1230: $</span><span class="sc">{</span>ledger_inv<span class="sc">:,.2f}</span><span class="ss">   stock records: $</span><span class="sc">{</span>after<span class="sc">.</span>value<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"On hand now: </span><span class="sc">{</span>p2p<span class="sc">.</span>on_hand(<span class="st">'ITM-20005'</span>)<span class="sc">:,.0f}</span><span class="ss"> boxes of N95, "</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span>p2p<span class="sc">.</span>on_hand(<span class="st">'ITM-10001'</span>)<span class="sc">:,.0f}</span><span class="ss"> cases of toilet tissue"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>GL 1220 + 1230: $23,489.60   stock records: $23,489.60
+On hand now: 270 boxes of N95, 138 cases of toilet tissue</code></pre>
+</div>
+</div>
+</section>
+<section id="when-the-shelf-is-too-short-backorders" class="level3" data-number="8.5.6">
+<h3 data-number="8.5.6" class="anchored" data-anchor-id="when-the-shelf-is-too-short-backorders"><span class="header-section-number">8.5.6</span> When the shelf is too short: backorders</h3>
+<p>Now Monday’s first request: North Ridge’s ICU asks for 400 boxes of N95s. DC1 has 270. The module checks every line before it posts anything, and refuses.</p>
+<div id="57d14972" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>sac_icu <span class="op">=</span> MaterialServiceRequest(<span class="st">"MSR-70110"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">16</span>), <span class="st">"D130"</span>, <span class="st">"SAC"</span>,</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>                                 requester<span class="op">=</span><span class="st">"SAC ICU charge nurse"</span>).add(<span class="st">"ITM-20005"</span>, <span class="dv">400</span>)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    p2p.issue(sac_icu)</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> err:</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Not issued:"</span>, err)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(sac_icu.msr_id, sac_icu.status, <span class="ss">f"| still on hand: </span><span class="sc">{</span>p2p<span class="sc">.</span>on_hand(<span class="st">'ITM-20005'</span>)<span class="sc">:,.0f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Not issued: ITM-20005: asked for 400, only 270.00 on hand.
+MSR-70110 open | still on hand: 270</code></pre>
+</div>
+</div>
+<p>Nothing was posted and nothing left the shelf. The MSR is still <code>open</code>. An issue is all or nothing in our module, which keeps the ledger and the stock in step.</p>
+<p>In real life, DC1 has three choices:</p>
+<ol type="1">
+<li><strong>Wait</strong> until it has 400 boxes, then send them all.</li>
+<li><strong>Fill what it can</strong> now and send the rest later.</li>
+<li><strong>Cut</strong> the request and tell the unit to ask again.</li>
+</ol>
+<p>The second choice is the most common. The missing part is a <strong>backorder</strong>: an amount that was asked for but could not be supplied yet, and that stays open until new stock arrives. Here is a small helper that splits an MSR into what DC1 can fill and what must wait.</p>
+<div id="3fb342b2" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> split_by_stock(p2p, msr, suffix<span class="op">=</span><span class="st">"F"</span>):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Return (an MSR for what is on hand, a table of backordered lines)."""</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    fill <span class="op">=</span> MaterialServiceRequest(<span class="ss">f"</span><span class="sc">{</span>msr<span class="sc">.</span>msr_id<span class="sc">}</span><span class="ss">-</span><span class="sc">{</span>suffix<span class="sc">}</span><span class="ss">"</span>, msr.msr_date, msr.department,</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>                                  msr.to_location, msr.from_location, msr.requester)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    back <span class="op">=</span> []</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> line <span class="kw">in</span> msr.lines:</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        can <span class="op">=</span> <span class="bu">min</span>(line.qty, p2p.on_hand(line.item_id))</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> can <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>            fill.add(line.item_id, can)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> line.qty <span class="op">&gt;</span> can:</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>            back.append({<span class="st">"msr_id"</span>: msr.msr_id, <span class="st">"item_id"</span>: line.item_id,</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"asked"</span>: <span class="bu">float</span>(line.qty), <span class="st">"backordered"</span>: <span class="bu">float</span>(line.qty <span class="op">-</span> can)})</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> fill, pd.DataFrame(back)</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>fill, backorders <span class="op">=</span> split_by_stock(p2p, sac_icu)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Could fill now:"</span>, [(l.item_id, <span class="ss">f"</span><span class="sc">{</span>l<span class="sc">.</span>qty<span class="sc">:,.0f}</span><span class="ss">"</span>) <span class="cf">for</span> l <span class="kw">in</span> fill.lines])</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>backorders</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Could fill now: [('ITM-20005', '270')]</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">msr_id</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">asked</th>
+<th data-quarto-table-cell-role="th">backordered</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>MSR-70110</td>
+<td>ITM-20005</td>
+<td>400.0</td>
+<td>130.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>DC1 <em>could</em> send 270 boxes now and backorder 130. But look at what that does. Every N95 box in the network would go to one unit in Sacramento. Fresno’s ICU, both clinics and the Emergency department would have none. So we do not issue the split yet. First, a person should look at whether a request of this size is normal. That is the next section.</p>
+</section>
+</section>
+<section id="panic-control-is-this-request-normal" class="level2" data-number="8.6">
+<h2 data-number="8.6" class="anchored" data-anchor-id="panic-control-is-this-request-normal"><span class="header-section-number">8.6</span> Panic control: is this request normal?</h2>
+<p>The question is simple: <em>how far is this request from what the unit normally asks for?</em> If it is far away, a second person should approve it before DC1 sends anything. We only do this for <strong>essential items</strong>, the items a hospital cannot run without (the <code>essential</code> flag from <a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a>). Nobody needs a second approval for a box of facial tissues.</p>
+<section id="normal-demand-from-history" class="level3" data-number="8.6.1">
+<h3 data-number="8.6.1" class="anchored" data-anchor-id="normal-demand-from-history"><span class="header-section-number">8.6.1</span> Normal demand from history</h3>
+<p>We use eight weeks of history before the request. Each unit asks DC1 about once a week, so one request should be close to one week of use. <code>weekly_usage_and_orders(item_id, base)</code> gives us weekly history for one item at a given size, where <code>base</code> is the normal units per week. North Ridge’s ICU normally uses about 60 boxes of N95s a week. Fresno’s Emergency department normally uses about 15 cases of toilet tissue.</p>
+<div id="68601876" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>REQUEST_WEEK <span class="op">=</span> pd.Timestamp(<span class="st">"2020-03-16"</span>)</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> history(item_id, base, weeks<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The weeks before the request week."""</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> weekly_usage_and_orders(item_id, base)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> h[h.week <span class="op">&lt;</span> REQUEST_WEEK].tail(weeks)</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>n95_hist <span class="op">=</span> history(<span class="st">"ITM-20005"</span>, base<span class="op">=</span><span class="dv">60</span>)</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>tissue_hist <span class="op">=</span> history(<span class="st">"ITM-10001"</span>, base<span class="op">=</span><span class="dv">15</span>)</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>n95_hist</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="18">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">week</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">used</th>
+<th data-quarto-table-cell-role="th">ordered</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">54</td>
+<td>2020-01-20</td>
+<td>ITM-20005</td>
+<td>72</td>
+<td>81</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">55</td>
+<td>2020-01-27</td>
+<td>ITM-20005</td>
+<td>68</td>
+<td>62</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">56</td>
+<td>2020-02-03</td>
+<td>ITM-20005</td>
+<td>84</td>
+<td>89</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">57</td>
+<td>2020-02-10</td>
+<td>ITM-20005</td>
+<td>96</td>
+<td>104</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">58</td>
+<td>2020-02-17</td>
+<td>ITM-20005</td>
+<td>101</td>
+<td>116</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">59</td>
+<td>2020-02-24</td>
+<td>ITM-20005</td>
+<td>136</td>
+<td>247</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">60</td>
+<td>2020-03-02</td>
+<td>ITM-20005</td>
+<td>161</td>
+<td>365</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">61</td>
+<td>2020-03-09</td>
+<td>ITM-20005</td>
+<td>202</td>
+<td>506</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The table has two columns of numbers. <code>used</code> is what the unit really used each week. <code>ordered</code> is what was asked for. Look at late February and early March: orders grow much faster than use. Panic is already in the orders. If we measured “normal” with the orders, the panic would make itself look normal. So we compare a request with real <strong>usage</strong>.</p>
+</section>
+<section id="the-z-score" class="level3" data-number="8.6.2">
+<h3 data-number="8.6.2" class="anchored" data-anchor-id="the-z-score"><span class="header-section-number">8.6.2</span> The z-score</h3>
+<p>We measure the distance with a <strong>z-score</strong>: how many standard deviations a value is from the mean.</p>
+<p><span class="math display">\[
+z = \frac{x - \mu}{\sigma}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(x\)</span> is the requested quantity (400 boxes, or 120 cases),</li>
+<li><span class="math inline">\(\mu\)</span> (the Greek letter mu) is the <strong>mean</strong>, the average weekly use over the eight weeks,</li>
+<li><span class="math inline">\(\sigma\)</span> (the Greek letter sigma) is the <strong>standard deviation</strong>, a measure of how much the weekly use moves up and down around the mean,</li>
+<li><span class="math inline">\(z\)</span> is the result: 0 means “exactly normal”, 1 means “one typical swing above normal”, 3 means “three typical swings above normal”.</li>
+</ul>
+<p>For data that moves up and down at random, a value more than 3 standard deviations above the mean happens less than once in 700 weeks. So we use a simple rule: <strong>if <span class="math inline">\(z &gt; 3\)</span>, the request needs a second approval.</strong></p>
+<div id="1d6933cf" class="cell" data-execution_count="19">
+<div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> panic_check(item_id, qty, hist, limit<span class="op">=</span><span class="fl">3.0</span>):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> hist.used.mean()</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> hist.used.std(ddof<span class="op">=</span><span class="dv">1</span>)            <span class="co"># sample standard deviation</span></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> (qty <span class="op">-</span> mu) <span class="op">/</span> sigma</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    essential <span class="op">=</span> p2p.items[item_id].essential</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"item_id"</span>: item_id, <span class="st">"requested"</span>: qty, <span class="st">"mean"</span>: <span class="bu">round</span>(mu, <span class="dv">1</span>),</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">"std_dev"</span>: <span class="bu">round</span>(sigma, <span class="dv">1</span>), <span class="st">"z"</span>: <span class="bu">round</span>(z, <span class="dv">1</span>),</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"second_approval"</span>: <span class="bu">bool</span>(essential <span class="kw">and</span> z <span class="op">&gt;</span> limit)}</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>checks <span class="op">=</span> pd.DataFrame([panic_check(<span class="st">"ITM-20005"</span>, <span class="dv">400</span>, n95_hist),</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>                       panic_check(<span class="st">"ITM-10001"</span>, <span class="dv">120</span>, tissue_hist)])</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>checks</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="19">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">requested</th>
+<th data-quarto-table-cell-role="th">mean</th>
+<th data-quarto-table-cell-role="th">std_dev</th>
+<th data-quarto-table-cell-role="th">z</th>
+<th data-quarto-table-cell-role="th">second_approval</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-20005</td>
+<td>400</td>
+<td>115.0</td>
+<td>47.4</td>
+<td>6.0</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>ITM-10001</td>
+<td>120</td>
+<td>16.5</td>
+<td>1.1</td>
+<td>96.8</td>
+<td>True</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Both requests are flagged, but they are different stories.</p>
+<ul>
+<li><strong>N95s at North Ridge’s ICU.</strong> Use was already rising: from about 70 boxes a week in January to about 200 in early March. The mean is 115 and the swings are large, so <span class="math inline">\(z\)</span> is about 6. The request is far above normal, but the unit’s need is real and growing.</li>
+<li><strong>Toilet tissue at Fresno’s Emergency department.</strong> Use was flat at about 16 or 17 cases a week. The swings are tiny (about one case), so 120 cases gives a huge <span class="math inline">\(z\)</span>, close to 100. Patients did not suddenly use seven times more toilet tissue. This is panic.</li>
+</ul>
+<p>The z-score does not say “no”. It says “a person should look”. The same rule catches a real surge and a panic, and a person with context decides which one it is.</p>
+<p>What would have happened if we had used orders instead of use?</p>
+<div id="81242410" class="cell" data-execution_count="20">
+<div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, h, qty <span class="kw">in</span> [(<span class="st">"N95"</span>, n95_hist, <span class="dv">400</span>), (<span class="st">"Toilet tissue"</span>, tissue_hist, <span class="dv">120</span>)]:</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    z_orders <span class="op">=</span> (qty <span class="op">-</span> h.ordered.mean()) <span class="op">/</span> h.ordered.std(ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;14}</span><span class="ss"> z against orders: </span><span class="sc">{</span>z_orders<span class="sc">:5.1f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>N95            z against orders:   1.3
+Toilet tissue  z against orders:   6.0</code></pre>
+</div>
+</div>
+<p>Against orders, the N95 request scores about 1.3 and passes without a second look. The panic in earlier orders made the normal band so wide that a 400-box request looked ordinary. Toilet tissue still scores about 6, but only because its earlier panic was smaller. A few more weeks of panic orders and it would pass too. This is the bullwhip effect from <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="quarto-xref"><span>Chapter 1</span></a> at work inside one hospital.</p>
+</section>
+<section id="a-picture-of-normal" class="level3" data-number="8.6.3">
+<h3 data-number="8.6.3" class="anchored" data-anchor-id="a-picture-of-normal"><span class="header-section-number">8.6.3</span> A picture of normal</h3>
+<div id="cell-fig-ch08-normal-band" class="cell" data-execution_count="21">
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">4</span>))</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, (title, h, qty, unit) <span class="kw">in</span> <span class="bu">zip</span>(axes, [</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"N95 respirators, North Ridge ICU"</span>, n95_hist, <span class="dv">400</span>, <span class="st">"boxes"</span>),</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"Toilet tissue, Fresno Emergency"</span>, tissue_hist, <span class="dv">120</span>, <span class="st">"cases"</span>)]):</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    mu, sigma <span class="op">=</span> h.used.mean(), h.used.std(ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    ax.fill_between(h.week, <span class="bu">max</span>(<span class="dv">0</span>, mu <span class="op">-</span> <span class="dv">3</span> <span class="op">*</span> sigma), mu <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> sigma, color<span class="op">=</span>TEAL, alpha<span class="op">=</span><span class="fl">0.15</span>,</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>                    label<span class="op">=</span><span class="st">"normal band (mean +/- 3 sd)"</span>)</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>    ax.axhline(mu, color<span class="op">=</span>TEAL, lw<span class="op">=</span><span class="dv">1</span>, ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"mean weekly use"</span>)</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>    ax.plot(h.week, h.used, marker<span class="op">=</span><span class="st">"o"</span>, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"weekly use"</span>)</span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>    ax.plot(h.week, h.ordered, color<span class="op">=</span>GREY, ls<span class="op">=</span><span class="st">":"</span>, label<span class="op">=</span><span class="st">"weekly orders"</span>)</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>    ax.scatter([REQUEST_WEEK], [qty], s<span class="op">=</span><span class="dv">90</span>, color<span class="op">=</span>RED, zorder<span class="op">=</span><span class="dv">3</span>, label<span class="op">=</span><span class="st">"request"</span>)</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>    ax.set_title(title, fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>    ax.set_ylabel(<span class="ss">f"</span><span class="sc">{</span>unit<span class="sc">}</span><span class="ss"> per week"</span>)</span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>    ax.tick_params(axis<span class="op">=</span><span class="st">"x"</span>, rotation<span class="op">=</span><span class="dv">45</span>)</span>
+<span id="cb35-15"><a href="#cb35-15" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].legend(fontsize<span class="op">=</span><span class="dv">8</span>, loc<span class="op">=</span><span class="st">"upper left"</span>)</span>
+<span id="cb35-16"><a href="#cb35-16" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb35-17"><a href="#cb35-17" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-ch08-normal-band" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ch08-normal-band-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch08-requisitions-msr-approvals_files/figure-html/fig-ch08-normal-band-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ch08-normal-band-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;8.1: Weekly use in the eight weeks before March 16, 2020, the normal band (mean plus or minus three standard deviations) and the request. Both requests are far above the band.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The teal band is “normal”. The blue line is real use. The red dot is the request. For N95s, use is climbing toward the top of the band, and the request sits far above it. For toilet tissue, the band is a thin strip and the request is in a different world. The grey dotted line shows the orders, already pulling away from use in both charts.</p>
+</section>
+<section id="the-second-approval" class="level3" data-number="8.6.4">
+<h3 data-number="8.6.4" class="anchored" data-anchor-id="the-second-approval"><span class="header-section-number">8.6.4</span> The second approval</h3>
+<p>The materials management director reviews both requests that morning. For N95s, the need is real, but DC1 must also serve Fresno. The director approves 150 boxes now, close to the unit’s recent weekly use with a small margin. For toilet tissue, the director approves 20 cases, one normal week plus a little extra.</p>
+<div id="1a87cde3" class="cell" data-execution_count="22">
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>approved <span class="op">=</span> {<span class="st">"MSR-70110"</span>: (<span class="st">"ITM-20005"</span>, <span class="dv">150</span>), <span class="st">"MSR-70111"</span>: (<span class="st">"ITM-10001"</span>, <span class="dv">20</span>)}</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>requests <span class="op">=</span> {<span class="st">"MSR-70110"</span>: sac_icu,</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>            <span class="st">"MSR-70111"</span>: MaterialServiceRequest(<span class="st">"MSR-70111"</span>, date(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">16</span>), <span class="st">"D110"</span>, <span class="st">"FRE"</span>,</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>                                                requester<span class="op">=</span><span class="st">"FRE ED charge nurse"</span>)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>                         .add(<span class="st">"ITM-10001"</span>, <span class="dv">120</span>)}</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> msr_id, (item_id, qty) <span class="kw">in</span> approved.items():</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>    orig <span class="op">=</span> requests[msr_id]</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>    issued <span class="op">=</span> MaterialServiceRequest(<span class="ss">f"</span><span class="sc">{</span>msr_id<span class="sc">}</span><span class="ss">-A"</span>, orig.msr_date, orig.department,</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a>                                    orig.to_location, requester<span class="op">=</span>orig.requester).add(item_id, qty)</span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>    p2p.issue(issued)</span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>issued<span class="sc">.</span>msr_id<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>item_id<span class="sc">}</span><span class="ss"> x </span><span class="sc">{</span>qty<span class="sc">}</span><span class="ss"> to </span><span class="sc">{</span>orig<span class="sc">.</span>department<span class="sc">}</span><span class="ss"> at </span><span class="sc">{</span>orig<span class="sc">.</span>to_location<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f" | DC1 has </span><span class="sc">{</span>p2p<span class="sc">.</span>on_hand(item_id)<span class="sc">:,.0f}</span><span class="ss"> left"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>MSR-70110-A: ITM-20005 x 150 to D130 at SAC | DC1 has 120 left
+MSR-70111-A: ITM-10001 x 20 to D110 at FRE | DC1 has 118 left</code></pre>
+</div>
+</div>
+<p>DC1 still has 120 boxes of N95s and 118 cases of toilet tissue for the rest of the network. The approved quantities went out under new MSR numbers that end in <code>-A</code>, so the original request is kept as it was.</p>
+</section>
+<section id="keep-the-request-not-only-the-result" class="level3" data-number="8.6.5">
+<h3 data-number="8.6.5" class="anchored" data-anchor-id="keep-the-request-not-only-the-result"><span class="header-section-number">8.6.5</span> Keep the request, not only the result</h3>
+<p>That last point matters for analytics. If we only kept what was issued, the data would say “North Ridge’s ICU asked for 150 boxes”. The truth is that it asked for 400. The gap between asked and approved is a signal: a large gap across many units is an early sign of a shortage. So a good design stores three numbers for every request line.</p>
+<div id="cf6b1f25" class="cell" data-execution_count="23">
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>request_log <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"msr_id"</span>: m.msr_id, <span class="st">"department"</span>: m.department, <span class="st">"location"</span>: m.to_location,</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>     <span class="st">"item_id"</span>: m.lines[<span class="dv">0</span>].item_id, <span class="st">"asked"</span>: <span class="bu">float</span>(m.lines[<span class="dv">0</span>].qty),</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>     <span class="st">"approved"</span>: approved[m.msr_id][<span class="dv">1</span>],</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>     <span class="st">"z"</span>: checks.loc[checks.item_id <span class="op">==</span> m.lines[<span class="dv">0</span>].item_id, <span class="st">"z"</span>].iloc[<span class="dv">0</span>]}</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> requests.values()])</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>request_log[<span class="st">"cut_pct"</span>] <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> request_log.approved <span class="op">/</span> request_log.asked).<span class="bu">round</span>(<span class="dv">2</span>) <span class="op">*</span> <span class="dv">100</span></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>request_log</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="23">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">msr_id</th>
+<th data-quarto-table-cell-role="th">department</th>
+<th data-quarto-table-cell-role="th">location</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">asked</th>
+<th data-quarto-table-cell-role="th">approved</th>
+<th data-quarto-table-cell-role="th">z</th>
+<th data-quarto-table-cell-role="th">cut_pct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>MSR-70110</td>
+<td>D130</td>
+<td>SAC</td>
+<td>ITM-20005</td>
+<td>400.0</td>
+<td>150</td>
+<td>6.0</td>
+<td>62.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>MSR-70111</td>
+<td>D110</td>
+<td>FRE</td>
+<td>ITM-10001</td>
+<td>120.0</td>
+<td>20</td>
+<td>96.8</td>
+<td>83.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>This is the raw demand the first edition asked us to capture. Part 5 uses tables like this one to predict surges by item and region.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Most MSRs in a large hospital are not typed by a person. Nursing units keep supplies on <strong>PAR carts</strong> and shelves, each with a target level for every item (the PAR level). A scanner or a weekly count compares the shelf with the target, and the system creates the MSR automatically to fill the gap. This <strong>auto-replenishment</strong> can create thousands of MSRs a day. It is fast and it removes typing errors, but it can also copy a panic: if staff take extra boxes “just in case”, the carts empty faster and the system asks DC1 for more. A panic check on automatic MSRs is just as useful as on manual ones. Chapter 15 builds PAR levels and doctor carts, and chapter 16 builds auto-replenishment.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Using a requisition for a stocked item.</strong> It skips DC1’s stock, buys in small amounts at a worse price, and hides the demand from the warehouse.</li>
+<li><strong>Measuring normal with orders.</strong> Orders already contain panic and batching. Use real usage, or issued quantities in a calm period.</li>
+<li><strong>Overwriting the request with the approved quantity.</strong> You lose the raw demand signal. Keep both.</li>
+<li><strong>Charging the expense at receipt for stocked items.</strong> The items are still in the warehouse. The department has not used them yet.</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section id="summary" class="level2" data-number="8.7">
+<h2 data-number="8.7" class="anchored" data-anchor-id="summary"><span class="header-section-number">8.7</span> Summary</h2>
+<ul>
+<li>A <strong>requisition</strong> asks Supply Chain to buy from a supplier. A <strong>material service request</strong> asks the distribution center to send items it already holds. The item master’s <code>stocked</code> flag decides which one to use.</li>
+<li>Requisitions and MSRs hold the <strong>raw demand</strong>: who asked, for what, where and when, before buyers combine, batch or cut it. Purchase orders and vouchers come later and hide that detail.</li>
+<li>A requisition is approved by role. <code>APPROVAL_LIMITS</code> gives a manager $5,000, a director $50,000 and the CFO any amount. Nobody may approve their own requisition. An approver may also reject.</li>
+<li>A requisition posts nothing to the ledger. An MSR posts at <strong>issue</strong>: Dr the item’s expense account (6750, 6760 or 6770) for the receiving department and location, Cr inventory (1220 or 1230) at DC1.</li>
+<li>Items leave stock at <strong>average cost</strong>. An issue does not change the average; a receipt at a new price does.</li>
+<li>If DC1 does not have enough, the issue fails. The missing part can become a <strong>backorder</strong>.</li>
+<li>A <strong>z-score</strong> above 3 against eight weeks of real usage flags a request of an essential item for a second approval. It caught both a real surge (N95s) and a panic (toilet tissue).</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="8.8">
+<h2 data-number="8.8" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">8.8</span> Try it yourself</h2>
+<ol type="1">
+<li>Create a requisition for three transport ventilators (<code>ITM-50002</code>). What is it worth? Use <code>lowest_role</code> to find who must approve it, then approve it with that role.</li>
+<li>Issue an MSR of 25 boxes of large exam gloves (<code>ITM-20002</code>) to Surgery at Fresno. What happens, and why? (Hint: did DC1 ever receive that item?) Stock it with a small PO and try again.</li>
+<li>DC1 receives 200 more boxes of N95s at $36.00. Before you run the code, compute the new average cost by hand. Then issue 20 boxes to Inpatient Nursing at Fresno and check the journal amount.</li>
+<li>Change <code>panic_check</code> so that it uses 12 weeks of history instead of 8, and run it for both opening requests. Does the N95 z-score go up or down? Why?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="8.9">
+<h2 data-number="8.9" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">8.9</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Requisition</td>
+<td>A request to Supply Chain to buy items from a supplier</td>
+</tr>
+<tr class="even">
+<td>Material service request (MSR)</td>
+<td>A request to the distribution center to send items it already holds</td>
+</tr>
+<tr class="odd">
+<td>Internal transfer</td>
+<td>Items moving between our own locations, with no supplier involved</td>
+</tr>
+<tr class="even">
+<td>Raw demand</td>
+<td>What departments asked for, when and where, before anyone changed it</td>
+</tr>
+<tr class="odd">
+<td>Standard cost</td>
+<td>The expected price of an item, kept in the item master</td>
+</tr>
+<tr class="even">
+<td>Approval limit</td>
+<td>The most a role may approve on one requisition</td>
+</tr>
+<tr class="odd">
+<td>Approval matrix</td>
+<td>The rules that say who approves which requests</td>
+</tr>
+<tr class="even">
+<td>Approval routing</td>
+<td>Sending a request straight to the right approver</td>
+</tr>
+<tr class="odd">
+<td>Segregation of duties</td>
+<td>No single person may do every step of a money process alone</td>
+</tr>
+<tr class="even">
+<td>Issue</td>
+<td>Sending stocked items to a department; inventory becomes expense</td>
+</tr>
+<tr class="odd">
+<td>Weighted average cost</td>
+<td>Total value of the stock divided by its quantity</td>
+</tr>
+<tr class="even">
+<td>Backorder</td>
+<td>Quantity asked for but not supplied yet, waiting for new stock</td>
+</tr>
+<tr class="odd">
+<td>Essential item</td>
+<td>An item a hospital cannot run without, flagged in the item master</td>
+</tr>
+<tr class="even">
+<td>Z-score</td>
+<td>How many standard deviations a value is from the mean</td>
+</tr>
+<tr class="odd">
+<td>PAR level</td>
+<td>The target quantity of an item on a unit’s shelf or cart</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part2/ch07-suppliers.html" class="pagination-link" aria-label="Suppliers">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part2/ch09-purchase-orders.html" class="pagination-link" aria-label="Purchase orders">
+        <span class="nav-page-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>1&nbsp; The billion dollar toilet paper – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part1/ch02-first-graph.html" rel="next">
+<link href="../index.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#remember-march-2020" id="toc-remember-march-2020" class="nav-link active" data-scroll-target="#remember-march-2020"><span class="header-section-number">1.1</span> Remember March 2020</a></li>
+  <li><a href="#from-the-first-edition" id="toc-from-the-first-edition" class="nav-link" data-scroll-target="#from-the-first-edition"><span class="header-section-number">1.2</span> From the first edition</a></li>
+  <li><a href="#the-questions-this-book-answers" id="toc-the-questions-this-book-answers" class="nav-link" data-scroll-target="#the-questions-this-book-answers"><span class="header-section-number">1.3</span> The questions this book answers</a></li>
+  <li><a href="#why-the-shelves-went-empty" id="toc-why-the-shelves-went-empty" class="nav-link" data-scroll-target="#why-the-shelves-went-empty"><span class="header-section-number">1.4</span> Why the shelves went empty</a></li>
+  <li><a href="#usage-and-orders-at-cedar-valley-health" id="toc-usage-and-orders-at-cedar-valley-health" class="nav-link" data-scroll-target="#usage-and-orders-at-cedar-valley-health"><span class="header-section-number">1.5</span> Usage and orders at Cedar Valley Health</a></li>
+  <li><a href="#not-every-item-behaves-the-same" id="toc-not-every-item-behaves-the-same" class="nav-link" data-scroll-target="#not-every-item-behaves-the-same"><span class="header-section-number">1.6</span> Not every item behaves the same</a></li>
+  <li><a href="#the-bullwhip-effect" id="toc-the-bullwhip-effect" class="nav-link" data-scroll-target="#the-bullwhip-effect"><span class="header-section-number">1.7</span> The bullwhip effect</a>
+  <ul class="collapse">
+  <li><a href="#measuring-the-bullwhip" id="toc-measuring-the-bullwhip" class="nav-link" data-scroll-target="#measuring-the-bullwhip"><span class="header-section-number">1.7.1</span> Measuring the bullwhip</a></li>
+  <li><a href="#why-it-grows-link-by-link" id="toc-why-it-grows-link-by-link" class="nav-link" data-scroll-target="#why-it-grows-link-by-link"><span class="header-section-number">1.7.2</span> Why it grows link by link</a></li>
+  <li><a href="#a-small-simulation" id="toc-a-small-simulation" class="nav-link" data-scroll-target="#a-small-simulation"><span class="header-section-number">1.7.3</span> A small simulation</a></li>
+  </ul></li>
+  <li><a href="#what-would-have-helped" id="toc-what-would-have-helped" class="nav-link" data-scroll-target="#what-would-have-helped"><span class="header-section-number">1.8</span> What would have helped</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">1.9</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">1.10</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">1.11</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch01" class="quarto-section-identifier"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>In this chapter you will learn:</p>
+<ul>
+<li>why masks, disinfectant and toilet paper ran out in the spring of 2020,</li>
+<li>the difference between what people <strong>use</strong> and what people <strong>order</strong>,</li>
+<li>the <strong>bullwhip effect</strong>, and how to measure it with one number,</li>
+<li>the questions this book answers, and which chapter answers each one.</li>
+</ul>
+<section id="remember-march-2020" class="level2" data-number="1.1">
+<h2 data-number="1.1" class="anchored" data-anchor-id="remember-march-2020"><span class="header-section-number">1.1</span> Remember March 2020</h2>
+<p>Think back to March 2020. Store shelves were empty. There was no hand sanitizer, no disinfecting wipes and no bleach. Many stores limited how many packs of toilet paper each customer could buy. Some people resold toilet paper online at many times its normal price. For a few weeks, toilet paper was sold almost like gold.</p>
+<p>Hospitals had the same problem, but with higher stakes. They ran short of masks, gowns, gloves and disinfectant. Some reused masks that were made for one use only. Planned surgeries were cancelled.</p>
+<p>None of these items was new or rare. A hospital buys gloves and toilet paper every week of every year. Its <strong>ERP</strong> (Enterprise Resource Planning) system keeps a record of every order, every delivery and every invoice. The data was there. The tools to learn from data were there too.</p>
+<p>This book starts with one simple question:</p>
+<blockquote class="blockquote">
+<p>If we had the data and the technology, why did the shelves go empty?</p>
+</blockquote>
+<p>Toilet paper is not the most important item in a hospital. Ventilators, oxygen and medicines matter far more for survival. But toilet paper is the item everybody remembers. It is a symbol of basic cleanliness, and it is a good place to start.</p>
+</section>
+<section id="from-the-first-edition" class="level2" data-number="1.2">
+<h2 data-number="1.2" class="anchored" data-anchor-id="from-the-first-edition"><span class="header-section-number">1.2</span> From the first edition</h2>
+<p>The first edition of this book was written in Julia in 2022. It opened with a real story from its author, a healthcare supply chain consultant. We keep the story here in the author’s own words.</p>
+<div class="callout callout-style-simple callout-tip no-icon callout-titled" title="From the first edition (2022)">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+From the first edition (2022)
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>January 1, 2020</strong></p>
+<p>Search engines, GPS location and cookies are heavenly technologies.</p>
+<p>Jan 1, 2020, 6:00 am. After 200 meters of running, my new year’s resolution came to an end with one conclusion: I need a new pair of shoes.</p>
+<p>Later, I googled it, then decided to visit the outlet mall to look at the latest Nike and Adidas shoes. My family took this opportunity to visit Michael Kors, Coach and Hugo Boss. There was a huge rush in the mall, so I couldn’t decide on any brand.</p>
+<p>By the time I reached home, finding a pair of shoes had been declared a national emergency on my phone, and heavenly technologies came to my rescue. All my social media accounts were flooded with ads from Michael Kors, Coach, Nike and Adidas. And here came New Balance, NOBULL and Salomon shoes.</p>
+<p>I finally ordered a new pair of running shoes and a Coach purse. All items came by express shipping in 3 days, and so did <strong>COVID…</strong></p>
+<p>In January 2020, I learned that a vaccine was coming soon. Washing hands often, using hand sanitizer, keeping 6 feet of physical distance and quarantine were the only treatments available.</p>
+<p>Being a healthcare worker myself, I didn’t panic. At home, I took my research to Google again. I searched everything about the use of azithromycin, dextrorphan, levorphanol, DXM, remdesivir and hydroxychloroquine, the virus DNA, and the impact of the virus on people with pre-diabetic and other pre-existing conditions.</p>
+<p>Meanwhile, most of the hospitals I serve ran out of surgical gloves, hand sanitizer and face coverings. Cleaning supplies, chlorine, peroxide and bleach disappeared from shelves, and toilet paper was sold as gold. Patient visits, health checkups and procedures were cancelled.</p>
+<p>But the technologies on my phone figured out that I had already bought shoes and a purse, and now I needed joggers.</p>
+<p>On the other hand, I was sitting clueless on 35 TB of Rx supply chain data covering a decade.</p>
+<ul>
+<li>Did we not know already that cleaning supplies like toilet paper and hand sanitizer are essentials?</li>
+<li>Why did the entire supply chain inventory replenishment process collapse?</li>
+<li>What will a doctor need in her cart before walking into the operating room?</li>
+<li>Why didn’t we set up an auto-replenishment process based on prediction?</li>
+<li>How can one stop black marketing and overstocking, especially of life-saving essentials?</li>
+<li>Where are my low-inventory items in shipment?</li>
+</ul>
+<p>I spent the last few years figuring out how to bring predictive analytics to the Rx supply chain.</p>
+</div>
+</div>
+<p>The point of the story is the contrast. The same technology that knew, within hours, that a runner needed new shoes could not tell a hospital that it would need ten times more masks next month. The first edition argued that this was not a problem of ability. Retailers already used prediction to sell shoes, because it paid well. Hospitals and their suppliers had not used the same tools for essentials, because the return on that investment looked small until the crisis came.</p>
+</section>
+<section id="the-questions-this-book-answers" class="level2" data-number="1.3">
+<h2 data-number="1.3" class="anchored" data-anchor-id="the-questions-this-book-answers"><span class="header-section-number">1.3</span> The questions this book answers</h2>
+<p>Each question in the story becomes part of this book. We build the system that holds the data, and then we use the data to answer the question.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Question from the first edition</th>
+<th>Where we answer it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Did we know that cleaning supplies are essentials?</td>
+<td><a href="ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a> (item master, essential and critical flags)</td>
+</tr>
+<tr class="even">
+<td>Why did the replenishment process collapse?</td>
+<td>This chapter (the bullwhip effect), chapters 15 and 16</td>
+</tr>
+<tr class="odd">
+<td>What will a doctor need on the cart before surgery?</td>
+<td>Chapter 15 (par levels and doctor carts), chapter 24 (items bought together)</td>
+</tr>
+<tr class="even">
+<td>Why was there no auto-replenishment based on prediction?</td>
+<td>Chapter 16 (auto-replenishment), chapter 23 (predicting surges)</td>
+</tr>
+<tr class="odd">
+<td>How can we stop overstocking and black marketing of essentials?</td>
+<td>Chapters 8 and 19 (approvals, spend analytics), chapter 29 (duplicate invoices)</td>
+</tr>
+<tr class="even">
+<td>Where are my low-inventory items in shipment?</td>
+<td>Chapter 20 (delays and the procurement pipeline), chapters 25 and 27 (late deliveries, lead times)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="why-the-shelves-went-empty" class="level2" data-number="1.4">
+<h2 data-number="1.4" class="anchored" data-anchor-id="why-the-shelves-went-empty"><span class="header-section-number">1.4</span> Why the shelves went empty</h2>
+<p>Many things went wrong at the same time. Here are the main ones, in plain words.</p>
+<ol type="1">
+<li><strong>Demand moved.</strong> People stayed home. Offices, schools and restaurants used less toilet paper. Homes used much more. Factories that made large rolls for offices could not quickly switch to small rolls for homes. The total need changed a little. <em>Where</em> it was needed changed a lot.</li>
+<li><strong>Usage really went up for some items.</strong> Hospitals truly needed many more masks, gowns, gloves and disinfectant. A nurse who used one mask a day now used several.</li>
+<li><strong>People ordered more than they used.</strong> When people fear a shortage, they buy extra “just in case”. This is called <strong>panic buying</strong> or <strong>hoarding</strong>. Departments inside a hospital did the same thing with their storerooms.</li>
+<li><strong>Small stocks.</strong> Many organizations kept very little stock to save money. This is called <strong>just-in-time</strong> inventory. It works well when nothing changes. It fails fast when demand jumps.</li>
+<li><strong>One supplier, far away.</strong> Many items came from one supplier, often in another country. When that supplier or its port stopped, there was no second source.</li>
+<li><strong>Poor visibility.</strong> The same item often had several item numbers in the ERP. Nobody could see the total demand for “exam gloves” across all hospitals and clinics.</li>
+</ol>
+<p>Points 2 and 3 look the same in a report, because both show up as more orders. But they are very different. Point 2 is real need. Point 3 is fear. To manage a shortage, you must tell them apart. That is our first piece of code.</p>
+</section>
+<section id="usage-and-orders-at-cedar-valley-health" class="level2" data-number="1.5">
+<h2 data-number="1.5" class="anchored" data-anchor-id="usage-and-orders-at-cedar-valley-health"><span class="header-section-number">1.5</span> Usage and orders at Cedar Valley Health</h2>
+<p>Our sample company is <strong>Cedar Valley Health</strong>, a hospital network in California’s Central Valley. It has two hospitals, two outpatient clinics and one central distribution center.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health is not a real organization. We generate its weekly numbers with Python so they look like the supply data of a real hospital group from 2019 to 2022. Usage is a little higher in winter. It jumps during each COVID-19 wave: a lot for masks and disinfectant, only a little for toilet paper. Orders follow usage, plus a short burst of panic buying in March 2020. Real ERP data has the same shape, so the same code works on real data.</p>
+</div>
+</div>
+<p>The function <code>weekly_usage_and_orders()</code> returns, for one item, the units used and the units ordered in every week. Let us look at toilet tissue, item <code>ITM-10001</code>. Cedar Valley Health uses about 420 cases in a normal week.</p>
+<div id="ab5d7df2" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> weekly_usage_and_orders, item_master</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>tp <span class="op">=</span> weekly_usage_and_orders(<span class="st">"ITM-10001"</span>, base_per_week<span class="op">=</span><span class="dv">420</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>tp.head()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">week</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">used</th>
+<th data-quarto-table-cell-role="th">ordered</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>2019-01-07</td>
+<td>ITM-10001</td>
+<td>446</td>
+<td>458</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>2019-01-14</td>
+<td>ITM-10001</td>
+<td>475</td>
+<td>471</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>2019-01-21</td>
+<td>ITM-10001</td>
+<td>472</td>
+<td>496</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>2019-01-28</td>
+<td>ITM-10001</td>
+<td>433</td>
+<td>401</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>2019-02-04</td>
+<td>ITM-10001</td>
+<td>437</td>
+<td>465</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Each row is one week. <code>used</code> is the number of cases taken from the storerooms and put in bathrooms. <code>ordered</code> is the number of cases the departments asked for. In a normal week the two numbers are close.</p>
+<div id="cell-fig-tp-used-ordered" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>ax.plot(tp.week, tp.ordered, color<span class="op">=</span>AMBER, lw<span class="op">=</span><span class="fl">1.6</span>, label<span class="op">=</span><span class="st">"Cases ordered"</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>ax.plot(tp.week, tp.used, color<span class="op">=</span>BLUE, lw<span class="op">=</span><span class="fl">1.8</span>, label<span class="op">=</span><span class="st">"Cases used"</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>ax.axvspan(pd.Timestamp(<span class="st">"2020-03-02"</span>), pd.Timestamp(<span class="st">"2020-04-13"</span>), color<span class="op">=</span>RED, alpha<span class="op">=</span><span class="fl">0.08</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>ax.annotate(<span class="st">"Panic buying,</span><span class="ch">\n</span><span class="st">March 2020"</span>, xy<span class="op">=</span>(pd.Timestamp(<span class="st">"2020-03-16"</span>), tp.ordered.<span class="bu">max</span>()),</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>            xytext<span class="op">=</span>(pd.Timestamp(<span class="st">"2020-09-01"</span>), tp.ordered.<span class="bu">max</span>() <span class="op">*</span> <span class="fl">0.95</span>),</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>            arrowprops<span class="op">=</span><span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-&gt;"</span>, color<span class="op">=</span>GREY), color<span class="op">=</span>NAVY)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Toilet tissue: used vs ordered"</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Week"</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Cases per week"</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-tp-used-ordered" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tp-used-ordered-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch01-billion-dollar-toilet-paper_files/figure-html/fig-tp-used-ordered-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tp-used-ordered-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.1: Toilet tissue at Cedar Valley Health: cases used and cases ordered each week (sample data).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The blue line, real usage, hardly moves. The amber line, orders, more than doubles for a few weeks in March 2020. The hospital did not use more toilet paper. It <em>ordered</em> more toilet paper.</p>
+<p>Let us put numbers on it. We compare the four peak weeks with the same four weeks one year earlier.</p>
+<div id="a9dd25a2" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>tp_w <span class="op">=</span> tp.set_index(<span class="st">"week"</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>peak <span class="op">=</span> tp_w.loc[<span class="st">"2020-03-02"</span>:<span class="st">"2020-03-30"</span>, [<span class="st">"used"</span>, <span class="st">"ordered"</span>]].<span class="bu">sum</span>()</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>year_before <span class="op">=</span> tp_w.loc[<span class="st">"2019-03-04"</span>:<span class="st">"2019-04-01"</span>, [<span class="st">"used"</span>, <span class="st">"ordered"</span>]].<span class="bu">sum</span>()</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>compare <span class="op">=</span> pd.DataFrame({<span class="st">"March 2019"</span>: year_before, <span class="st">"March 2020"</span>: peak})</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>compare[<span class="st">"change %"</span>] <span class="op">=</span> (compare[<span class="st">"March 2020"</span>] <span class="op">/</span> compare[<span class="st">"March 2019"</span>] <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> <span class="dv">100</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>compare.<span class="bu">round</span>(<span class="dv">1</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="3">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">March 2019</th>
+<th data-quarto-table-cell-role="th">March 2020</th>
+<th data-quarto-table-cell-role="th">change %</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">used</td>
+<td>2182</td>
+<td>2409</td>
+<td>10.4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ordered</td>
+<td>2263</td>
+<td>7476</td>
+<td>230.4</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Usage went up by a few percent. Orders went up by much more. The difference between the two is the panic.</p>
+</section>
+<section id="not-every-item-behaves-the-same" class="level2" data-number="1.6">
+<h2 data-number="1.6" class="anchored" data-anchor-id="not-every-item-behaves-the-same"><span class="header-section-number">1.6</span> Not every item behaves the same</h2>
+<p>Toilet paper is the famous example, but it is not the item with the biggest real jump. Let us look at one item from each category. The second argument is the normal weekly usage.</p>
+<div id="6700a3cd" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>watch <span class="op">=</span> {</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-10001"</span>: <span class="dv">420</span>,    <span class="co"># toilet tissue, cases</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-10008"</span>: <span class="dv">900</span>,    <span class="co"># hand sanitizer, 1 liter</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-20005"</span>: <span class="dv">300</span>,    <span class="co"># N95 respirators, boxes of 20</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-20001"</span>: <span class="dv">2500</span>,   <span class="co"># exam gloves, boxes of 100</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-30001"</span>: <span class="dv">400</span>,    <span class="co"># syringes, boxes of 100</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-40001"</span>: <span class="dv">80</span>,     <span class="co"># oxygen masks, cases</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-60003"</span>: <span class="dv">40</span>,     <span class="co"># dexamethasone, boxes</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> {it.item_id: it.description <span class="cf">for</span> it <span class="kw">in</span> item_master()}</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>category <span class="op">=</span> {it.item_id: it.category <span class="cf">for</span> it <span class="kw">in</span> item_master()}</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> item_id, base <span class="kw">in</span> watch.items():</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> weekly_usage_and_orders(item_id, base).set_index(<span class="st">"week"</span>)</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    y2019 <span class="op">=</span> w.loc[<span class="st">"2019"</span>].<span class="bu">sum</span>()</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    y2020 <span class="op">=</span> w.loc[<span class="st">"2020"</span>].<span class="bu">sum</span>()</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    rows.append({<span class="st">"item"</span>: names[item_id], <span class="st">"category"</span>: category[item_id],</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"used %"</span>: (y2020.used <span class="op">/</span> y2019.used <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> <span class="dv">100</span>,</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"ordered %"</span>: (y2020.ordered <span class="op">/</span> y2019.ordered <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> <span class="dv">100</span>})</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>change <span class="op">=</span> pd.DataFrame(rows).set_index(<span class="st">"item"</span>).<span class="bu">round</span>(<span class="dv">1</span>)</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>change</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">category</th>
+<th data-quarto-table-cell-role="th">used %</th>
+<th data-quarto-table-cell-role="th">ordered %</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">item</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Toilet tissue, 2-ply, 96 rolls</td>
+<td>Paper and Janitorial</td>
+<td>5.8</td>
+<td>34.5</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Hand sanitizer, 1 liter pump</td>
+<td>Cleaning and Disinfecting</td>
+<td>66.0</td>
+<td>121.8</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">N95 respirators, 20</td>
+<td>PPE</td>
+<td>114.7</td>
+<td>178.4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Exam gloves, nitrile, medium, 100</td>
+<td>PPE</td>
+<td>114.7</td>
+<td>178.5</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Syringe 3 mL with needle, 100</td>
+<td>Medical-Surgical</td>
+<td>10.7</td>
+<td>18.8</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Oxygen masks, adult, 50</td>
+<td>Respiratory</td>
+<td>82.3</td>
+<td>119.5</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Dexamethasone 4 mg/mL vials, 25</td>
+<td>Pharmacy</td>
+<td>20.3</td>
+<td>31.7</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-category-change" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">4.2</span>))</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> np.arange(<span class="bu">len</span>(change))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>ax.barh(y <span class="op">+</span> <span class="fl">0.2</span>, change[<span class="st">"used %"</span>], height<span class="op">=</span><span class="fl">0.4</span>, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"Used"</span>)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>ax.barh(y <span class="op">-</span> <span class="fl">0.2</span>, change[<span class="st">"ordered %"</span>], height<span class="op">=</span><span class="fl">0.4</span>, color<span class="op">=</span>AMBER, label<span class="op">=</span><span class="st">"Ordered"</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>ax.set_yticks(y, [n[:<span class="dv">32</span>] <span class="cf">for</span> n <span class="kw">in</span> change.index])</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>ax.invert_yaxis()</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Change from 2019 to 2020 (%)"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Real need vs fear, by item"</span>)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-category-change" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-category-change-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch01-billion-dollar-toilet-paper_files/figure-html/fig-category-change-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-category-change-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.2: Change from 2019 to 2020 in units used and units ordered, one item per category (sample data).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Three patterns appear:</p>
+<ul>
+<li><strong>N95 respirators and hand sanitizer:</strong> both usage and orders went up a lot. This was real need. A good system should have seen the waves coming and bought early.</li>
+<li><strong>Toilet tissue:</strong> usage barely changed, but orders jumped. This was fear. A good system should have <em>limited</em> orders, not followed them.</li>
+<li><strong>Syringes:</strong> small changes. Business as usual, until the vaccines arrived in 2021.</li>
+</ul>
+<p>A buyer who only looks at orders cannot tell these patterns apart. A buyer who also looks at usage can. This is why, in this book, we keep both: what was asked for and what was really used.</p>
+</section>
+<section id="the-bullwhip-effect" class="level2" data-number="1.7">
+<h2 data-number="1.7" class="anchored" data-anchor-id="the-bullwhip-effect"><span class="header-section-number">1.7</span> The bullwhip effect</h2>
+<p>There is one more reason why orders swing more than usage. It happens even when nobody panics.</p>
+<p>Picture a chain of five links:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    P["Patients and staff use supplies"] --&gt; W["Ward storeroom orders"]
+    W --&gt; D["Distribution center orders"]
+    D --&gt; S["Distributor orders"]
+    S --&gt; M["Manufacturer plans production"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Each link sees only the orders of the link before it. When the ward uses a little more one week, it orders a little more, plus some extra to refill its safety stock. The distribution center sees that bigger order. It thinks demand is growing, so it orders even more, plus its own safety stock. Each link makes the swing bigger. By the time the order reaches the manufacturer, a small change in real use looks like a huge change.</p>
+<p>This is called the <strong>bullwhip effect</strong>. When you flick a whip, a small move of your hand becomes a big move at the far end.</p>
+<section id="measuring-the-bullwhip" class="level3" data-number="1.7.1">
+<h3 data-number="1.7.1" class="anchored" data-anchor-id="measuring-the-bullwhip"><span class="header-section-number">1.7.1</span> Measuring the bullwhip</h3>
+<p>We measure the bullwhip with one number: how much more the orders vary than the real demand.</p>
+<p><span class="math display">\[
+\text{BWE} = \frac{\operatorname{Var}(q)}{\operatorname{Var}(d)}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(q\)</span> is the number of units ordered in each period,</li>
+<li><span class="math inline">\(d\)</span> is the number of units really used (demand) in each period,</li>
+<li><span class="math inline">\(\operatorname{Var}\)</span> is the <strong>variance</strong>: the average squared distance from the mean. A bigger variance means bigger swings.</li>
+</ul>
+<p>If <span class="math inline">\(\text{BWE} = 1\)</span>, orders swing exactly as much as use. If <span class="math inline">\(\text{BWE} &gt; 1\)</span>, the link makes the swings bigger. Here is the same formula in Python:</p>
+<div id="7aee1ec1" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bullwhip(ordered, used):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Bullwhip ratio: variance of orders divided by variance of real use."""</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.var(ordered, ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> np.var(used, ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Toilet tissue, all weeks:     </span><span class="sc">{</span>bullwhip(tp.ordered, tp.used)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>spring <span class="op">=</span> tp_w.loc[<span class="st">"2020-02-01"</span>:<span class="st">"2020-06-30"</span>]</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Toilet tissue, spring 2020:   </span><span class="sc">{</span>bullwhip(spring.ordered, spring.used)<span class="sc">:.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Toilet tissue, all weeks:     26.00
+Toilet tissue, spring 2020:   219.97</code></pre>
+</div>
+</div>
+<p>Over four years the ratio for toilet tissue is above 1, and in the spring of 2020 it is much higher.</p>
+</section>
+<section id="why-it-grows-link-by-link" class="level3" data-number="1.7.2">
+<h3 data-number="1.7.2" class="anchored" data-anchor-id="why-it-grows-link-by-link"><span class="header-section-number">1.7.2</span> Why it grows link by link</h3>
+<p>Researchers have shown how big the effect must be, even for a careful link with no panic. Suppose every link forecasts demand with a <strong>moving average</strong> of the last <span class="math inline">\(p\)</span> weeks, and waits <span class="math inline">\(L\)</span> weeks for each delivery (the <strong>lead time</strong>). Then, at each link,</p>
+<p><span class="math display">\[
+\frac{\operatorname{Var}(q)}{\operatorname{Var}(d)} \ \ge\ 1 + \frac{2L}{p} + \frac{2L^2}{p^2}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(L\)</span> is the lead time in weeks,</li>
+<li><span class="math inline">\(p\)</span> is the number of past weeks in the moving average.</li>
+</ul>
+<p>This result comes from a well-known 2000 study by Chen, Drezner, Ryan and Simchi-Levi. Two lessons follow:</p>
+<ul>
+<li><strong>Longer lead times make the whip worse.</strong> Supplies shipped from far away have long lead times.</li>
+<li><strong>Short memories make the whip worse.</strong> A forecast that looks at only the last two weeks reacts to every bump.</li>
+</ul>
+<div id="e47861bb" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bullwhip_lower_bound(L, p):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">1</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> L <span class="op">/</span> p <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> L<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> p<span class="op">**</span><span class="dv">2</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> L <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">8</span>):</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"lead time </span><span class="sc">{</span>L<span class="sc">}</span><span class="ss"> weeks, 4-week average: ratio &gt;= </span><span class="sc">{</span>bullwhip_lower_bound(L, <span class="dv">4</span>)<span class="sc">:.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>lead time 1 weeks, 4-week average: ratio &gt;= 1.62
+lead time 2 weeks, 4-week average: ratio &gt;= 2.50
+lead time 4 weeks, 4-week average: ratio &gt;= 5.00
+lead time 8 weeks, 4-week average: ratio &gt;= 13.00</code></pre>
+</div>
+</div>
+</section>
+<section id="a-small-simulation" class="level3" data-number="1.7.3">
+<h3 data-number="1.7.3" class="anchored" data-anchor-id="a-small-simulation"><span class="header-section-number">1.7.3</span> A small simulation</h3>
+<p>Let us watch the whip in action. We take the real weekly usage of toilet tissue and pass it up a chain of four links. Each link uses the same simple rule: order what was just asked for, plus enough to cover the change in the forecast over the lead time. This rule is called an <strong>order-up-to policy</strong>.</p>
+<p><span class="math display">\[
+q_t = d_t + (L + 1)\,\big(F_t - F_{t-1}\big)
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(q_t\)</span> is what the link orders in week <span class="math inline">\(t\)</span>,</li>
+<li><span class="math inline">\(d_t\)</span> is what the link was asked for in week <span class="math inline">\(t\)</span>,</li>
+<li><span class="math inline">\(F_t\)</span> is the link’s forecast in week <span class="math inline">\(t\)</span> (a moving average of the last <span class="math inline">\(p\)</span> weeks of <span class="math inline">\(d\)</span>),</li>
+<li><span class="math inline">\(L\)</span> is the lead time in weeks.</li>
+</ul>
+<div id="bc78f18c" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pass_up(demand, L<span class="op">=</span><span class="dv">2</span>, p<span class="op">=</span><span class="dv">4</span>):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One link of the chain: turn the demand it sees into the orders it places."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> pd.Series(demand, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    forecast <span class="op">=</span> d.rolling(p, min_periods<span class="op">=</span><span class="dv">1</span>).mean()</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    orders <span class="op">=</span> d <span class="op">+</span> (L <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> forecast.diff().fillna(<span class="dv">0</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> orders.clip(lower<span class="op">=</span><span class="dv">0</span>)     <span class="co"># nobody can order less than zero</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>chain <span class="op">=</span> {<span class="st">"Patients use"</span>: tp.used.astype(<span class="bu">float</span>)}</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>links <span class="op">=</span> [<span class="st">"Ward orders"</span>, <span class="st">"Distribution center orders"</span>, <span class="st">"Distributor orders"</span>, <span class="st">"Manufacturer sees"</span>]</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>current <span class="op">=</span> tp.used.astype(<span class="bu">float</span>)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name <span class="kw">in</span> links:</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    current <span class="op">=</span> pass_up(current)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>    chain[name] <span class="op">=</span> current</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>ratios <span class="op">=</span> {name: bullwhip(series, tp.used) <span class="cf">for</span> name, series <span class="kw">in</span> chain.items()}</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>pd.Series(ratios, name<span class="op">=</span><span class="st">"bullwhip ratio"</span>).<span class="bu">round</span>(<span class="dv">2</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="8">
+<pre><code>Patients use                    1.00
+Ward orders                     2.12
+Distribution center orders      6.56
+Distributor orders             27.14
+Manufacturer sees             103.01
+Name: bullwhip ratio, dtype: float64</code></pre>
+</div>
+</div>
+<p>The ratio grows at every link, even though nobody panics in this simulation. Real use is the same in every row. Only the rule for placing orders creates the swings.</p>
+<div id="cell-fig-bullwhip-chain" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>colors <span class="op">=</span> [BLUE, TEAL, AMBER, RED, NAVY]</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>window <span class="op">=</span> <span class="bu">slice</span>(<span class="dv">60</span>, <span class="dv">90</span>)      <span class="co"># 30 weeks, from March 2020</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (name, series), c <span class="kw">in</span> <span class="bu">zip</span>(chain.items(), colors):</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    ax.plot(tp.week.iloc[window], series.iloc[window], color<span class="op">=</span>c, lw<span class="op">=</span><span class="fl">1.6</span>, label<span class="op">=</span>name)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Each link makes the swing bigger"</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Week"</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Cases per week"</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>ax.legend(fontsize<span class="op">=</span><span class="dv">9</span>, loc<span class="op">=</span><span class="st">"upper left"</span>)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-bullwhip-chain" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-bullwhip-chain-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch01-billion-dollar-toilet-paper_files/figure-html/fig-bullwhip-chain-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bullwhip-chain-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.3: The bullwhip effect: the same toilet tissue usage, passed up four links of the supply chain, March to September 2020 (simulation on sample data).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Now add panic buying on top, a long lead time from a supplier overseas, and a factory that cannot switch quickly between roll sizes. That is the spring of 2020.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Planning from orders instead of usage.</strong> Orders include fear and bullwhip. Plan from what was really used.</li>
+<li><strong>Reading a shortage as a demand forecast.</strong> When an item is out of stock, recorded sales or issues are low, but the real need is high. The data hides the demand you could not fill.</li>
+<li><strong>Treating every item the same.</strong> Toilet paper, masks and ventilators need different rules. <a href="ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a> adds “essential” and “critical” flags to the item master for this reason.</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section id="what-would-have-helped" class="level2" data-number="1.8">
+<h2 data-number="1.8" class="anchored" data-anchor-id="what-would-have-helped"><span class="header-section-number">1.8</span> What would have helped</h2>
+<p>Here is what a well-built procure to pay system can do. Each idea is a part of this book.</p>
+<ul>
+<li><strong>One clean item master,</strong> so that total demand for an item is visible across all sites (<a href="ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a>).</li>
+<li><strong>Usage data next to order data,</strong> so that fear and real need can be told apart (chapters 8 and 15).</li>
+<li><strong>Approvals and limits</strong> on unusual orders of essential items (chapter 8).</li>
+<li><strong>Par levels and auto-replenishment</strong> that refill storerooms from real usage, not from panic (chapters 15 and 16).</li>
+<li><strong>More than one supplier</strong> for critical items, and a map of who supplies what (<a href="ch02-first-graph.html" class="quarto-xref"><span>Chapter 2</span></a>, chapter 21).</li>
+<li><strong>Predictions</strong> of surges and late deliveries, early enough to act (chapters 23 to 27).</li>
+</ul>
+<p>Prediction alone is not enough. A hospital also needs the boring parts: correct orders, correct receipts and correct payments, all posted to the general ledger. That is why parts 1 and 2 of this book build the procure to pay module first, and parts 4 and 5 analyze its data.</p>
+</section>
+<section id="summary" class="level2" data-number="1.9">
+<h2 data-number="1.9" class="anchored" data-anchor-id="summary"><span class="header-section-number">1.9</span> Summary</h2>
+<ul>
+<li>In 2020, essentials ran out even though hospitals had years of data about them.</li>
+<li><strong>Usage</strong> is what was really used. <strong>Orders</strong> are what was asked for. In a crisis, orders include fear.</li>
+<li>Toilet tissue usage hardly changed in our sample data, but orders more than doubled for a few weeks. Masks and sanitizer had a real jump in usage.</li>
+<li>The <strong>bullwhip effect</strong> makes orders swing more and more as they move up the supply chain. We measure it with <span class="math inline">\(\text{BWE} = \operatorname{Var}(q) / \operatorname{Var}(d)\)</span>.</li>
+<li>Long lead times and short forecast windows make the bullwhip worse.</li>
+<li>The rest of the book builds the system that collects the right data and then uses it to see, predict and prevent shortages.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="1.10">
+<h2 data-number="1.10" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">1.10</span> Try it yourself</h2>
+<ol type="1">
+<li>Run <code>weekly_usage_and_orders("ITM-20006", 150)</code> for isolation gowns. Is the 2020 change mostly real need or mostly fear?</li>
+<li>Change the lead time in <code>pass_up()</code> from 2 weeks to 6 weeks. How much bigger is the bullwhip ratio at the manufacturer?</li>
+<li>Change the moving average window <code>p</code> from 4 to 12 weeks. Does a longer memory calm the whip down?</li>
+<li>Compute the bullwhip ratio for toilet tissue in 2019 only, then in 2020 only. What changed?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="1.11">
+<h2 data-number="1.11" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">1.11</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ERP</td>
+<td>Enterprise Resource Planning: one system for finance, buying, stock, payroll and more</td>
+</tr>
+<tr class="even">
+<td>Usage</td>
+<td>Units really used in a period</td>
+</tr>
+<tr class="odd">
+<td>Orders</td>
+<td>Units asked for in a period</td>
+</tr>
+<tr class="even">
+<td>Panic buying</td>
+<td>Ordering more than you need because you fear a shortage</td>
+</tr>
+<tr class="odd">
+<td>Just-in-time</td>
+<td>Keeping very little stock and receiving supplies just before they are needed</td>
+</tr>
+<tr class="even">
+<td>Lead time</td>
+<td>The time between placing an order and receiving the goods</td>
+</tr>
+<tr class="odd">
+<td>Bullwhip effect</td>
+<td>Orders swing more and more as they move up the supply chain</td>
+</tr>
+<tr class="even">
+<td>Variance</td>
+<td>The average squared distance from the mean; a measure of how much numbers swing</td>
+</tr>
+<tr class="odd">
+<td>Moving average</td>
+<td>The average of the last few periods, used as a simple forecast</td>
+</tr>
+<tr class="even">
+<td>Order-up-to policy</td>
+<td>A rule that orders enough to bring stock back up to a target level</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../index.html" class="pagination-link" aria-label="Preface">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Preface</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part1/ch02-first-graph.html" class="pagination-link" aria-label="How did we get here: a first graph">
+        <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

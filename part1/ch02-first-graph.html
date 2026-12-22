@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>2&nbsp; How did we get here: a first graph – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part1/ch03-procure-to-pay.html" rel="next">
+<link href="../part1/ch01-billion-dollar-toilet-paper.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch02-first-graph.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#a-playful-start" id="toc-a-playful-start" class="nav-link active" data-scroll-target="#a-playful-start"><span class="header-section-number">2.1</span> A playful start</a></li>
+  <li><a href="#what-is-a-graph" id="toc-what-is-a-graph" class="nav-link" data-scroll-target="#what-is-a-graph"><span class="header-section-number">2.2</span> What is a graph?</a></li>
+  <li><a href="#the-toy-data-as-pandas-tables" id="toc-the-toy-data-as-pandas-tables" class="nav-link" data-scroll-target="#the-toy-data-as-pandas-tables"><span class="header-section-number">2.3</span> The toy data as pandas tables</a></li>
+  <li><a href="#building-the-graph" id="toc-building-the-graph" class="nav-link" data-scroll-target="#building-the-graph"><span class="header-section-number">2.4</span> Building the graph</a></li>
+  <li><a href="#two-ways-to-store-a-graph" id="toc-two-ways-to-store-a-graph" class="nav-link" data-scroll-target="#two-ways-to-store-a-graph"><span class="header-section-number">2.5</span> Two ways to store a graph</a>
+  <ul class="collapse">
+  <li><a href="#the-adjacency-list" id="toc-the-adjacency-list" class="nav-link" data-scroll-target="#the-adjacency-list"><span class="header-section-number">2.5.1</span> The adjacency list</a></li>
+  <li><a href="#the-adjacency-matrix" id="toc-the-adjacency-matrix" class="nav-link" data-scroll-target="#the-adjacency-matrix"><span class="header-section-number">2.5.2</span> The adjacency matrix</a></li>
+  <li><a href="#a-quick-undirected-example" id="toc-a-quick-undirected-example" class="nav-link" data-scroll-target="#a-quick-undirected-example"><span class="header-section-number">2.5.3</span> A quick undirected example</a></li>
+  </ul></li>
+  <li><a href="#asking-the-graph-questions" id="toc-asking-the-graph-questions" class="nav-link" data-scroll-target="#asking-the-graph-questions"><span class="header-section-number">2.6</span> Asking the graph questions</a></li>
+  <li><a href="#drawing-the-graph" id="toc-drawing-the-graph" class="nav-link" data-scroll-target="#drawing-the-graph"><span class="header-section-number">2.7</span> Drawing the graph</a></li>
+  <li><a href="#the-bridge-a-supply-chain-is-a-graph" id="toc-the-bridge-a-supply-chain-is-a-graph" class="nav-link" data-scroll-target="#the-bridge-a-supply-chain-is-a-graph"><span class="header-section-number">2.8</span> The bridge: a supply chain is a graph</a>
+  <ul class="collapse">
+  <li><a href="#loading-the-sample-data" id="toc-loading-the-sample-data" class="nav-link" data-scroll-target="#loading-the-sample-data"><span class="header-section-number">2.8.1</span> Loading the sample data</a></li>
+  <li><a href="#building-the-supply-chain-graph" id="toc-building-the-supply-chain-graph" class="nav-link" data-scroll-target="#building-the-supply-chain-graph"><span class="header-section-number">2.8.2</span> Building the supply chain graph</a></li>
+  </ul></li>
+  <li><a href="#which-supplier-would-hurt-us-most" id="toc-which-supplier-would-hurt-us-most" class="nav-link" data-scroll-target="#which-supplier-would-hurt-us-most"><span class="header-section-number">2.9</span> Which supplier would hurt us most?</a>
+  <ul class="collapse">
+  <li><a href="#another-question-how-far-away-are-the-critical-items" id="toc-another-question-how-far-away-are-the-critical-items" class="nav-link" data-scroll-target="#another-question-how-far-away-are-the-critical-items"><span class="header-section-number">2.9.1</span> Another question: how far away are the critical items?</a></li>
+  <li><a href="#what-if-a-supplier-stops" id="toc-what-if-a-supplier-stops" class="nav-link" data-scroll-target="#what-if-a-supplier-stops"><span class="header-section-number">2.9.2</span> What if a supplier stops?</a></li>
+  </ul></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">2.10</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">2.11</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">2.12</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch02-first-graph.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch02" class="quarto-section-identifier"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>What a graph is: vertices (nodes), edges, and attributes on both.</li>
+<li>The difference between directed and undirected edges.</li>
+<li>Two ways to store a graph: the adjacency list and the adjacency matrix.</li>
+<li>How to build and query a graph with <code>networkx</code> from small pandas tables.</li>
+<li>How a real supply chain is also a graph, and how to find the supplier that would hurt Cedar Valley Health most if it stopped shipping.</li>
+</ul>
+<section id="a-playful-start" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="a-playful-start"><span class="header-section-number">2.1</span> A playful start</h2>
+<p>The first edition of this book started with a playful graph. It did not start with purchase orders or invoices. It started with the planet Earth.</p>
+<p>The story went like this. Earth gives food to many <strong>species</strong> (kinds of living things). Most species follow the same simple cycle: they eat, they drink and they sleep. When something breaks that cycle, some species survive and some do not. Dinosaurs and mammoths did not survive. Cockroaches did. They lived before the dinosaurs, and they are still here. The first edition gave them a funny secret: “eat less, drink more, sleep less and run all day.”</p>
+<p>Then the story turned to one more species: humans. Humans also eat, drink and sleep. But humans need more than food. The graph showed that humans need toilet paper and cleaning supplies as much as they need morphine or oxygen. That was the point of the joke. An item that looks boring can be just as <strong>essential</strong> (needed to keep people safe and healthy) as a life-saving drug. In March 2020 the whole world learned this lesson, as <a href="ch01-billion-dollar-toilet-paper.html" class="quarto-xref"><span>Chapter 1</span></a> tells.</p>
+<p>The story is silly on purpose. But it hides a serious tool. The first edition drew it as a picture of dots and arrows, and that picture is called a <strong>graph</strong>. In this chapter we rebuild the playful graph in Python. We use it to learn graph basics. Then we build a second graph from Cedar Valley Health’s real-looking supply data, and ask a serious question with the same tools.</p>
+</section>
+<section id="what-is-a-graph" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="what-is-a-graph"><span class="header-section-number">2.2</span> What is a graph?</h2>
+<p>A <strong>graph</strong> is a set of things and the links between them.</p>
+<ul>
+<li>Each thing is a <strong>vertex</strong>. Most people also say <strong>node</strong>. In this book both words mean the same.</li>
+<li>Each link between two nodes is an <strong>edge</strong>.</li>
+</ul>
+<p>A planet, a species and an item are nodes. “Earth gives food to cockroaches” is an edge. “Humans use toilet paper” is another edge.</p>
+<p>Nodes and edges can carry extra facts. We call these facts <strong>attributes</strong>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 22%">
+<col style="width: 33%">
+<col style="width: 44%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Example</th>
+<th>Attributes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Node</td>
+<td>Cockroach</td>
+<td>type = species, eat = 1, sleep = 1, survived = yes</td>
+</tr>
+<tr class="even">
+<td>Node</td>
+<td>Toilet paper</td>
+<td>type = item, category = Paper, essential = yes</td>
+</tr>
+<tr class="odd">
+<td>Edge</td>
+<td>Cockroach lived on Earth</td>
+<td>since = about 300 million years ago</td>
+</tr>
+<tr class="even">
+<td>Edge</td>
+<td>Human uses Morphine</td>
+<td>(no extra facts)</td>
+</tr>
+</tbody>
+</table>
+<p>An edge can have a direction. A <strong>directed edge</strong> goes from one node to another, like a one-way street. “Earth gives food to humans” is directed. Humans do not give food to Earth. We draw a directed edge as an arrow.</p>
+<p>An <strong>undirected edge</strong> has no direction, like a two-way street. “Humans and birds share a planet” is undirected. If humans share a planet with birds, birds share it with humans. We draw an undirected edge as a plain line.</p>
+<p>A graph with directed edges is a <strong>directed graph</strong>. A graph with undirected edges is an <strong>undirected graph</strong>. Supply chains are almost always directed, because goods flow one way: from a supplier, to a warehouse, to a hospital.</p>
+<p>The diagram below shows the shape of our playful graph. Each box is a type of node. Each arrow is a type of edge.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-toy-schema" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-toy-schema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-toy-schema">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    P["Planet"] -- gives_food --&gt; S["Species"]
+    S -- lived_on --&gt; P
+    S -- uses --&gt; I["Item"]
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-toy-schema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2.1: The shape of the playful graph. Planets feed species, species lived on planets, and humans use items.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="the-toy-data-as-pandas-tables" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="the-toy-data-as-pandas-tables"><span class="header-section-number">2.3</span> The toy data as pandas tables</h2>
+<p>Most business data lives in tables. So we start with tables and turn them into a graph. The first edition loaded CSV files with columns like <code>unit</code>, <code>eat</code>, <code>drink</code> and <code>sleep</code>. We create the same kind of tables in code, so you do not need any files.</p>
+<div id="26edc9d6" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> networkx <span class="im">as</span> nx</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.patches <span class="im">import</span> Patch</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>planets <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"planet"</span>: [<span class="st">"Sun"</span>, <span class="st">"Earth"</span>, <span class="st">"Mars"</span>, <span class="st">"Venus"</span>],</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"water"</span>: [<span class="va">False</span>, <span class="va">True</span>, <span class="va">False</span>, <span class="va">False</span>],</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"breathable_air"</span>: [<span class="va">False</span>, <span class="va">True</span>, <span class="va">False</span>, <span class="va">False</span>],</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>species <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"species"</span>: [<span class="st">"Dinosaur"</span>, <span class="st">"Mammoth"</span>, <span class="st">"Cockroach"</span>, <span class="st">"Birds"</span>, <span class="st">"Human"</span>],</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"eat"</span>:   [<span class="dv">10</span>, <span class="dv">9</span>, <span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">8</span>],</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"drink"</span>: [<span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">4</span>, <span class="dv">7</span>],</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sleep"</span>: [<span class="dv">6</span>, <span class="dv">7</span>, <span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">8</span>],</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">"run"</span>:   [<span class="dv">6</span>, <span class="dv">4</span>, <span class="dv">10</span>, <span class="dv">8</span>, <span class="dv">3</span>],</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"survived"</span>: [<span class="va">False</span>, <span class="va">False</span>, <span class="va">True</span>, <span class="va">True</span>, <span class="va">True</span>],</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>species</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">species</th>
+<th data-quarto-table-cell-role="th">eat</th>
+<th data-quarto-table-cell-role="th">drink</th>
+<th data-quarto-table-cell-role="th">sleep</th>
+<th data-quarto-table-cell-role="th">run</th>
+<th data-quarto-table-cell-role="th">survived</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Dinosaur</td>
+<td>10</td>
+<td>4</td>
+<td>6</td>
+<td>6</td>
+<td>False</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>Mammoth</td>
+<td>9</td>
+<td>4</td>
+<td>7</td>
+<td>4</td>
+<td>False</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>Cockroach</td>
+<td>1</td>
+<td>8</td>
+<td>1</td>
+<td>10</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>Birds</td>
+<td>3</td>
+<td>4</td>
+<td>4</td>
+<td>8</td>
+<td>True</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>Human</td>
+<td>8</td>
+<td>7</td>
+<td>8</td>
+<td>3</td>
+<td>True</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The scores go from 1 (very little) to 10 (very much). They are made up for fun, like in the first edition. Now the items, and the three kinds of edges. Each edge table has a <code>source</code> column and a <code>target</code> column.</p>
+<div id="f82cea5b" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"item"</span>: [<span class="st">"Toilet paper"</span>, <span class="st">"All-purpose cleaner"</span>, <span class="st">"Baking soda"</span>,</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>             <span class="st">"Morphine"</span>, <span class="st">"Oxygen"</span>, <span class="st">"Perfume"</span>],</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"category"</span>: [<span class="st">"Paper"</span>, <span class="st">"Cleaning"</span>, <span class="st">"Cleaning"</span>, <span class="st">"Drug"</span>, <span class="st">"Respiratory"</span>, <span class="st">"Luxury"</span>],</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"essential"</span>: [<span class="va">True</span>, <span class="va">True</span>, <span class="va">True</span>, <span class="va">True</span>, <span class="va">True</span>, <span class="va">False</span>],</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>gives_food <span class="op">=</span> pd.DataFrame({<span class="st">"source"</span>: <span class="st">"Earth"</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>                           <span class="st">"target"</span>: [<span class="st">"Cockroach"</span>, <span class="st">"Birds"</span>, <span class="st">"Human"</span>]})</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>lived_on <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"source"</span>: [<span class="st">"Dinosaur"</span>, <span class="st">"Mammoth"</span>, <span class="st">"Cockroach"</span>, <span class="st">"Birds"</span>, <span class="st">"Human"</span>],</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"target"</span>: <span class="st">"Earth"</span>,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"since_mya"</span>: [<span class="dv">230</span>, <span class="dv">5</span>, <span class="dv">300</span>, <span class="dv">150</span>, <span class="fl">0.3</span>],   <span class="co"># million years ago, rough numbers</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>uses <span class="op">=</span> pd.DataFrame({<span class="st">"source"</span>: <span class="st">"Human"</span>, <span class="st">"target"</span>: items[<span class="st">"item"</span>]})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Notice that Earth gives food only to the species that are still alive. Every species, alive or not, has a <code>lived_on</code> edge to Earth. The column <code>since_mya</code> is an edge attribute: it describes the link, not one node.</p>
+</section>
+<section id="building-the-graph" class="level2" data-number="2.4">
+<h2 data-number="2.4" class="anchored" data-anchor-id="building-the-graph"><span class="header-section-number">2.4</span> Building the graph</h2>
+<p><code>networkx</code> is a Python package for graphs. It keeps the whole graph in memory, which is perfect for learning and for graphs up to a few hundred thousand edges. <code>nx.DiGraph()</code> makes an empty directed graph. We add each node with its attributes, then each edge.</p>
+<div id="aa44c247" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>G <span class="op">=</span> nx.DiGraph()</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> planets.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    G.add_node(row.planet, <span class="bu">type</span><span class="op">=</span><span class="st">"planet"</span>, water<span class="op">=</span>row.water,</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>               breathable_air<span class="op">=</span>row.breathable_air)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> species.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    G.add_node(row.species, <span class="bu">type</span><span class="op">=</span><span class="st">"species"</span>, eat<span class="op">=</span>row.eat, drink<span class="op">=</span>row.drink,</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>               sleep<span class="op">=</span>row.sleep, run<span class="op">=</span>row.run, survived<span class="op">=</span>row.survived)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> items.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    G.add_node(row.item, <span class="bu">type</span><span class="op">=</span><span class="st">"item"</span>, category<span class="op">=</span>row.category,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>               essential<span class="op">=</span>row.essential)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> gives_food.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    G.add_edge(row.source, row.target, rel<span class="op">=</span><span class="st">"gives_food"</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> lived_on.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    G.add_edge(row.source, row.target, rel<span class="op">=</span><span class="st">"lived_on"</span>, since_mya<span class="op">=</span>row.since_mya)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> uses.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    G.add_edge(row.source, row.target, rel<span class="op">=</span><span class="st">"uses"</span>)</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(G.number_of_nodes(), <span class="st">"nodes and"</span>, G.number_of_edges(), <span class="st">"edges"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>15 nodes and 14 edges</code></pre>
+</div>
+</div>
+<p>Each edge has a <code>rel</code> attribute that names the kind of link. This is a common trick. One graph can hold many kinds of edges, and the attribute tells them apart.</p>
+<p>We can read the attributes back. <code>G.nodes[name]</code> gives a node’s attributes as a dict. <code>G.edges[a, b]</code> gives an edge’s attributes.</p>
+<div id="757de50d" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(G.nodes[<span class="st">"Cockroach"</span>])</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(G.edges[<span class="st">"Cockroach"</span>, <span class="st">"Earth"</span>])</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(G.edges[<span class="st">"Earth"</span>, <span class="st">"Human"</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>{'type': 'species', 'eat': 1, 'drink': 8, 'sleep': 1, 'run': 10, 'survived': True}
+{'rel': 'lived_on', 'since_mya': 300.0}
+{'rel': 'gives_food'}</code></pre>
+</div>
+</div>
+</section>
+<section id="two-ways-to-store-a-graph" class="level2" data-number="2.5">
+<h2 data-number="2.5" class="anchored" data-anchor-id="two-ways-to-store-a-graph"><span class="header-section-number">2.5</span> Two ways to store a graph</h2>
+<p>A picture of a graph is nice for people. A computer needs a data structure. There are two classic ones.</p>
+<section id="the-adjacency-list" class="level3" data-number="2.5.1">
+<h3 data-number="2.5.1" class="anchored" data-anchor-id="the-adjacency-list"><span class="header-section-number">2.5.1</span> The adjacency list</h3>
+<p>An <strong>adjacency list</strong> keeps, for each node, the list of nodes it points to. Two nodes are <strong>adjacent</strong> when an edge joins them. The adjacency list is short and fast when most nodes have only a few edges. Real supply chains look like this: one item has one or two suppliers, not thousands.</p>
+<div id="4b08ce99" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>adj_list <span class="op">=</span> nx.to_dict_of_lists(G)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> node <span class="kw">in</span> [<span class="st">"Earth"</span>, <span class="st">"Human"</span>, <span class="st">"Cockroach"</span>, <span class="st">"Mars"</span>]:</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>node<span class="sc">:10}</span><span class="ss"> -&gt; </span><span class="sc">{</span>adj_list[node]<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Earth      -&gt; ['Cockroach', 'Birds', 'Human']
+Human      -&gt; ['Earth', 'Toilet paper', 'All-purpose cleaner', 'Baking soda', 'Morphine', 'Oxygen', 'Perfume']
+Cockroach  -&gt; ['Earth']
+Mars       -&gt; []</code></pre>
+</div>
+</div>
+<p>Mars has an empty list. A node with no edges at all is an <strong>isolated node</strong>. It is still part of the graph.</p>
+</section>
+<section id="the-adjacency-matrix" class="level3" data-number="2.5.2">
+<h3 data-number="2.5.2" class="anchored" data-anchor-id="the-adjacency-matrix"><span class="header-section-number">2.5.2</span> The adjacency matrix</h3>
+<p>An <strong>adjacency matrix</strong> is a square table with one row and one column per node. A cell holds 1 if there is an edge from the row node to the column node, and 0 if not. For a graph with <span class="math inline">\(n\)</span> nodes the matrix <span class="math inline">\(A\)</span> has <span class="math inline">\(n
+\times n\)</span> cells:</p>
+<p><span class="math display">\[
+A_{ij} =
+\begin{cases}
+1 &amp; \text{if there is an edge from node } i \text{ to node } j \\
+0 &amp; \text{otherwise}
+\end{cases}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(A\)</span> is the adjacency matrix.</li>
+<li><span class="math inline">\(i\)</span> is the row number, the node where an edge starts.</li>
+<li><span class="math inline">\(j\)</span> is the column number, the node where an edge ends.</li>
+<li><span class="math inline">\(n\)</span> is the number of nodes.</li>
+</ul>
+<p>For an undirected graph the matrix is symmetric: <span class="math inline">\(A_{ij} = A_{ji}\)</span>.</p>
+<p>The matrix makes it easy to count edges. The <strong>degree</strong> of a node is the number of edges that touch it. In an undirected graph, the degree of node <span class="math inline">\(i\)</span> is the sum of its row:</p>
+<p><span class="math display">\[
+d_i = \sum_{j=1}^{n} A_{ij}
+\]</span></p>
+<p>In a directed graph we count the two directions apart. The <strong>out-degree</strong> counts the arrows that leave a node (the row sum). The <strong>in-degree</strong> counts the arrows that arrive at a node (the column sum):</p>
+<p><span class="math display">\[
+d_i^{\text{out}} = \sum_{j=1}^{n} A_{ij}
+\qquad
+d_j^{\text{in}} = \sum_{i=1}^{n} A_{ij}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(d_i\)</span> is the degree of node <span class="math inline">\(i\)</span>.</li>
+<li><span class="math inline">\(d_i^{\text{out}}\)</span> is the out-degree of node <span class="math inline">\(i\)</span>.</li>
+<li><span class="math inline">\(d_j^{\text{in}}\)</span> is the in-degree of node <span class="math inline">\(j\)</span>.</li>
+<li><span class="math inline">\(\sum\)</span> means “add up”. We add over every row or every column.</li>
+</ul>
+<p>Here is the same in Python. We take a small part of the graph, so the matrix fits on the page. <code>G.subgraph()</code> keeps only the nodes we name and the edges between them.</p>
+<div id="00ad95ba" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>keep <span class="op">=</span> [<span class="st">"Earth"</span>, <span class="st">"Mars"</span>, <span class="st">"Dinosaur"</span>, <span class="st">"Cockroach"</span>, <span class="st">"Human"</span>, <span class="st">"Toilet paper"</span>]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>small <span class="op">=</span> G.subgraph(keep)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>A <span class="op">=</span> nx.to_pandas_adjacency(small, nodelist<span class="op">=</span>keep, dtype<span class="op">=</span><span class="bu">int</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>A</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="6">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Earth</th>
+<th data-quarto-table-cell-role="th">Mars</th>
+<th data-quarto-table-cell-role="th">Dinosaur</th>
+<th data-quarto-table-cell-role="th">Cockroach</th>
+<th data-quarto-table-cell-role="th">Human</th>
+<th data-quarto-table-cell-role="th">Toilet paper</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Earth</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Mars</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Dinosaur</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Cockroach</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Human</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Toilet paper</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Read row <code>Earth</code>: it has a 1 under <code>Cockroach</code> and <code>Human</code>, because Earth gives food to both. Read column <code>Earth</code>: three species point to it, because all three lived on Earth. Now the row sums and column sums, next to what <code>networkx</code> counts by itself.</p>
+<div id="00959f4c" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>degrees <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"out_degree (row sum)"</span>: A.<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">1</span>),</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"in_degree (column sum)"</span>: A.<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"nx out_degree"</span>: pd.Series(<span class="bu">dict</span>(small.out_degree())),</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"nx in_degree"</span>: pd.Series(<span class="bu">dict</span>(small.in_degree())),</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>degrees</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="7">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">out_degree (row sum)</th>
+<th data-quarto-table-cell-role="th">in_degree (column sum)</th>
+<th data-quarto-table-cell-role="th">nx out_degree</th>
+<th data-quarto-table-cell-role="th">nx in_degree</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Cockroach</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Dinosaur</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Earth</td>
+<td>2</td>
+<td>3</td>
+<td>2</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Human</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Mars</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Toilet paper</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The numbers match. Earth has out-degree 2 and in-degree 3 in this small part. Mars has 0 and 0.</p>
+<p>The matrix is simple, but it grows fast. A graph with 10,000 items has 100 million cells, and almost all of them are 0. This is why graph tools store an adjacency list inside, and build a matrix only when you ask.</p>
+</section>
+<section id="a-quick-undirected-example" class="level3" data-number="2.5.3">
+<h3 data-number="2.5.3" class="anchored" data-anchor-id="a-quick-undirected-example"><span class="header-section-number">2.5.3</span> A quick undirected example</h3>
+<p>Not every link has a direction. Let us say two species are linked if they both lived on the same planet. That link goes both ways, so we use <code>nx.Graph()</code>, which is undirected.</p>
+<div id="67d8d897" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>shared <span class="op">=</span> nx.Graph()</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>earth_species <span class="op">=</span> <span class="bu">list</span>(G.predecessors(<span class="st">"Earth"</span>))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, a <span class="kw">in</span> <span class="bu">enumerate</span>(earth_species):</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> b <span class="kw">in</span> earth_species[i <span class="op">+</span> <span class="dv">1</span>:]:</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        shared.add_edge(a, b, rel<span class="op">=</span><span class="st">"shared_planet"</span>)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(shared.has_edge(<span class="st">"Human"</span>, <span class="st">"Birds"</span>), shared.has_edge(<span class="st">"Birds"</span>, <span class="st">"Human"</span>))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">dict</span>(shared.degree()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>True True
+{'Dinosaur': 4, 'Mammoth': 4, 'Cockroach': 4, 'Birds': 4, 'Human': 4}</code></pre>
+</div>
+</div>
+<p>Both checks are <code>True</code>. In an undirected graph the edge works from either end. Each species is linked to the other four, so every degree is 4.</p>
+</section>
+</section>
+<section id="asking-the-graph-questions" class="level2" data-number="2.6">
+<h2 data-number="2.6" class="anchored" data-anchor-id="asking-the-graph-questions"><span class="header-section-number">2.6</span> Asking the graph questions</h2>
+<p>A graph is useful because you can ask it questions that are hard to ask a flat table. In a directed graph, <code>G.successors(n)</code> gives the nodes that <code>n</code> points to. <code>G.predecessors(n)</code> gives the nodes that point to <code>n</code>. The word <strong>neighbors</strong> means the nodes on the other end of a node’s edges.</p>
+<p><strong>Question 1. Whom does Earth feed today?</strong></p>
+<div id="fb0a8a15" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>fed <span class="op">=</span> [n <span class="cf">for</span> n <span class="kw">in</span> G.successors(<span class="st">"Earth"</span>) <span class="cf">if</span> G.edges[<span class="st">"Earth"</span>, n][<span class="st">"rel"</span>] <span class="op">==</span> <span class="st">"gives_food"</span>]</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>lived <span class="op">=</span> <span class="bu">list</span>(G.predecessors(<span class="st">"Earth"</span>))</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Earth feeds:"</span>, fed)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Lived on Earth:"</span>, lived)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Earth feeds: ['Cockroach', 'Birds', 'Human']
+Lived on Earth: ['Dinosaur', 'Mammoth', 'Cockroach', 'Birds', 'Human']</code></pre>
+</div>
+</div>
+<p>Five species lived on Earth. Earth feeds only three of them today. The difference is the set of species that did not survive.</p>
+<p><strong>Question 2. Which items do humans use?</strong></p>
+<div id="380a4bb9" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>human_items <span class="op">=</span> [n <span class="cf">for</span> n <span class="kw">in</span> G.successors(<span class="st">"Human"</span>) <span class="cf">if</span> G.nodes[n][<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"item"</span>]</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>human_items</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="10">
+<pre><code>['Toilet paper',
+ 'All-purpose cleaner',
+ 'Baking soda',
+ 'Morphine',
+ 'Oxygen',
+ 'Perfume']</code></pre>
+</div>
+</div>
+<p><strong>Question 3. Which items are essential?</strong> Here we filter nodes on an attribute, the same way you filter rows of a table.</p>
+<div id="57830519" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>essential <span class="op">=</span> pd.DataFrame(</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    [{<span class="st">"item"</span>: n, <span class="st">"category"</span>: d[<span class="st">"category"</span>]}</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>     <span class="cf">for</span> n, d <span class="kw">in</span> G.nodes(data<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>     <span class="cf">if</span> d[<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"item"</span> <span class="kw">and</span> d[<span class="st">"essential"</span>]]</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>essential</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item</th>
+<th data-quarto-table-cell-role="th">category</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Toilet paper</td>
+<td>Paper</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>All-purpose cleaner</td>
+<td>Cleaning</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>Baking soda</td>
+<td>Cleaning</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>Morphine</td>
+<td>Drug</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>Oxygen</td>
+<td>Respiratory</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Toilet paper, cleaner and baking soda sit in the same list as morphine and oxygen. Only perfume is missing. This is the first edition’s point, in five rows.</p>
+<p><strong>Question 4. How do we get from Earth to toilet paper?</strong> A <strong>path</strong> is a chain of edges from one node to another. A <strong>simple path</strong> never visits the same node twice. <code>nx.shortest_path()</code> finds the path with the fewest edges.</p>
+<div id="a1d7115c" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>path <span class="op">=</span> nx.shortest_path(G, <span class="st">"Earth"</span>, <span class="st">"Toilet paper"</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">" -&gt; "</span>.join(path))</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Edges on the way:"</span>, [G.edges[a, b][<span class="st">"rel"</span>] <span class="cf">for</span> a, b <span class="kw">in</span> <span class="bu">zip</span>(path, path[<span class="dv">1</span>:])])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Earth -&gt; Human -&gt; Toilet paper
+Edges on the way: ['gives_food', 'uses']</code></pre>
+</div>
+</div>
+<p>Earth feeds humans, and humans use toilet paper. Two hops. Ask for a path from Earth to perfume and you get the same shape. Ask for a path from Earth to Mars and <code>networkx</code> raises an error, because no path exists.</p>
+<div id="c34c2d66" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(nx.has_path(G, <span class="st">"Earth"</span>, <span class="st">"Mars"</span>))</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">list</span>(nx.all_simple_paths(G, <span class="st">"Earth"</span>, <span class="st">"Morphine"</span>)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>False
+[['Earth', 'Human', 'Morphine']]</code></pre>
+</div>
+</div>
+<p><strong>Question 5. Who follows the cockroach rule?</strong> The first edition’s joke rule was “eat less, drink more, sleep less and run all day.” We turn it into a score: high drink and run add points, high eat and sleep take points away. This is not biology. It is a toy rule to practise a query on node attributes.</p>
+<div id="4072ea1f" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>rule <span class="op">=</span> pd.DataFrame(</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    [{<span class="st">"species"</span>: n, <span class="st">"score"</span>: d[<span class="st">"drink"</span>] <span class="op">+</span> d[<span class="st">"run"</span>] <span class="op">-</span> d[<span class="st">"eat"</span>] <span class="op">-</span> d[<span class="st">"sleep"</span>],</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>      <span class="st">"survived"</span>: d[<span class="st">"survived"</span>]}</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>     <span class="cf">for</span> n, d <span class="kw">in</span> G.nodes(data<span class="op">=</span><span class="va">True</span>) <span class="cf">if</span> d[<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"species"</span>]</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>).sort_values(<span class="st">"score"</span>, ascending<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>rule</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="14">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">species</th>
+<th data-quarto-table-cell-role="th">score</th>
+<th data-quarto-table-cell-role="th">survived</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>Cockroach</td>
+<td>16</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>Birds</td>
+<td>5</td>
+<td>True</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Dinosaur</td>
+<td>-6</td>
+<td>False</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">4</td>
+<td>Human</td>
+<td>-6</td>
+<td>True</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">1</td>
+<td>Mammoth</td>
+<td>-8</td>
+<td>False</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The cockroach wins by far. Dinosaurs and mammoths score low and did not survive. Humans also score low, yet they survived. Why? The graph gives a hint. Humans are the only species with <code>uses</code> edges. Humans survive because they make and buy supplies. When the supplies stop, humans are in trouble. That is what the rest of this book is about.</p>
+</section>
+<section id="drawing-the-graph" class="level2" data-number="2.7">
+<h2 data-number="2.7" class="anchored" data-anchor-id="drawing-the-graph"><span class="header-section-number">2.7</span> Drawing the graph</h2>
+<p><code>networkx</code> can draw a graph with matplotlib. We place the nodes in three columns, one per type. The small helper <code>layered_pos()</code> gives each node an (x, y) position: x is its column, y is its place in the column. Each node gets a colour by its type. Species that did not survive are grey.</p>
+<div id="cell-fig-toy-graph" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> layered_pos(G):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Put nodes in columns by their 'layer', top to bottom in insertion order."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    pos <span class="op">=</span> {}</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> layer <span class="kw">in</span> {d[<span class="st">"layer"</span>] <span class="cf">for</span> _, d <span class="kw">in</span> G.nodes(data<span class="op">=</span><span class="va">True</span>)}:</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>        col <span class="op">=</span> [n <span class="cf">for</span> n, d <span class="kw">in</span> G.nodes(data<span class="op">=</span><span class="va">True</span>) <span class="cf">if</span> d[<span class="st">"layer"</span>] <span class="op">==</span> layer]</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, n <span class="kw">in</span> <span class="bu">enumerate</span>(col):</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>            pos[n] <span class="op">=</span> (layer, (<span class="bu">len</span>(col) <span class="op">-</span> <span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span> <span class="op">-</span> k)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pos</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>layer <span class="op">=</span> {<span class="st">"planet"</span>: <span class="dv">0</span>, <span class="st">"species"</span>: <span class="dv">1</span>, <span class="st">"item"</span>: <span class="dv">2</span>}</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, d <span class="kw">in</span> G.nodes(data<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    d[<span class="st">"layer"</span>] <span class="op">=</span> layer[d[<span class="st">"type"</span>]]</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>pos <span class="op">=</span> layered_pos(G)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> toy_colour(d):</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> d[<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"planet"</span>:</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> NAVY</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> d[<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"species"</span>:</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> TEAL <span class="cf">if</span> d[<span class="st">"survived"</span>] <span class="cf">else</span> GREY</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> BLUE</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>colours <span class="op">=</span> [toy_colour(d) <span class="cf">for</span> _, d <span class="kw">in</span> G.nodes(data<span class="op">=</span><span class="va">True</span>)]</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">5.5</span>))</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>nx.draw_networkx_nodes(G, pos, node_color<span class="op">=</span>colours, node_size<span class="op">=</span><span class="dv">1400</span>, ax<span class="op">=</span>ax)</span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>nx.draw_networkx_edges(G, pos, ax<span class="op">=</span>ax, edge_color<span class="op">=</span><span class="st">"#9fb3c8"</span>, arrowsize<span class="op">=</span><span class="dv">12</span>,</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>                       node_size<span class="op">=</span><span class="dv">1400</span>, connectionstyle<span class="op">=</span><span class="st">"arc3,rad=0.08"</span>)</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>nx.draw_networkx_labels(G, pos, font_size<span class="op">=</span><span class="fl">7.5</span>, font_color<span class="op">=</span><span class="st">"white"</span>, ax<span class="op">=</span>ax,</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>                        labels<span class="op">=</span>{n: n.replace(<span class="st">" "</span>, <span class="st">"</span><span class="ch">\n</span><span class="st">"</span>).replace(<span class="st">"-"</span>, <span class="st">"-</span><span class="ch">\n</span><span class="st">"</span>) <span class="cf">for</span> n <span class="kw">in</span> G})</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>ax.legend(handles<span class="op">=</span>[Patch(color<span class="op">=</span>c, label<span class="op">=</span>l) <span class="cf">for</span> c, l <span class="kw">in</span></span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>                   [(NAVY, <span class="st">"Planet"</span>), (TEAL, <span class="st">"Species, alive"</span>),</span>
+<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>                    (GREY, <span class="st">"Species, extinct"</span>), (BLUE, <span class="st">"Item"</span>)]],</span>
+<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a>          loc<span class="op">=</span><span class="st">"upper center"</span>, bbox_to_anchor<span class="op">=</span>(<span class="fl">0.5</span>, <span class="fl">0.02</span>), ncol<span class="op">=</span><span class="dv">4</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb23-33"><a href="#cb23-33" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Earth, species and the items humans use"</span>)</span>
+<span id="cb23-34"><a href="#cb23-34" aria-hidden="true" tabindex="-1"></a>ax.axis(<span class="st">"off"</span>)</span>
+<span id="cb23-35"><a href="#cb23-35" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-toy-graph" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-toy-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch02-first-graph_files/figure-html/fig-toy-graph-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-toy-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2.2: The playful graph from the first edition, rebuilt with networkx. Planets are navy, living species teal, extinct species grey, and items blue.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Look at the picture and the queries together. The arrows from Earth go only to the teal nodes. The arrows into Earth come from all five species. Only one species has arrows into the item column. Sun and Mars stand alone with no edges.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="Where the first edition kept its graph">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Where the first edition kept its graph
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The first edition stored this graph in <strong>TigerGraph</strong>, a graph database, and queried it with <strong>GSQL</strong>, TigerGraph’s query language. It needed a cloud server and a login. This book uses <code>networkx</code> for now, so everything runs on your laptop with no server. In chapter 21 we load the supplier and item network into <strong>Neo4j</strong>, a popular graph database, and query it with its own language. The ideas in this chapter (nodes, edges, attributes, neighbors, paths, degree) work the same in every graph tool.</p>
+</div>
+</div>
+</section>
+<section id="the-bridge-a-supply-chain-is-a-graph" class="level2" data-number="2.8">
+<h2 data-number="2.8" class="anchored" data-anchor-id="the-bridge-a-supply-chain-is-a-graph"><span class="header-section-number">2.8</span> The bridge: a supply chain is a graph</h2>
+<p>Now the serious part. A hospital’s supply chain is also a graph.</p>
+<ul>
+<li>Suppliers, items, warehouses and hospitals are nodes.</li>
+<li>“This supplier ships this item” is an edge.</li>
+<li>“This warehouse supplies this hospital” is an edge.</li>
+<li>Goods flow one way, so the edges are directed.</li>
+</ul>
+<p>Cedar Valley Health is the made-up hospital network of this book. It has two hospitals, two clinics and one warehouse. The warehouse is <strong>DC1</strong>, the Central Distribution Center in Fresno. A <strong>distribution center</strong> is a warehouse that receives goods from suppliers and sends them on to the hospitals and clinics. Most items go through DC1. Large equipment, like a ventilator, is not kept on a shelf. The supplier delivers it straight to a hospital.</p>
+<p>Each item also has a <strong>preferred supplier</strong>: the supplier Cedar Valley Health normally buys that item from. Each item belongs to a <strong>category</strong>, like PPE or Pharmacy. Some items are <strong>critical</strong>: a patient can be harmed within hours if they run out. Ventilators, oxygen masks, N95 respirators and IV sets are critical. Every critical item is also essential, but not every essential item is critical. Toilet paper is essential, not critical.</p>
+<p>The diagram shows the shape of the supply chain graph.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-supply-schema" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-supply-schema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-supply-schema">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    ST["State"]
+    SUP["Supplier"] -- located_in --&gt; ST
+    SUP -- supplies --&gt; IT["Item"]
+    IT -- in_category --&gt; CAT["Category"]
+    IT -- stocked_at --&gt; DC["DC1 Central Distribution Center"]
+    DC -- supplies --&gt; SITE["Hospital or clinic"]
+    IT -- delivered_to --&gt; SITE
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-supply-schema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2.3: The shape of Cedar Valley Health’s supply chain graph. Stocked items flow through DC1; equipment goes straight to the hospitals.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<section id="loading-the-sample-data" class="level3" data-number="2.8.1">
+<h3 data-number="2.8.1" class="anchored" data-anchor-id="loading-the-sample-data"><span class="header-section-number">2.8.1</span> Loading the sample data</h3>
+<p>The package <code>erp_p2p</code> comes with sample data for Cedar Valley Health. We need four pieces: the items, the suppliers, the locations and the categories (a column of the item table).</p>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its suppliers are not real. We wrote this item list and supplier list so they look like the supply data of a real hospital group: paper and cleaning goods from a janitorial supplier, PPE from an importer, drugs from a pharmacy wholesaler, ventilators from an equipment company, and some suppliers in other states. Like many hospitals, Cedar Valley Health buys each item from one preferred supplier, and keeps most stock in one central warehouse. Real ERP data has the same shape, so everything you learn here works on real data too.</p>
+</div>
+</div>
+<div id="0c0d814d" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> items_frame, suppliers_frame, LOCATIONS</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>items_df <span class="op">=</span> items_frame()</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>suppliers_df <span class="op">=</span> suppliers_frame()</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(items_df), <span class="st">"items,"</span>, <span class="bu">len</span>(suppliers_df), <span class="st">"suppliers,"</span>, <span class="bu">len</span>(LOCATIONS), <span class="st">"locations"</span>)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>items_df[[<span class="st">"item_id"</span>, <span class="st">"description"</span>, <span class="st">"category"</span>, <span class="st">"essential"</span>,</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>          <span class="st">"critical"</span>, <span class="st">"stocked"</span>, <span class="st">"supplier_id"</span>]].head(<span class="dv">6</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>33 items, 8 suppliers, 5 locations</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="16">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">category</th>
+<th data-quarto-table-cell-role="th">essential</th>
+<th data-quarto-table-cell-role="th">critical</th>
+<th data-quarto-table-cell-role="th">stocked</th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-10001</td>
+<td>Toilet tissue, 2-ply, 96 rolls</td>
+<td>Paper and Janitorial</td>
+<td>True</td>
+<td>False</td>
+<td>True</td>
+<td>SUP-0101</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>ITM-10002</td>
+<td>Paper towels, multifold, 16 packs</td>
+<td>Paper and Janitorial</td>
+<td>True</td>
+<td>False</td>
+<td>True</td>
+<td>SUP-0101</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>ITM-10003</td>
+<td>Facial tissues, 36 boxes</td>
+<td>Paper and Janitorial</td>
+<td>False</td>
+<td>False</td>
+<td>True</td>
+<td>SUP-0101</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>ITM-10004</td>
+<td>Trash bags, 40 gallon, 250 count</td>
+<td>Paper and Janitorial</td>
+<td>True</td>
+<td>False</td>
+<td>True</td>
+<td>SUP-0107</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>ITM-10005</td>
+<td>Hospital disinfectant, 1 gallon</td>
+<td>Cleaning and Disinfecting</td>
+<td>True</td>
+<td>False</td>
+<td>True</td>
+<td>SUP-0107</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>ITM-10006</td>
+<td>Bleach, germicidal, 1 gallon</td>
+<td>Cleaning and Disinfecting</td>
+<td>True</td>
+<td>False</td>
+<td>True</td>
+<td>SUP-0107</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="0de9f075" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>suppliers_df[[<span class="st">"supplier_id"</span>, <span class="st">"name"</span>, <span class="st">"city"</span>, <span class="st">"state"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">city</th>
+<th data-quarto-table-cell-role="th">state</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>Stockton</td>
+<td>CA</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>Fresno</td>
+<td>CA</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>Long Beach</td>
+<td>CA</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>Manchester</td>
+<td>NH</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>Oakland</td>
+<td>CA</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>Reno</td>
+<td>NV</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>SUP-0107</td>
+<td>Clearbrook Cleaning Products</td>
+<td>Portland</td>
+<td>OR</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">7</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>Phoenix</td>
+<td>AZ</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="0a77fbb1" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>LOCATIONS</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="18">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">location</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">city</th>
+<th data-quarto-table-cell-role="th">state</th>
+<th data-quarto-table-cell-role="th">kind</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>FRE</td>
+<td>Cedar Valley Medical Center</td>
+<td>Fresno</td>
+<td>CA</td>
+<td>Hospital, 320 beds</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>SAC</td>
+<td>North Ridge Hospital</td>
+<td>Sacramento</td>
+<td>CA</td>
+<td>Hospital, 180 beds</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>BAK</td>
+<td>Kern Family Clinic</td>
+<td>Bakersfield</td>
+<td>CA</td>
+<td>Outpatient clinic</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>MOD</td>
+<td>Stanislaus Clinic</td>
+<td>Modesto</td>
+<td>CA</td>
+<td>Outpatient clinic</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>DC1</td>
+<td>Central Distribution Center</td>
+<td>Fresno</td>
+<td>CA</td>
+<td>Warehouse</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="building-the-supply-chain-graph" class="level3" data-number="2.8.2">
+<h3 data-number="2.8.2" class="anchored" data-anchor-id="building-the-supply-chain-graph"><span class="header-section-number">2.8.2</span> Building the supply chain graph</h3>
+<p>We build the graph in one function. It follows the shape in <a href="#fig-supply-schema" class="quarto-xref">Figure&nbsp;<span>2.3</span></a>. Hospitals are the locations whose <code>kind</code> starts with “Hospital”. Items that are not stocked go straight to them.</p>
+<div id="649972ed" class="cell" data-execution_count="19">
+<div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> build_supply_graph(items_df, suppliers_df, locations):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> nx.DiGraph()</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> s <span class="kw">in</span> suppliers_df.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>        G.add_node(s.supplier_id, kind<span class="op">=</span><span class="st">"supplier"</span>, name<span class="op">=</span>s.name, state<span class="op">=</span>s.state)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>        G.add_node(s.state, kind<span class="op">=</span><span class="st">"state"</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>        G.add_edge(s.supplier_id, s.state, rel<span class="op">=</span><span class="st">"located_in"</span>)</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> loc <span class="kw">in</span> locations.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        G.add_node(loc.location, kind<span class="op">=</span><span class="st">"site"</span>, name<span class="op">=</span>loc.name, site_kind<span class="op">=</span>loc.kind)</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    sites <span class="op">=</span> locations.loc[locations[<span class="st">"location"</span>] <span class="op">!=</span> <span class="st">"DC1"</span>, <span class="st">"location"</span>]</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    hospitals <span class="op">=</span> locations.loc[locations[<span class="st">"kind"</span>].<span class="bu">str</span>.startswith(<span class="st">"Hospital"</span>), <span class="st">"location"</span>]</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> site <span class="kw">in</span> sites:</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        G.add_edge(<span class="st">"DC1"</span>, site, rel<span class="op">=</span><span class="st">"supplies"</span>)</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> it <span class="kw">in</span> items_df.itertuples(index<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>        G.add_node(it.item_id, kind<span class="op">=</span><span class="st">"item"</span>, description<span class="op">=</span>it.description,</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>                   category<span class="op">=</span>it.category, essential<span class="op">=</span><span class="bu">bool</span>(it.essential),</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>                   critical<span class="op">=</span><span class="bu">bool</span>(it.critical), stocked<span class="op">=</span><span class="bu">bool</span>(it.stocked))</span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>        G.add_node(it.category, kind<span class="op">=</span><span class="st">"category"</span>)</span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>        G.add_edge(it.item_id, it.category, rel<span class="op">=</span><span class="st">"in_category"</span>)</span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>        G.add_edge(it.supplier_id, it.item_id, rel<span class="op">=</span><span class="st">"supplies"</span>)</span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> it.stocked:</span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>            G.add_edge(it.item_id, <span class="st">"DC1"</span>, rel<span class="op">=</span><span class="st">"stocked_at"</span>)</span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> h <span class="kw">in</span> hospitals:</span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>                G.add_edge(it.item_id, h, rel<span class="op">=</span><span class="st">"delivered_to"</span>)</span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> G</span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a>SC <span class="op">=</span> build_supply_graph(items_df, suppliers_df, LOCATIONS)</span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a>pd.Series(<span class="bu">dict</span>(SC.nodes(data<span class="op">=</span><span class="st">"kind"</span>))).value_counts()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="19">
+<pre><code>item        33
+supplier     8
+category     7
+state        5
+site         5
+Name: count, dtype: int64</code></pre>
+</div>
+</div>
+<p>The graph has suppliers, states, items, categories and sites, all in one place. Let us check one path. How does an N95 respirator reach the Kern Family Clinic in Bakersfield?</p>
+<div id="0920bc4d" class="cell" data-execution_count="20">
+<div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>n95 <span class="op">=</span> items_df.loc[items_df[<span class="st">"description"</span>].<span class="bu">str</span>.startswith(<span class="st">"N95"</span>), <span class="st">"item_id"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>supplier <span class="op">=</span> [p <span class="cf">for</span> p <span class="kw">in</span> SC.predecessors(n95) <span class="cf">if</span> SC.nodes[p][<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"supplier"</span>][<span class="dv">0</span>]</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>route <span class="op">=</span> [supplier] <span class="op">+</span> nx.shortest_path(SC, n95, <span class="st">"BAK"</span>)</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">" -&gt; "</span>.join(<span class="ss">f"</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> (</span><span class="sc">{</span>SC<span class="sc">.</span>nodes[n]<span class="sc">.</span>get(<span class="st">'name'</span>, SC.nodes[n].get(<span class="st">'description'</span>))<span class="sc">}</span><span class="ss">)"</span> <span class="cf">for</span> n <span class="kw">in</span> route))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SUP-0105 (Bluewater PPE Imports) -&gt; ITM-20005 (N95 respirators, 20) -&gt; DC1 (Central Distribution Center) -&gt; BAK (Kern Family Clinic)</code></pre>
+</div>
+</div>
+<p>The supplier ships to the item, the item is stocked at DC1, and DC1 supplies the clinic. This is the same kind of query as “Earth to toilet paper” earlier. Only the data changed.</p>
+</section>
+</section>
+<section id="which-supplier-would-hurt-us-most" class="level2" data-number="2.9">
+<h2 data-number="2.9" class="anchored" data-anchor-id="which-supplier-would-hurt-us-most"><span class="header-section-number">2.9</span> Which supplier would hurt us most?</h2>
+<p>Here is the serious question. <strong>Which supplier would hurt Cedar Valley Health most if it stopped shipping?</strong></p>
+<p>There are many ways to measure “hurt”. We start with a simple one. We count how many critical items depend on each supplier. In graph words, this is the out-degree of a supplier node, but counted only over critical items. With the adjacency matrix it is one formula:</p>
+<p><span class="math display">\[
+d_s^{\text{crit}} = \sum_{j=1}^{n} A_{sj} \, c_j
+\]</span></p>
+<ul>
+<li><span class="math inline">\(s\)</span> is a supplier node.</li>
+<li><span class="math inline">\(A_{sj}\)</span> is 1 if supplier <span class="math inline">\(s\)</span> supplies node <span class="math inline">\(j\)</span>, and 0 if not.</li>
+<li><span class="math inline">\(c_j\)</span> is 1 if node <span class="math inline">\(j\)</span> is a critical item, and 0 for every other node.</li>
+<li><span class="math inline">\(d_s^{\text{crit}}\)</span> is the number of critical items that supplier <span class="math inline">\(s\)</span> ships.</li>
+</ul>
+<p>The product <span class="math inline">\(A_{sj} c_j\)</span> is 1 only when both are 1: the supplier ships the node, and the node is a critical item. In Python this is a matrix times a vector.</p>
+<div id="ce0132d8" class="cell" data-execution_count="21">
+<div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>A_sc <span class="op">=</span> nx.to_pandas_adjacency(SC, dtype<span class="op">=</span><span class="bu">int</span>)</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>c <span class="op">=</span> pd.Series({n: <span class="bu">int</span>(SC.nodes[n].get(<span class="st">"critical"</span>, <span class="va">False</span>)) <span class="cf">for</span> n <span class="kw">in</span> A_sc.index})</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>crit_degree <span class="op">=</span> (A_sc <span class="op">@</span> c)[suppliers_df[<span class="st">"supplier_id"</span>]]</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>crit_degree.sort_values(ascending<span class="op">=</span><span class="va">False</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="21">
+<pre><code>SUP-0108    3
+SUP-0105    3
+SUP-0102    2
+SUP-0104    2
+SUP-0106    2
+SUP-0101    0
+SUP-0103    0
+SUP-0107    0
+dtype: int64</code></pre>
+</div>
+</div>
+<p>Two suppliers tie with three critical items each. So we add two more measures to break the tie:</p>
+<ul>
+<li><strong>Other essential items:</strong> essential items that are not critical.</li>
+<li><strong>Sites reached:</strong> how many hospitals and clinics the supplier’s goods reach. <code>nx.descendants(SC, s)</code> gives every node you can reach from <code>s</code> by following arrows. We keep only the four sites.</li>
+</ul>
+<div id="d4f27a89" class="cell" data-execution_count="22">
+<div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>SITES <span class="op">=</span> {<span class="st">"FRE"</span>, <span class="st">"SAC"</span>, <span class="st">"BAK"</span>, <span class="st">"MOD"</span>}</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> s <span class="kw">in</span> suppliers_df[<span class="st">"supplier_id"</span>]:</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    its <span class="op">=</span> [n <span class="cf">for</span> n <span class="kw">in</span> SC.successors(s) <span class="cf">if</span> SC.nodes[n][<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"item"</span>]</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    rows.append({</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">"supplier_id"</span>: s,</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"name"</span>: SC.nodes[s][<span class="st">"name"</span>],</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"critical"</span>: <span class="bu">sum</span>(SC.nodes[i][<span class="st">"critical"</span>] <span class="cf">for</span> i <span class="kw">in</span> its),</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"other_essential"</span>: <span class="bu">sum</span>(SC.nodes[i][<span class="st">"essential"</span>] <span class="kw">and</span> <span class="kw">not</span> SC.nodes[i][<span class="st">"critical"</span>]</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>                               <span class="cf">for</span> i <span class="kw">in</span> its),</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"sites_reached"</span>: <span class="bu">len</span>(nx.descendants(SC, s) <span class="op">&amp;</span> SITES),</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>risk <span class="op">=</span> (pd.DataFrame(rows)</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>        .sort_values([<span class="st">"critical"</span>, <span class="st">"other_essential"</span>, <span class="st">"sites_reached"</span>], ascending<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>        .reset_index(drop<span class="op">=</span><span class="va">True</span>))</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>risk</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="22">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">critical</th>
+<th data-quarto-table-cell-role="th">other_essential</th>
+<th data-quarto-table-cell-role="th">sites_reached</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>3</td>
+<td>2</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>3</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>2</td>
+<td>3</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>2</td>
+<td>1</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>2</td>
+<td>0</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>SUP-0107</td>
+<td>Clearbrook Cleaning Products</td>
+<td>0</td>
+<td>6</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>0</td>
+<td>3</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">7</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>0</td>
+<td>2</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p><strong>Bluewater PPE Imports</strong> comes first. It ships three critical items (surgical masks, N95 respirators and isolation gowns). It also ships two more essential items (exam gloves), and its goods reach all four sites through DC1. Tri-County Biomedical Equipment also ships three critical items, the ventilators and infusion pumps. But those go only to the two hospitals. The chart shows the whole picture.</p>
+<div id="cell-fig-supplier-risk" class="cell" data-execution_count="23">
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>plot <span class="op">=</span> risk.iloc[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">4.5</span>))</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>ax.barh(plot[<span class="st">"name"</span>], plot[<span class="st">"critical"</span>], color<span class="op">=</span>RED, label<span class="op">=</span><span class="st">"Critical items"</span>)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>ax.barh(plot[<span class="st">"name"</span>], plot[<span class="st">"other_essential"</span>], left<span class="op">=</span>plot[<span class="st">"critical"</span>],</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>        color<span class="op">=</span>TEAL, label<span class="op">=</span><span class="st">"Other essential items"</span>)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Number of items that depend on the supplier"</span>)</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Which supplier would hurt Cedar Valley Health most?"</span>)</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>ax.grid(axis<span class="op">=</span><span class="st">"y"</span>, visible<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-supplier-risk" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-supplier-risk-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch02-first-graph_files/figure-html/fig-supplier-risk-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-supplier-risk-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2.4: Critical and other essential items that depend on each supplier. Bluewater PPE Imports carries the most risk for Cedar Valley Health.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Clearbrook Cleaning Products has the longest bar, with six essential items: disinfectant, bleach, wipes, hand sanitizer, soap and trash bags. None of them is critical on its own. But in a pandemic, a hospital without disinfectant and hand sanitizer is in real trouble. A ranking is only as good as the measure behind it. Change the measure and the answer can change.</p>
+<section id="another-question-how-far-away-are-the-critical-items" class="level3" data-number="2.9.1">
+<h3 data-number="2.9.1" class="anchored" data-anchor-id="another-question-how-far-away-are-the-critical-items"><span class="header-section-number">2.9.1</span> Another question: how far away are the critical items?</h3>
+<p>A supplier in another state is often slower to deliver, and it can be hit by a different storm or strike. The question “where do our critical items come from?” is a two-hop walk: item, back to its supplier, then on to the supplier’s state.</p>
+<div id="a26c2ed8" class="cell" data-execution_count="24">
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>crit_rows <span class="op">=</span> []</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, d <span class="kw">in</span> SC.nodes(data<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> d[<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"item"</span> <span class="kw">and</span> d[<span class="st">"critical"</span>]:</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>        sup <span class="op">=</span> <span class="bu">next</span>(p <span class="cf">for</span> p <span class="kw">in</span> SC.predecessors(n) <span class="cf">if</span> SC.nodes[p][<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"supplier"</span>)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>        state <span class="op">=</span> <span class="bu">next</span>(s <span class="cf">for</span> s <span class="kw">in</span> SC.successors(sup) <span class="cf">if</span> SC.nodes[s][<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"state"</span>)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>        crit_rows.append({<span class="st">"item_id"</span>: n, <span class="st">"description"</span>: d[<span class="st">"description"</span>],</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>                          <span class="st">"supplier"</span>: SC.nodes[sup][<span class="st">"name"</span>], <span class="st">"state"</span>: state})</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>crit <span class="op">=</span> pd.DataFrame(crit_rows)</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(crit[<span class="st">"state"</span>].value_counts().to_dict())</span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>crit.head(<span class="dv">4</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>{'CA': 5, 'AZ': 3, 'NH': 2, 'NV': 2}</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="24">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">supplier</th>
+<th data-quarto-table-cell-role="th">state</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-20004</td>
+<td>Surgical masks, ear loop, 50</td>
+<td>Bluewater PPE Imports</td>
+<td>CA</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>ITM-20005</td>
+<td>N95 respirators, 20</td>
+<td>Bluewater PPE Imports</td>
+<td>CA</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>ITM-20006</td>
+<td>Isolation gowns, level 2, 50</td>
+<td>Bluewater PPE Imports</td>
+<td>CA</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>ITM-30003</td>
+<td>IV administration set, 20</td>
+<td>Valley Medical Distributors</td>
+<td>CA</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>More than half of the critical items come from outside California. Oxygen masks come from New Hampshire, on the other side of the country.</p>
+</section>
+<section id="what-if-a-supplier-stops" class="level3" data-number="2.9.2">
+<h3 data-number="2.9.2" class="anchored" data-anchor-id="what-if-a-supplier-stops"><span class="header-section-number">2.9.2</span> What if a supplier stops?</h3>
+<p>Finally, we test the worst case. We copy the graph, remove one supplier, and look for items that no longer have any supplier.</p>
+<div id="f5d738be" class="cell" data-execution_count="25">
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>what_if <span class="op">=</span> SC.copy()</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>what_if.remove_node(<span class="st">"SUP-0105"</span>)</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>orphans <span class="op">=</span> [n <span class="cf">for</span> n, d <span class="kw">in</span> what_if.nodes(data<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>           <span class="cf">if</span> d[<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"item"</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>           <span class="kw">and</span> <span class="kw">not</span> <span class="bu">any</span>(what_if.nodes[p][<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"supplier"</span> <span class="cf">for</span> p <span class="kw">in</span> what_if.predecessors(n))]</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>items_df.set_index(<span class="st">"item_id"</span>).loc[orphans, [<span class="st">"description"</span>, <span class="st">"critical"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="25">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">critical</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20001</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+<td>False</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20002</td>
+<td>Exam gloves, nitrile, large, 100</td>
+<td>False</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20004</td>
+<td>Surgical masks, ear loop, 50</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20005</td>
+<td>N95 respirators, 20</td>
+<td>True</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20006</td>
+<td>Isolation gowns, level 2, 50</td>
+<td>True</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Every item from Bluewater PPE Imports is now stranded. The reason is simple: each item has only one supplier. This is called <strong>single sourcing</strong>. It is cheap and easy in normal times, and dangerous in a crisis. In chapter 7 we look at how large ERP systems keep a list of approved suppliers per item, so a buyer can switch to a second source.</p>
+<p>The last picture shows only the critical part of the network: suppliers, critical items, DC1 and the sites.</p>
+<p>We keep the suppliers that ship at least one critical item, their critical items, DC1 and the four sites. We add the nodes in supplier order, so the picture has fewer crossing lines. Each node gets a column (<code>layer</code>) and a short label.</p>
+<div id="c9f74593" class="cell" data-execution_count="26">
+<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>crit_items <span class="op">=</span> <span class="bu">list</span>(crit[<span class="st">"item_id"</span>])</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>crit_sups <span class="op">=</span> <span class="bu">sorted</span>({p <span class="cf">for</span> i <span class="kw">in</span> crit_items <span class="cf">for</span> p <span class="kw">in</span> SC.predecessors(i)</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">if</span> SC.nodes[p][<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"supplier"</span>})</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>order <span class="op">=</span> []</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sup <span class="kw">in</span> crit_sups:</span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>    order <span class="op">+=</span> [sup] <span class="op">+</span> [i <span class="cf">for</span> i <span class="kw">in</span> SC.successors(sup) <span class="cf">if</span> i <span class="kw">in</span> crit_items]</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a>order <span class="op">+=</span> [<span class="st">"DC1"</span>, <span class="st">"FRE"</span>, <span class="st">"SAC"</span>, <span class="st">"BAK"</span>, <span class="st">"MOD"</span>]</span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>CN <span class="op">=</span> nx.DiGraph()</span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a>CN.add_nodes_from((n, <span class="bu">dict</span>(SC.nodes[n])) <span class="cf">for</span> n <span class="kw">in</span> order)</span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a>CN.add_edges_from(SC.subgraph(order).edges(data<span class="op">=</span><span class="va">True</span>))</span>
+<span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a>column <span class="op">=</span> {<span class="st">"supplier"</span>: <span class="dv">0</span>, <span class="st">"item"</span>: <span class="dv">1</span>}</span>
+<span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, d <span class="kw">in</span> CN.nodes(data<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb39-14"><a href="#cb39-14" aria-hidden="true" tabindex="-1"></a>    d[<span class="st">"layer"</span>] <span class="op">=</span> column.get(d[<span class="st">"kind"</span>], <span class="dv">2</span> <span class="cf">if</span> n <span class="op">==</span> <span class="st">"DC1"</span> <span class="cf">else</span> <span class="dv">3</span>)</span>
+<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> d[<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"supplier"</span>:</span>
+<span id="cb39-16"><a href="#cb39-16" aria-hidden="true" tabindex="-1"></a>        d[<span class="st">"label"</span>] <span class="op">=</span> d[<span class="st">"name"</span>].split()[<span class="dv">0</span>]</span>
+<span id="cb39-17"><a href="#cb39-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> d[<span class="st">"kind"</span>] <span class="op">==</span> <span class="st">"item"</span>:</span>
+<span id="cb39-18"><a href="#cb39-18" aria-hidden="true" tabindex="-1"></a>        d[<span class="st">"label"</span>] <span class="op">=</span> d[<span class="st">"description"</span>][:<span class="dv">26</span>].rstrip(<span class="st">", "</span>)</span>
+<span id="cb39-19"><a href="#cb39-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb39-20"><a href="#cb39-20" aria-hidden="true" tabindex="-1"></a>        d[<span class="st">"label"</span>] <span class="op">=</span> n</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div id="cell-fig-critical-network" class="cell" data-execution_count="27">
+<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>pos <span class="op">=</span> layered_pos(CN)</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>colour_by_kind <span class="op">=</span> {<span class="st">"supplier"</span>: NAVY, <span class="st">"item"</span>: RED, <span class="st">"site"</span>: TEAL}</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>colours <span class="op">=</span> [AMBER <span class="cf">if</span> n <span class="op">==</span> <span class="st">"DC1"</span> <span class="cf">else</span> colour_by_kind[d[<span class="st">"kind"</span>]] <span class="cf">for</span> n, d <span class="kw">in</span> CN.nodes(data<span class="op">=</span><span class="va">True</span>)]</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">6.5</span>))</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>nx.draw_networkx_nodes(CN, pos, node_color<span class="op">=</span>colours, node_size<span class="op">=</span><span class="dv">180</span>, ax<span class="op">=</span>ax)</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>nx.draw_networkx_edges(CN, pos, ax<span class="op">=</span>ax, edge_color<span class="op">=</span><span class="st">"#9fb3c8"</span>, arrowsize<span class="op">=</span><span class="dv">9</span>, node_size<span class="op">=</span><span class="dv">180</span>)</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>box <span class="op">=</span> <span class="bu">dict</span>(facecolor<span class="op">=</span><span class="st">"white"</span>, edgecolor<span class="op">=</span><span class="st">"none"</span>, alpha<span class="op">=</span><span class="fl">0.85</span>, pad<span class="op">=</span><span class="fl">0.4</span>)</span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> kind, align, dx <span class="kw">in</span> [(<span class="st">"supplier"</span>, <span class="st">"right"</span>, <span class="op">-</span><span class="fl">0.08</span>), (<span class="st">"item"</span>, <span class="st">"left"</span>, <span class="fl">0.08</span>), (<span class="st">"site"</span>, <span class="st">"left"</span>, <span class="fl">0.08</span>)]:</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>    nodes <span class="op">=</span> [n <span class="cf">for</span> n, d <span class="kw">in</span> CN.nodes(data<span class="op">=</span><span class="va">True</span>) <span class="cf">if</span> d[<span class="st">"kind"</span>] <span class="op">==</span> kind]</span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>    nx.draw_networkx_labels(CN, {n: (pos[n][<span class="dv">0</span>] <span class="op">+</span> dx, pos[n][<span class="dv">1</span>]) <span class="cf">for</span> n <span class="kw">in</span> nodes},</span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>                            labels<span class="op">=</span>{n: CN.nodes[n][<span class="st">"label"</span>] <span class="cf">for</span> n <span class="kw">in</span> nodes}, font_size<span class="op">=</span><span class="dv">8</span>,</span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>                            horizontalalignment<span class="op">=</span>align, bbox<span class="op">=</span>box, ax<span class="op">=</span>ax)</span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Critical items: from supplier to hospital"</span>)</span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>ax.margins(x<span class="op">=</span><span class="fl">0.25</span>)</span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>ax.axis(<span class="st">"off"</span>)</span>
+<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-critical-network" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-critical-network-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch02-first-graph_files/figure-html/fig-critical-network-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-critical-network-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2.5: The critical part of Cedar Valley Health’s supply network. Suppliers (navy) ship critical items (red) to DC1 (amber) or straight to the hospitals (teal).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Read it from left to right. Bluewater has three red items, and all three flow into DC1, which feeds every site. Tri-County has three red items too, but their arrows skip DC1 and go only to FRE and SAC. The picture and the table tell the same story.</p>
+<div class="callout callout-style-default callout-warning callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Forgetting the direction.</strong> In a directed graph, <code>G.neighbors(n)</code> is the same as <code>G.successors(n)</code>. It does not return the nodes that point <em>to</em> <code>n</code>. Use <code>G.predecessors(n)</code> for those.</li>
+<li><strong>Using names that clash.</strong> Node names must be unique in the whole graph. If a state code and a location code were both “SAC”, they would become one node. Use prefixes like <code>SUP-</code> and <code>ITM-</code> to keep IDs apart.</li>
+<li><strong>Counting all edges as degree.</strong> A supplier’s degree here includes its <code>located_in</code> edge to a state. Always say which edges you count, as we did with <span class="math inline">\(d_s^{\text{crit}}\)</span>.</li>
+<li><strong>Drawing big graphs.</strong> A picture with thousands of nodes is a hairball. Draw a small subgraph that answers one question.</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section id="summary" class="level2" data-number="2.10">
+<h2 data-number="2.10" class="anchored" data-anchor-id="summary"><span class="header-section-number">2.10</span> Summary</h2>
+<ul>
+<li>A <strong>graph</strong> is made of <strong>nodes</strong> (vertices) and <strong>edges</strong>. Both can carry <strong>attributes</strong>.</li>
+<li>A <strong>directed edge</strong> has a start and an end. An <strong>undirected edge</strong> works both ways. Supply chains are directed graphs.</li>
+<li>An <strong>adjacency list</strong> stores the neighbors of each node. An <strong>adjacency matrix</strong> stores a 1 or 0 for every pair of nodes.</li>
+<li><strong>Degree</strong> counts the edges at a node. Out-degree is a row sum of <span class="math inline">\(A\)</span>, in-degree is a column sum.</li>
+<li>With <code>networkx</code> we built a graph from pandas tables and asked it for neighbors, filtered nodes, paths and reachable nodes.</li>
+<li>The playful first-edition graph showed that humans need toilet paper and cleaning supplies as much as morphine or oxygen.</li>
+<li>Cedar Valley Health’s supply chain is also a graph. Counting critical items per supplier showed that Bluewater PPE Imports would hurt most if it stopped shipping.</li>
+<li>Single sourcing makes every item of a supplier fail at once.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="2.11">
+<h2 data-number="2.11" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">2.11</span> Try it yourself</h2>
+<ol type="1">
+<li>Add a new species, “Tardigrade”, with your own eat, drink, sleep and run scores. Add a <code>lived_on</code> edge to Earth and a <code>gives_food</code> edge from Earth. Where does it rank on the cockroach rule?</li>
+<li>Add a second supplier for N95 respirators: an edge from <code>SUP-0102</code> (Valley Medical Distributors) to the N95 item. Run the “what if” test again for <code>SUP-0105</code>. Which items are still stranded?</li>
+<li>Change the risk measure so a critical item counts 3 points and an other essential item counts 1 point. Does the top supplier change?</li>
+<li>Use <code>nx.to_pandas_adjacency()</code> on the supply graph and check that the column sum for <code>DC1</code> equals <code>SC.in_degree("DC1")</code>. What does that number mean in plain words?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="2.12">
+<h2 data-number="2.12" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">2.12</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 40%">
+<col style="width: 60%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Graph</td>
+<td>A set of nodes and the edges that link them</td>
+</tr>
+<tr class="even">
+<td>Vertex (node)</td>
+<td>One thing in a graph, such as a supplier or an item</td>
+</tr>
+<tr class="odd">
+<td>Edge</td>
+<td>A link between two nodes</td>
+</tr>
+<tr class="even">
+<td>Attribute</td>
+<td>An extra fact stored on a node or an edge</td>
+</tr>
+<tr class="odd">
+<td>Directed edge</td>
+<td>An edge with a start and an end, drawn as an arrow</td>
+</tr>
+<tr class="even">
+<td>Undirected edge</td>
+<td>An edge that works both ways, drawn as a line</td>
+</tr>
+<tr class="odd">
+<td>Adjacent</td>
+<td>Two nodes joined by an edge</td>
+</tr>
+<tr class="even">
+<td>Adjacency list</td>
+<td>For each node, the list of nodes it links to</td>
+</tr>
+<tr class="odd">
+<td>Adjacency matrix</td>
+<td>A square table with 1 where an edge exists and 0 where not</td>
+</tr>
+<tr class="even">
+<td>Degree</td>
+<td>The number of edges that touch a node</td>
+</tr>
+<tr class="odd">
+<td>In-degree, out-degree</td>
+<td>The number of arrows that arrive at, or leave, a node</td>
+</tr>
+<tr class="even">
+<td>Path</td>
+<td>A chain of edges from one node to another</td>
+</tr>
+<tr class="odd">
+<td>Distribution center</td>
+<td>A warehouse that receives goods and sends them on to sites</td>
+</tr>
+<tr class="even">
+<td>Preferred supplier</td>
+<td>The supplier a company normally buys an item from</td>
+</tr>
+<tr class="odd">
+<td>Critical item</td>
+<td>An item whose shortage can harm a patient within hours</td>
+</tr>
+<tr class="even">
+<td>Single sourcing</td>
+<td>Buying an item from only one supplier</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="pagination-link" aria-label="The billion dollar toilet paper">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part1/ch03-procure-to-pay.html" class="pagination-link" aria-label="What is procure to pay">
+        <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

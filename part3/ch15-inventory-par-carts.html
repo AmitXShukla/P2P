@@ -1,0 +1,2446 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>15&nbsp; Inventory, par levels and doctor carts – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part3/ch16-auto-replenishment.html" rel="next">
+<link href="../part2/ch14-aging-accruals-statements.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html">Part 3: Inventory and supply</a></li><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#six-in-the-morning-at-cedar-valley-medical-center" id="toc-six-in-the-morning-at-cedar-valley-medical-center" class="nav-link active" data-scroll-target="#six-in-the-morning-at-cedar-valley-medical-center"><span class="header-section-number">15.1</span> Six in the morning at Cedar Valley Medical Center</a></li>
+  <li><a href="#where-a-hospital-keeps-its-supplies" id="toc-where-a-hospital-keeps-its-supplies" class="nav-link" data-scroll-target="#where-a-hospital-keeps-its-supplies"><span class="header-section-number">15.2</span> Where a hospital keeps its supplies</a></li>
+  <li><a href="#par-levels" id="toc-par-levels" class="nav-link" data-scroll-target="#par-levels"><span class="header-section-number">15.3</span> Par levels</a>
+  <ul class="collapse">
+  <li><a href="#refill-back-to-par" id="toc-refill-back-to-par" class="nav-link" data-scroll-target="#refill-back-to-par"><span class="header-section-number">15.3.1</span> Refill back to par</a></li>
+  <li><a href="#two-bins-kanban" id="toc-two-bins-kanban" class="nav-link" data-scroll-target="#two-bins-kanban"><span class="header-section-number">15.3.2</span> Two bins: Kanban</a></li>
+  <li><a href="#how-big-should-the-par-be" id="toc-how-big-should-the-par-be" class="nav-link" data-scroll-target="#how-big-should-the-par-be"><span class="header-section-number">15.3.3</span> How big should the par be?</a></li>
+  </ul></li>
+  <li><a href="#par-levels-for-the-fresno-icu" id="toc-par-levels-for-the-fresno-icu" class="nav-link" data-scroll-target="#par-levels-for-the-fresno-icu"><span class="header-section-number">15.4</span> Par levels for the Fresno ICU</a></li>
+  <li><a href="#a-week-in-the-icu-supply-room" id="toc-a-week-in-the-icu-supply-room" class="nav-link" data-scroll-target="#a-week-in-the-icu-supply-room"><span class="header-section-number">15.5</span> A week in the ICU supply room</a>
+  <ul class="collapse">
+  <li><a href="#the-journal-lines" id="toc-the-journal-lines" class="nav-link" data-scroll-target="#the-journal-lines"><span class="header-section-number">15.5.1</span> The journal lines</a></li>
+  <li><a href="#dc1-goes-down" id="toc-dc1-goes-down" class="nav-link" data-scroll-target="#dc1-goes-down"><span class="header-section-number">15.5.2</span> DC1 goes down</a></li>
+  </ul></li>
+  <li><a href="#doctor-carts-and-preference-cards" id="toc-doctor-carts-and-preference-cards" class="nav-link" data-scroll-target="#doctor-carts-and-preference-cards"><span class="header-section-number">15.6</span> Doctor carts and preference cards</a></li>
+  <li><a href="#measuring-inventory-turns-and-days-on-hand" id="toc-measuring-inventory-turns-and-days-on-hand" class="nav-link" data-scroll-target="#measuring-inventory-turns-and-days-on-hand"><span class="header-section-number">15.7</span> Measuring inventory: turns and days on hand</a></li>
+  <li><a href="#abc-classification" id="toc-abc-classification" class="nav-link" data-scroll-target="#abc-classification"><span class="header-section-number">15.8</span> ABC classification</a></li>
+  <li><a href="#cycle-counts-and-shrinkage" id="toc-cycle-counts-and-shrinkage" class="nav-link" data-scroll-target="#cycle-counts-and-shrinkage"><span class="header-section-number">15.9</span> Cycle counts and shrinkage</a></li>
+  <li><a href="#medicines-lots-expiry-and-first-expiry-first-out" id="toc-medicines-lots-expiry-and-first-expiry-first-out" class="nav-link" data-scroll-target="#medicines-lots-expiry-and-first-expiry-first-out"><span class="header-section-number">15.10</span> Medicines: lots, expiry and first expiry, first out</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">15.11</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">15.12</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">15.13</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html">Part 3: Inventory and supply</a></li><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch15" class="quarto-section-identifier"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>The layers of hospital inventory: the distribution center, the department supply rooms and the carts.</li>
+<li>What a par level is, how to size one from usage, and how a daily count refills a shelf back to par.</li>
+<li>How a surgeon’s preference card becomes a case cart, and how to check tomorrow’s cases against the stock we hold.</li>
+<li>Two inventory measures, turns and days on hand, and the ABC classification of items.</li>
+<li>Cycle counts, shrinkage, and the extra care that medicines need.</li>
+</ul>
+<section id="six-in-the-morning-at-cedar-valley-medical-center" class="level2" data-number="15.1">
+<h2 data-number="15.1" class="anchored" data-anchor-id="six-in-the-morning-at-cedar-valley-medical-center"><span class="header-section-number">15.1</span> Six in the morning at Cedar Valley Medical Center</h2>
+<p>It is 6 am at Cedar Valley Medical Center (FRE) in Fresno. The night shift in the intensive care unit (ICU) is almost over. A nurse walks into the unit’s small supply room with a printed list. The list names every item the room should hold and how many of each: 80 boxes of medium exam gloves, 7 cases of IV administration sets, 18 boxes of N95 respirators, and so on.</p>
+<p>The nurse counts each shelf and writes the number next to the item. Medium exam gloves: 43 boxes. IV sets: 3 cases. N95s: 9 boxes. Before the day shift starts, the list goes to the Central Distribution Center (DC1). A few hours later, a cart arrives with exactly what is missing. The shelves are full again.</p>
+<p>Down the hall, in the operating room (OR), another kind of list is at work. A knee replacement is booked for 7:30 am. The evening before, a supply technician printed the surgeon’s <strong>preference card</strong>: a list of everything this surgeon wants for this procedure. Two pairs of sterile gloves in size 7, four sterile gowns, saline, syringes, alcohol pads. The technician picked each item onto a <strong>case cart</strong>, a closed cart that holds the supplies for one surgery. The cart now waits outside the OR door.</p>
+<p>The first edition of this book asked a simple question:</p>
+<blockquote class="blockquote">
+<p>What will a doctor need in her cart before walking into the operating room?</p>
+</blockquote>
+<p>In the first edition’s data dictionary, three tables answer it. AT_PAR lists items kept at a par level because they are critical to daily operations. DocRxCART lists the items a doctor needs on the cart. CART_ITEMS lists what goes on each cart. This chapter builds all three ideas in Python. We start with the question behind them: where does a hospital keep its supplies?</p>
+</section>
+<section id="where-a-hospital-keeps-its-supplies" class="level2" data-number="15.2">
+<h2 data-number="15.2" class="anchored" data-anchor-id="where-a-hospital-keeps-its-supplies"><span class="header-section-number">15.2</span> Where a hospital keeps its supplies</h2>
+<p>A hospital has inventory in layers. Each layer is closer to the patient than the one before it.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Example at Cedar Valley</th>
+<th>Who owns the stock in the ERP</th>
+<th>How it is tracked</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Central distribution center</td>
+<td>DC1, the Fresno warehouse</td>
+<td>Supply Chain (D410), in accounts 1220 and 1230</td>
+<td>Every receipt and every issue, unit by unit</td>
+</tr>
+<tr class="even">
+<td>Department supply room</td>
+<td>The ICU supply room at FRE</td>
+<td>Already expensed to the department</td>
+<td>A count against a list, often daily</td>
+</tr>
+<tr class="odd">
+<td>Cart</td>
+<td>A case cart in the OR, a crash cart in the ED</td>
+<td>Already expensed to the department</td>
+<td>Picked for one case, or checked each shift</td>
+</tr>
+</tbody>
+</table>
+<p>The first layer is <strong>owned stock</strong>. DC1 bought the items, and they sit on the balance sheet as an asset until they leave the building. Supplies sit in 1220 Inventory - Supplies. Medicines sit in 1230 Inventory - Pharmacy. The ERP knows the quantity and value of every item at DC1, because each receipt adds to it and each issue takes from it. This is called a <strong>perpetual inventory</strong>: the record is always up to date.</p>
+<p>The second and third layers are <strong>par locations</strong>. A par location is a shelf, a room or a cart that holds a fixed set of items, each at a target quantity. When DC1 sends items to a par location, many hospitals treat them as <strong>expensed when issued</strong>. The material service request (MSR) from <a href="../part2/ch08-requisitions-msr-approvals.html" class="quarto-xref"><span>Chapter 8</span></a> posts Dr expense, Cr inventory at that moment. From then on, the boxes belong to the department’s costs, not to the balance sheet. The ERP stops counting them. Only the nurse’s count tells us how many are left.</p>
+<p>This is a choice, and both choices are common. Some hospitals keep the supply rooms as inventory too, and expense items only when they are used on a patient. That gives better data but costs more work, because every box taken from the shelf must be scanned. Our Cedar Valley model expenses at issue, which is the simpler and more common choice.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  S["Supplier"] --&gt;|"purchase order and receipt"| DC["DC1 Central Distribution Center (owned stock in 1220 and 1230)"]
+  DC --&gt;|"MSR and issue: Dr expense, Cr inventory"| P["Par location (ICU supply room, OR case cart)"]
+  P --&gt;|"used in care"| PT["Patient"]
+  P -.-&gt;|"daily count: par minus on hand"| DC
+  DC -.-&gt;|"stock low: auto-replenishment"| S
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Read the solid arrows from left to right. Goods come from the supplier to DC1 on a purchase order. DC1 sends them to a par location on an MSR. Nurses and doctors use them on patients. The dotted arrows are the signals that keep the goods moving. A count at the par location asks DC1 for a refill. Low stock at DC1 asks the supplier for more. <a href="ch16-auto-replenishment.html" class="quarto-xref"><span>Chapter 16</span></a> builds the second signal. This chapter builds the first one.</p>
+</section>
+<section id="par-levels" class="level2" data-number="15.3">
+<h2 data-number="15.3" class="anchored" data-anchor-id="par-levels"><span class="header-section-number">15.3</span> Par levels</h2>
+<p>A <strong>par level</strong> is the quantity of an item that a par location should hold right after a refill. The word comes from “par” in the sense of the normal level. Many hospitals write it in capitals, PAR, but it is not an acronym. The ICU’s par for medium exam gloves might be 40 boxes. That number answers a simple question: how many boxes must sit on the shelf so the unit never runs out before the next refill?</p>
+<section id="refill-back-to-par" class="level3" data-number="15.3.1">
+<h3 data-number="15.3.1" class="anchored" data-anchor-id="refill-back-to-par"><span class="header-section-number">15.3.1</span> Refill back to par</h3>
+<p>The most common way to keep a par location full is a <strong>periodic count</strong>. At a fixed time, someone counts each item on the shelf. The refill quantity is the gap between the par and the count.</p>
+<p><span class="math display">\[
+r = P - h
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(r\)</span> is the refill quantity, the number of units DC1 sends,</li>
+<li><span class="math inline">\(P\)</span> is the par level of the item at this location,</li>
+<li><span class="math inline">\(h\)</span> is the quantity on hand, the number the count found.</li>
+</ul>
+<p>If the count finds more than the par (this happens when a delivery was early or a case was cancelled), the refill is zero, never negative.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>refill <span class="op">=</span> <span class="bu">max</span>(<span class="dv">0</span>, par <span class="op">-</span> on_hand)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>This rule is simple, and that is why it works. Nobody has to forecast anything at 6 am. The par level holds all the thinking, and the count does the rest. The refill also tells us exactly how much the unit used since the last refill. That makes refill MSRs good demand data, as <a href="../part2/ch08-requisitions-msr-approvals.html" class="quarto-xref"><span>Chapter 8</span></a> explained.</p>
+</section>
+<section id="two-bins-kanban" class="level3" data-number="15.3.2">
+<h3 data-number="15.3.2" class="anchored" data-anchor-id="two-bins-kanban"><span class="header-section-number">15.3.2</span> Two bins: Kanban</h3>
+<p>Some hospitals skip the count. They use a <strong>two-bin system</strong>, also called <strong>Kanban</strong> after a Japanese word for “signal card”. Each item has two bins on the shelf, one in front of the other. Staff take items from the front bin only. When the front bin is empty, they pull it out and put it in a collection spot, or scan its barcode label. The empty bin is the refill signal. While DC1 refills it, staff use the back bin.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Periodic count to par</th>
+<th>Two-bin (Kanban)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Signal</td>
+<td>A count at a fixed time</td>
+<td>An empty bin</td>
+</tr>
+<tr class="even">
+<td>Refill quantity</td>
+<td>Par minus on hand (varies)</td>
+<td>One full bin (fixed)</td>
+</tr>
+<tr class="odd">
+<td>Work on the unit</td>
+<td>Count every item, every time</td>
+<td>Move or scan only empty bins</td>
+</tr>
+<tr class="even">
+<td>Good for</td>
+<td>Many items, low use</td>
+<td>High-use items, busy units</td>
+</tr>
+</tbody>
+</table>
+<p>A two-bin system has a par level too. It is two full bins. Each bin must hold enough to last while the other one is being refilled.</p>
+</section>
+<section id="how-big-should-the-par-be" class="level3" data-number="15.3.3">
+<h3 data-number="15.3.3" class="anchored" data-anchor-id="how-big-should-the-par-be"><span class="header-section-number">15.3.3</span> How big should the par be?</h3>
+<p>The par must cover the use until the next refill, plus a little extra for a busy day. That extra is <strong>safety stock</strong>.</p>
+<p><span class="math display">\[
+P = d \times T + s
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(P\)</span> is the par level, in issue units (boxes, cases),</li>
+<li><span class="math inline">\(d\)</span> is the average daily use of the item at this location,</li>
+<li><span class="math inline">\(T\)</span> is the number of days between refills,</li>
+<li><span class="math inline">\(s\)</span> is the safety stock, in the same units as <span class="math inline">\(P\)</span>.</li>
+</ul>
+<p>Cedar Valley refills its ICU supply room every morning, but it sizes the pars for a refill every two days (<span class="math inline">\(T = 2\)</span>). If a delivery is missed, for example on a holiday, the shelf still lasts. On top of that, it keeps one day of use as safety stock, so <span class="math inline">\(s = d\)</span>. In Python, with a round-up so that we never keep half a box:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> math</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>par <span class="op">=</span> math.ceil(d_daily <span class="op">*</span> days_between_refills <span class="op">+</span> safety)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>A good par is a balance. Too low, and nurses run to another unit to borrow gloves in the middle of a shift. Too high, and boxes expire on the shelf, crowd a small room and hide cash in the hallway. Many hospitals review their pars every three to six months from usage data. That is exactly what we do next.</p>
+</section>
+</section>
+<section id="par-levels-for-the-fresno-icu" class="level2" data-number="15.4">
+<h2 data-number="15.4" class="anchored" data-anchor-id="par-levels-for-the-fresno-icu"><span class="header-section-number">15.4</span> Par levels for the Fresno ICU</h2>
+<p>We need usage data. Part 3 of this book has a four-year simulation of the whole Cedar Valley network. It takes a few seconds, so we run it once here and reuse it for the rest of the chapter. <a href="ch17-pandemic-sample-data.html" class="quarto-xref"><span>Chapter 17</span></a> explains how the simulation works.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its suppliers are not real. We generate these numbers with Python so they look like the supply data of a real hospital group: each department uses a steady amount of each item every week, a little more in winter, with random day to day noise. The COVID-19 waves of 2020 to 2022 raise the use of masks, gowns and disinfectant, and DC1 refills itself from suppliers who ship late in a crisis. The preference cards and the surgery schedule below are made up too. Real ERP data has the same shape, so everything you learn here works on real data too.</p>
+</div>
+</div>
+<div id="3a521fb0" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> math</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date, timedelta</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> decimal <span class="im">import</span> Decimal</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p <span class="im">import</span> MaterialServiceRequest, Receipt</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> new_cedar_valley, preferred_supplier</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.simulate <span class="im">import</span> simulate_cedar_valley</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>sim <span class="op">=</span> simulate_cedar_valley()</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> sim[<span class="st">"items"</span>].set_index(<span class="st">"item_id"</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(sim[<span class="st">"usage"</span>]), <span class="st">"usage rows from"</span>, sim[<span class="st">"usage"</span>].week.<span class="bu">min</span>().date(),</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>      <span class="st">"to"</span>, sim[<span class="st">"usage"</span>].week.<span class="bu">max</span>().date())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>39520 usage rows from 2019-01-07 to 2022-12-26</code></pre>
+</div>
+</div>
+<p>The <code>usage</code> table holds the true consumption: one row per week, location, department and item. We take 2019, a normal year, for the ICU (department D130) at Fresno.</p>
+<div id="ea53a73a" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>use <span class="op">=</span> sim[<span class="st">"usage"</span>]</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>icu_2019 <span class="op">=</span> use[(use.location <span class="op">==</span> <span class="st">"FRE"</span>) <span class="op">&amp;</span> (use.department <span class="op">==</span> <span class="st">"D130"</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>               <span class="op">&amp;</span> (use.week.dt.year <span class="op">==</span> <span class="dv">2019</span>)]</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>n_days <span class="op">=</span> icu_2019.week.nunique() <span class="op">*</span> <span class="dv">7</span>            <span class="co"># 52 weeks of 7 days</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>par <span class="op">=</span> (icu_2019.groupby(<span class="st">"item_id"</span>).used.<span class="bu">sum</span>().div(n_days)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>       .rename(<span class="st">"d_daily"</span>).to_frame())</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>par[<span class="st">"description"</span>] <span class="op">=</span> items.description.reindex(par.index)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>par[<span class="st">"uom"</span>] <span class="op">=</span> items.uom.reindex(par.index)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>DAYS_BETWEEN_REFILLS, SAFETY_DAYS <span class="op">=</span> <span class="dv">2</span>, <span class="dv">1</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>par[<span class="st">"par"</span>] <span class="op">=</span> np.ceil(par.d_daily <span class="op">*</span> DAYS_BETWEEN_REFILLS</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>                     <span class="op">+</span> par.d_daily <span class="op">*</span> SAFETY_DAYS).astype(<span class="bu">int</span>)</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>par <span class="op">=</span> par[[<span class="st">"description"</span>, <span class="st">"uom"</span>, <span class="st">"d_daily"</span>, <span class="st">"par"</span>]].<span class="bu">round</span>({<span class="st">"d_daily"</span>: <span class="dv">2</span>})</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>par</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">uom</th>
+<th data-quarto-table-cell-role="th">d_daily</th>
+<th data-quarto-table-cell-role="th">par</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-10005</td>
+<td>Hospital disinfectant, 1 gallon</td>
+<td>EA</td>
+<td>3.04</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-10006</td>
+<td>Bleach, germicidal, 1 gallon</td>
+<td>EA</td>
+<td>0.90</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-10007</td>
+<td>Disinfecting wipes, 160 count canister</td>
+<td>EA</td>
+<td>6.74</td>
+<td>21</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-10008</td>
+<td>Hand sanitizer, 1 liter pump</td>
+<td>EA</td>
+<td>6.78</td>
+<td>21</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-10009</td>
+<td>Liquid hand soap, 1 liter refill</td>
+<td>EA</td>
+<td>3.80</td>
+<td>12</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20001</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+<td>BX</td>
+<td>26.36</td>
+<td>80</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20002</td>
+<td>Exam gloves, nitrile, large, 100</td>
+<td>BX</td>
+<td>20.63</td>
+<td>62</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20004</td>
+<td>Surgical masks, ear loop, 50</td>
+<td>BX</td>
+<td>13.24</td>
+<td>40</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20005</td>
+<td>N95 respirators, 20</td>
+<td>BX</td>
+<td>5.68</td>
+<td>18</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20006</td>
+<td>Isolation gowns, level 2, 50</td>
+<td>CS</td>
+<td>2.80</td>
+<td>9</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20008</td>
+<td>Patient gowns, 50</td>
+<td>CS</td>
+<td>1.67</td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-30001</td>
+<td>Syringe 3 mL with needle, 100</td>
+<td>BX</td>
+<td>7.48</td>
+<td>23</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-30002</td>
+<td>Syringe 10 mL without needle, 100</td>
+<td>BX</td>
+<td>4.68</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-30003</td>
+<td>IV administration set, 20</td>
+<td>CS</td>
+<td>2.29</td>
+<td>7</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-30004</td>
+<td>IV bag, saline 1000 mL, 12</td>
+<td>CS</td>
+<td>3.77</td>
+<td>12</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-30005</td>
+<td>Alcohol prep pads, 200</td>
+<td>BX</td>
+<td>5.55</td>
+<td>17</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-30006</td>
+<td>Pulse oximeter sensors, adult, 24</td>
+<td>BX</td>
+<td>0.47</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-40001</td>
+<td>Oxygen masks, adult, 50</td>
+<td>CS</td>
+<td>4.20</td>
+<td>13</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-40002</td>
+<td>Ventilator HME filters, 50</td>
+<td>CS</td>
+<td>1.57</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The ICU uses 19 stocked items. Gloves lead: the unit goes through about 26 boxes of medium exam gloves a day, so its par is 80 boxes. Pulse oximeter sensors are at the other end: less than half a box a day, so a par of 2 boxes covers three days. Every par here is three days of average use, two for the refill cycle and one for safety.</p>
+<p>Look at what is <em>not</em> on the list. Toilet tissue and paper towels belong to Environmental Services (D310), so they have their own par locations. Sterile surgical gloves and gowns belong to Surgery (D120). Each department has its own list, and the same item can have a different par in each one.</p>
+</section>
+<section id="a-week-in-the-icu-supply-room" class="level2" data-number="15.5">
+<h2 data-number="15.5" class="anchored" data-anchor-id="a-week-in-the-icu-supply-room"><span class="header-section-number">15.5</span> A week in the ICU supply room</h2>
+<p>Now we run the 6 am routine for one week in January 2020. First, DC1 needs stock. We start a fresh Cedar Valley Health with <code>new_cedar_valley()</code> and buy three weeks of ICU use of each item, from its preferred supplier. We also buy sterile surgical gloves and gowns, because the OR will need them later in this chapter.</p>
+<div id="0aeab07e" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>gl, p2p <span class="op">=</span> new_cedar_valley()</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>supplier_of <span class="op">=</span> preferred_supplier()</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>buy <span class="op">=</span> (par.d_daily <span class="op">*</span> <span class="dv">21</span>).<span class="bu">apply</span>(<span class="kw">lambda</span> q: <span class="bu">int</span>(math.ceil(q <span class="op">/</span> <span class="dv">10</span>) <span class="op">*</span> <span class="dv">10</span>)).to_dict()</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>buy.update({<span class="st">"ITM-20003"</span>: <span class="dv">10</span>, <span class="st">"ITM-20007"</span>: <span class="dv">1</span>})     <span class="co"># for the OR, used later</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>by_supplier <span class="op">=</span> {}</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> item_id, qty <span class="kw">in</span> buy.items():</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    by_supplier.setdefault(supplier_of[item_id], []).append((item_id, qty))</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, (supplier_id, lines) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">sorted</span>(by_supplier.items()), start<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    po <span class="op">=</span> p2p.create_po(<span class="ss">f"PO-1014</span><span class="sc">{</span>n<span class="sc">:02d}</span><span class="ss">"</span>, date(<span class="dv">2020</span>, <span class="dv">1</span>, <span class="dv">6</span>), supplier_id, buyer<span class="op">=</span><span class="st">"DC buyer"</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> item_id, qty <span class="kw">in</span> lines:</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        item <span class="op">=</span> p2p.items[item_id]</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>        po.add(item_id, qty, item.standard_cost, p2p.account_for(item),</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>               department<span class="op">=</span><span class="st">"D410"</span>, location<span class="op">=</span><span class="st">"DC1"</span>)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    rcv <span class="op">=</span> Receipt(<span class="ss">f"RCV-6014</span><span class="sc">{</span>n<span class="sc">:02d}</span><span class="ss">"</span>, date(<span class="dv">2020</span>, <span class="dv">1</span>, <span class="dv">9</span>), po)</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> line <span class="kw">in</span> po.lines:</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>        rcv.add(line.line_no, line.qty)</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    p2p.receive(rcv)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>dc1_start <span class="op">=</span> p2p.inventory_frame().set_index(<span class="st">"item_id"</span>)</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(p2p.pos), <span class="st">"purchase orders,"</span>, <span class="bu">len</span>(dc1_start), <span class="st">"items at DC1,"</span>,</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"value $</span><span class="sc">{</span>dc1_start<span class="sc">.</span>value<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>5 purchase orders, 21 items at DC1, value $46,796.00</code></pre>
+</div>
+</div>
+<p>Five purchase orders went out on January 6 and arrived on January 9. Each receipt posted Dr 1220 Inventory - Supplies, Cr GR/IR, as in <a href="../part2/ch10-receipts-grir.html" class="quarto-xref"><span>Chapter 10</span></a>. DC1 now owns 21 items.</p>
+<p>Next, the week. The supply room starts empty, as if it were a new unit. Each morning from Monday, January 13, the nurse counts the shelf. We create one refill MSR for every item below par, and <code>p2p.issue</code> sends it. During the day, the unit uses a random amount of each item, drawn around its 2019 daily average. A fixed random seed keeps the numbers the same every time you run the code.</p>
+<div id="cf0738ad" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">15</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>shelf <span class="op">=</span> {item_id: <span class="dv">0</span> <span class="cf">for</span> item_id <span class="kw">in</span> par.index}       <span class="co"># the supply room starts empty</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>days <span class="op">=</span> pd.date_range(<span class="st">"2020-01-13"</span>, periods<span class="op">=</span><span class="dv">7</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>counts, msr_ids <span class="op">=</span> [], []</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, day <span class="kw">in</span> <span class="bu">enumerate</span>(days, start<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    msr <span class="op">=</span> MaterialServiceRequest(<span class="ss">f"MSR-713</span><span class="sc">{</span>n<span class="sc">:02d}</span><span class="ss">"</span>, day.date(), <span class="st">"D130"</span>, <span class="st">"FRE"</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>                                 requester<span class="op">=</span><span class="st">"FRE ICU night nurse"</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> item_id, row <span class="kw">in</span> par.iterrows():</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>        refill <span class="op">=</span> <span class="bu">max</span>(<span class="dv">0</span>, row.par <span class="op">-</span> shelf[item_id])</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>        counts.append({<span class="st">"day"</span>: day.date(), <span class="st">"item_id"</span>: item_id, <span class="st">"count"</span>: shelf[item_id],</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"par"</span>: row.par, <span class="st">"refill"</span>: refill})</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> refill <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>            msr.add(item_id, refill)</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    p2p.issue(msr)                                  <span class="co"># Dr expense, Cr inventory at DC1</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    msr_ids.append(msr.msr_id)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> item_id, row <span class="kw">in</span> par.iterrows():</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>        shelf[item_id] <span class="op">+=</span> <span class="bu">max</span>(<span class="dv">0</span>, row.par <span class="op">-</span> shelf[item_id])</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>        used_today <span class="op">=</span> <span class="bu">min</span>(shelf[item_id], <span class="bu">int</span>(rng.poisson(row.d_daily)))</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>        shelf[item_id] <span class="op">-=</span> used_today</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>counts <span class="op">=</span> pd.DataFrame(counts)</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>counts[counts.item_id <span class="op">==</span> <span class="st">"ITM-20001"</span>]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">day</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">count</th>
+<th data-quarto-table-cell-role="th">par</th>
+<th data-quarto-table-cell-role="th">refill</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">5</td>
+<td>2020-01-13</td>
+<td>ITM-20001</td>
+<td>0</td>
+<td>80</td>
+<td>80</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">24</td>
+<td>2020-01-14</td>
+<td>ITM-20001</td>
+<td>58</td>
+<td>80</td>
+<td>22</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">43</td>
+<td>2020-01-15</td>
+<td>ITM-20001</td>
+<td>52</td>
+<td>80</td>
+<td>28</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">62</td>
+<td>2020-01-16</td>
+<td>ITM-20001</td>
+<td>43</td>
+<td>80</td>
+<td>37</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">81</td>
+<td>2020-01-17</td>
+<td>ITM-20001</td>
+<td>44</td>
+<td>80</td>
+<td>36</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">100</td>
+<td>2020-01-18</td>
+<td>ITM-20001</td>
+<td>46</td>
+<td>80</td>
+<td>34</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">119</td>
+<td>2020-01-19</td>
+<td>ITM-20001</td>
+<td>49</td>
+<td>80</td>
+<td>31</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>This is one item, medium exam gloves, over the week. On Monday the shelf is empty, so the first refill is the full par of 80 boxes. Every morning after that, the count finds what the day before left behind, and the refill puts back exactly what was used. The par never moves. Only the refill changes.</p>
+<p><a href="#fig-icu-shelf" class="quarto-xref">Figure&nbsp;<span>15.1</span></a> shows the same week for four items. Each bar is the morning count, and the dashed line is the par. The gap between them is the refill.</p>
+<div id="cell-fig-icu-shelf" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>show <span class="op">=</span> [<span class="st">"ITM-20001"</span>, <span class="st">"ITM-20004"</span>, <span class="st">"ITM-30003"</span>, <span class="st">"ITM-40001"</span>]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">4</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.2</span>), sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, item_id <span class="kw">in</span> <span class="bu">zip</span>(axes, show):</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> counts[counts.item_id <span class="op">==</span> item_id]</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    labels <span class="op">=</span> [d.strftime(<span class="st">"%a"</span>) <span class="cf">for</span> d <span class="kw">in</span> pd.to_datetime(c.day)]</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    ax.bar(labels, c[<span class="st">"count"</span>], color<span class="op">=</span>TEAL)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    ax.axhline(c.par.iloc[<span class="dv">0</span>], color<span class="op">=</span>NAVY, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="fl">1.5</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    ax.set_title(items.loc[item_id, <span class="st">"description"</span>][:<span class="dv">22</span>], fontsize<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    ax.tick_params(axis<span class="op">=</span><span class="st">"x"</span>, labelsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_ylabel(<span class="st">"Units on the shelf at 6 am"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-icu-shelf" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-icu-shelf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch15-inventory-par-carts_files/figure-html/fig-icu-shelf-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-icu-shelf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.1: Morning counts in the Fresno ICU supply room, January 13 to 19, 2020. The dashed line is the par level; the gap is what DC1 sends each morning.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<section id="the-journal-lines" class="level3" data-number="15.5.1">
+<h3 data-number="15.5.1" class="anchored" data-anchor-id="the-journal-lines"><span class="header-section-number">15.5.1</span> The journal lines</h3>
+<p>Every refill MSR posted one journal entry with source <code>IN</code>. Here are the first lines of Monday’s entry.</p>
+<div id="45281d36" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>cols <span class="op">=</span> [<span class="st">"entry_id"</span>, <span class="st">"date"</span>, <span class="st">"reference"</span>, <span class="st">"account"</span>, <span class="st">"account_name"</span>,</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>        <span class="st">"department"</span>, <span class="st">"location"</span>, <span class="st">"debit"</span>, <span class="st">"credit"</span>]</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>lines <span class="op">=</span> gl.lines_frame()</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>issues <span class="op">=</span> lines[lines.source <span class="op">==</span> <span class="st">"IN"</span>]</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>issues.loc[issues.reference <span class="op">==</span> <span class="st">"MSR-71301"</span>, cols].head(<span class="dv">6</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="6">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">department</th>
+<th data-quarto-table-cell-role="th">location</th>
+<th data-quarto-table-cell-role="th">debit</th>
+<th data-quarto-table-cell-role="th">credit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">45</td>
+<td>7</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>6770</td>
+<td>Housekeeping and Paper Supplies Expense</td>
+<td>D130</td>
+<td>FRE</td>
+<td>182.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">46</td>
+<td>7</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>182.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">47</td>
+<td>7</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>6770</td>
+<td>Housekeeping and Paper Supplies Expense</td>
+<td>D130</td>
+<td>FRE</td>
+<td>23.7</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">48</td>
+<td>7</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>23.7</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">49</td>
+<td>7</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>6770</td>
+<td>Housekeeping and Paper Supplies Expense</td>
+<td>D130</td>
+<td>FRE</td>
+<td>197.4</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">50</td>
+<td>7</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>197.4</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Each item gives a pair of lines. The debit goes to an expense account for the ICU (D130) at Fresno: 6750 for medical supplies, 6770 for cleaning supplies such as disinfectant and hand sanitizer. The credit takes the same value out of 1220 Inventory - Supplies at DC1. The amount is the quantity times DC1’s average cost. Book 1, chapter 4 explains debits and credits, and <a href="../part2/ch08-requisitions-msr-approvals.html" class="quarto-xref"><span>Chapter 8</span></a> explains why the expense happens at issue.</p>
+<p>Here is the whole week, one row per morning.</p>
+<div id="4b0ef250" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>week <span class="op">=</span> (issues.groupby([<span class="st">"date"</span>, <span class="st">"reference"</span>])</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>        .agg(lines<span class="op">=</span>(<span class="st">"debit"</span>, <span class="kw">lambda</span> s: <span class="bu">int</span>((s <span class="op">&gt;</span> <span class="dv">0</span>).<span class="bu">sum</span>())), value<span class="op">=</span>(<span class="st">"debit"</span>, <span class="st">"sum"</span>))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>        .reset_index())</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>week[<span class="st">"value"</span>] <span class="op">=</span> week.value.astype(<span class="bu">float</span>).<span class="bu">round</span>(<span class="dv">2</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>week</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="7">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">lines</th>
+<th data-quarto-table-cell-role="th">value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>2020-01-13</td>
+<td>MSR-71301</td>
+<td>19</td>
+<td>6659.9</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>2020-01-14</td>
+<td>MSR-71302</td>
+<td>18</td>
+<td>2554.5</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>2020-01-15</td>
+<td>MSR-71303</td>
+<td>18</td>
+<td>2189.9</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>2020-01-16</td>
+<td>MSR-71304</td>
+<td>19</td>
+<td>2757.4</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>2020-01-17</td>
+<td>MSR-71305</td>
+<td>18</td>
+<td>1827.3</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>2020-01-18</td>
+<td>MSR-71306</td>
+<td>17</td>
+<td>2039.5</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>2020-01-19</td>
+<td>MSR-71307</td>
+<td>17</td>
+<td>2300.7</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Monday is the big day, because it filled an empty room. After that, the ICU costs about two thousand dollars of supplies a day. Over a month, these entries add up to the ICU’s supplies expense on its department report. That is how a 6 am count turns into a number on the hospital’s income statement.</p>
+</section>
+<section id="dc1-goes-down" class="level3" data-number="15.5.2">
+<h3 data-number="15.5.2" class="anchored" data-anchor-id="dc1-goes-down"><span class="header-section-number">15.5.2</span> DC1 goes down</h3>
+<p>Each issue also lowered DC1’s stock. The perpetual record at DC1 shows the drop. We rebuild it for four items from the refill quantities.</p>
+<div id="91e553a6" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>refills <span class="op">=</span> counts.pivot(index<span class="op">=</span><span class="st">"day"</span>, columns<span class="op">=</span><span class="st">"item_id"</span>, values<span class="op">=</span><span class="st">"refill"</span>)[show]</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>dc1_daily <span class="op">=</span> dc1_start.qty.reindex(show) <span class="op">-</span> refills.cumsum()</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>dc1_daily.columns <span class="op">=</span> [items.loc[i, <span class="st">"description"</span>][:<span class="dv">18</span>] <span class="cf">for</span> i <span class="kw">in</span> show]</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>check <span class="op">=</span> p2p.inventory_frame().set_index(<span class="st">"item_id"</span>).qty.reindex(show)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"DC1 on hand now:"</span>, <span class="bu">dict</span>(<span class="bu">zip</span>(show, check.astype(<span class="bu">int</span>))))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>dc1_daily.astype(<span class="bu">int</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DC1 on hand now: {'ITM-20001': 292, 'ITM-20004': 175, 'ITM-30003': 27, 'ITM-40001': 49}</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="8">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Exam gloves, nitri</th>
+<th data-quarto-table-cell-role="th">Surgical masks, ea</th>
+<th data-quarto-table-cell-role="th">IV administration</th>
+<th data-quarto-table-cell-role="th">Oxygen masks, adul</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">day</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2020-01-13</td>
+<td>480</td>
+<td>240</td>
+<td>43</td>
+<td>77</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2020-01-14</td>
+<td>458</td>
+<td>230</td>
+<td>40</td>
+<td>69</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2020-01-15</td>
+<td>430</td>
+<td>217</td>
+<td>38</td>
+<td>65</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2020-01-16</td>
+<td>393</td>
+<td>208</td>
+<td>36</td>
+<td>59</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2020-01-17</td>
+<td>357</td>
+<td>200</td>
+<td>34</td>
+<td>56</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2020-01-18</td>
+<td>323</td>
+<td>188</td>
+<td>30</td>
+<td>54</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2020-01-19</td>
+<td>292</td>
+<td>175</td>
+<td>27</td>
+<td>49</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Each row is DC1’s stock after that morning’s refill left the building. The last row matches the module’s own record, printed above the table. DC1 started with three weeks of ICU use and gave away about ten days of it this week: three days to fill the empty shelf, then one day each morning. A real DC1 serves every unit in the network, so its stock falls much faster. When it gets low, DC1 must buy more. <a href="ch16-auto-replenishment.html" class="quarto-xref"><span>Chapter 16</span></a> turns that into an automatic rule.</p>
+</section>
+</section>
+<section id="doctor-carts-and-preference-cards" class="level2" data-number="15.6">
+<h2 data-number="15.6" class="anchored" data-anchor-id="doctor-carts-and-preference-cards"><span class="header-section-number">15.6</span> Doctor carts and preference cards</h2>
+<p>The supply room serves a unit all day. A case cart serves one patient, one procedure, one time. It is built from a preference card.</p>
+<p>A <strong>preference card</strong> (also called a pick list or a doctor preference card) lists the supplies and instruments for one procedure. In most hospitals, each surgeon has a card for each procedure they do, because two surgeons doing the same knee replacement may want different gloves, sutures or drapes. The OR’s supply team picks a cart from the card the day before the case. This answers the first edition’s question: the doctor’s cart is the preference card, picked.</p>
+<p>Our item master has only a handful of surgical items, so we build two small, made-up cards. We count each item in single units (<strong>each</strong>): one pair of gloves, one gown, one syringe. DC1 stores and issues the same items in boxes or cases. So we also need the <strong>pack size</strong>, the number of eaches in one issue unit. It comes from the item description, for example “Surgical gloves, sterile, size 7, 50 pairs”.</p>
+<div id="36cdb922" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>PACK <span class="op">=</span> {<span class="st">"ITM-20003"</span>: <span class="dv">50</span>, <span class="st">"ITM-20007"</span>: <span class="dv">20</span>, <span class="st">"ITM-20004"</span>: <span class="dv">50</span>, <span class="st">"ITM-30001"</span>: <span class="dv">100</span>,</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>        <span class="st">"ITM-30002"</span>: <span class="dv">100</span>, <span class="st">"ITM-30003"</span>: <span class="dv">20</span>, <span class="st">"ITM-30004"</span>: <span class="dv">12</span>, <span class="st">"ITM-30005"</span>: <span class="dv">200</span>,</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"ITM-30006"</span>: <span class="dv">24</span>}</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>cards <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-20003"</span>, <span class="dv">6</span>), (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-20007"</span>, <span class="dv">4</span>),</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-20004"</span>, <span class="dv">6</span>), (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-30002"</span>, <span class="dv">4</span>),</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-30003"</span>, <span class="dv">1</span>), (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-30004"</span>, <span class="dv">3</span>),</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Knee replacement"</span>, <span class="st">"ITM-30005"</span>, <span class="dv">10</span>),</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-20003"</span>, <span class="dv">4</span>), (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-20007"</span>, <span class="dv">3</span>),</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-20004"</span>, <span class="dv">4</span>), (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-30001"</span>, <span class="dv">4</span>),</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-30002"</span>, <span class="dv">8</span>), (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-30003"</span>, <span class="dv">1</span>),</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-30004"</span>, <span class="dv">2</span>), (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-30005"</span>, <span class="dv">8</span>),</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Cardiac catheterization"</span>, <span class="st">"ITM-30006"</span>, <span class="dv">1</span>),</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>], columns<span class="op">=</span>[<span class="st">"procedure"</span>, <span class="st">"item_id"</span>, <span class="st">"qty_each"</span>])</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>cards.assign(description<span class="op">=</span>cards.item_id.<span class="bu">map</span>(items.description)).head(<span class="dv">7</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="9">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">procedure</th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">qty_each</th>
+<th data-quarto-table-cell-role="th">description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Knee replacement</td>
+<td>ITM-20003</td>
+<td>6</td>
+<td>Surgical gloves, sterile, size 7, 50 pairs</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>Knee replacement</td>
+<td>ITM-20007</td>
+<td>4</td>
+<td>Surgical gowns, sterile, large, 20</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>Knee replacement</td>
+<td>ITM-20004</td>
+<td>6</td>
+<td>Surgical masks, ear loop, 50</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>Knee replacement</td>
+<td>ITM-30002</td>
+<td>4</td>
+<td>Syringe 10 mL without needle, 100</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>Knee replacement</td>
+<td>ITM-30003</td>
+<td>1</td>
+<td>IV administration set, 20</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>Knee replacement</td>
+<td>ITM-30004</td>
+<td>3</td>
+<td>IV bag, saline 1000 mL, 12</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>Knee replacement</td>
+<td>ITM-30005</td>
+<td>10</td>
+<td>Alcohol prep pads, 200</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>These are the first seven lines, the knee replacement card. The full table has 16 lines for the two procedures. In a real ERP, this table also has a surgeon column and an “open” or “hold” flag for each line. An open item is opened at the start of the case. A hold item stays sealed on the cart and is opened only if the surgeon asks for it.</p>
+<p>Next, tomorrow’s schedule. On Tuesday, January 21, 2020, the Fresno OR and cath lab have seven cases booked.</p>
+<div id="1ca97dee" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>schedule <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5101"</span>, <span class="st">"OR 1"</span>, <span class="st">"07:30"</span>, <span class="st">"Knee replacement"</span>),</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5102"</span>, <span class="st">"OR 1"</span>, <span class="st">"10:30"</span>, <span class="st">"Knee replacement"</span>),</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5103"</span>, <span class="st">"OR 2"</span>, <span class="st">"07:30"</span>, <span class="st">"Knee replacement"</span>),</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5104"</span>, <span class="st">"OR 2"</span>, <span class="st">"11:00"</span>, <span class="st">"Knee replacement"</span>),</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5105"</span>, <span class="st">"CATH 1"</span>, <span class="st">"08:00"</span>, <span class="st">"Cardiac catheterization"</span>),</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5106"</span>, <span class="st">"CATH 1"</span>, <span class="st">"10:00"</span>, <span class="st">"Cardiac catheterization"</span>),</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"CASE-5107"</span>, <span class="st">"CATH 1"</span>, <span class="st">"13:00"</span>, <span class="st">"Cardiac catheterization"</span>),</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>], columns<span class="op">=</span>[<span class="st">"case_id"</span>, <span class="st">"room"</span>, <span class="st">"start"</span>, <span class="st">"procedure"</span>])</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>schedule.groupby(<span class="st">"procedure"</span>).size().rename(<span class="st">"cases"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="10">
+<pre><code>procedure
+Cardiac catheterization    3
+Knee replacement           4
+Name: cases, dtype: int64</code></pre>
+</div>
+</div>
+<p>The pick list is a join and a sum. Each case gets every line of its card (a merge on <code>procedure</code>). Then we add up the eaches by item, and turn them into issue units with the pack size, rounding up.</p>
+<div id="8f2dc946" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>picks <span class="op">=</span> schedule.merge(cards, on<span class="op">=</span><span class="st">"procedure"</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>pick_list <span class="op">=</span> picks.groupby(<span class="st">"item_id"</span>).qty_each.<span class="bu">sum</span>().to_frame()</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>pick_list[<span class="st">"pack"</span>] <span class="op">=</span> pick_list.index.<span class="bu">map</span>(PACK)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>pick_list[<span class="st">"units_needed"</span>] <span class="op">=</span> np.ceil(pick_list.qty_each <span class="op">/</span> pick_list.pack).astype(<span class="bu">int</span>)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>pick_list[<span class="st">"dc1_on_hand"</span>] <span class="op">=</span> [<span class="bu">int</span>(p2p.on_hand(i)) <span class="cf">for</span> i <span class="kw">in</span> pick_list.index]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>pick_list[<span class="st">"dc1_eaches"</span>] <span class="op">=</span> pick_list.dc1_on_hand <span class="op">*</span> pick_list.pack</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>pick_list[<span class="st">"short_each"</span>] <span class="op">=</span> (pick_list.qty_each <span class="op">-</span> pick_list.dc1_eaches).clip(lower<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>pick_list[<span class="st">"status"</span>] <span class="op">=</span> np.where(pick_list.short_each <span class="op">&gt;</span> <span class="dv">0</span>, <span class="st">"SHORT"</span>, <span class="st">"ok"</span>)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>pick_list.assign(description<span class="op">=</span>pick_list.index.<span class="bu">map</span>(items.description).<span class="bu">str</span>[:<span class="dv">28</span>])[</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    [<span class="st">"description"</span>, <span class="st">"qty_each"</span>, <span class="st">"pack"</span>, <span class="st">"units_needed"</span>, <span class="st">"dc1_on_hand"</span>, <span class="st">"short_each"</span>, <span class="st">"status"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">qty_each</th>
+<th data-quarto-table-cell-role="th">pack</th>
+<th data-quarto-table-cell-role="th">units_needed</th>
+<th data-quarto-table-cell-role="th">dc1_on_hand</th>
+<th data-quarto-table-cell-role="th">short_each</th>
+<th data-quarto-table-cell-role="th">status</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20003</td>
+<td>Surgical gloves, sterile, si</td>
+<td>36</td>
+<td>50</td>
+<td>1</td>
+<td>10</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20004</td>
+<td>Surgical masks, ear loop, 50</td>
+<td>36</td>
+<td>50</td>
+<td>1</td>
+<td>175</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20007</td>
+<td>Surgical gowns, sterile, lar</td>
+<td>25</td>
+<td>20</td>
+<td>2</td>
+<td>1</td>
+<td>5</td>
+<td>SHORT</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-30001</td>
+<td>Syringe 3 mL with needle, 10</td>
+<td>12</td>
+<td>100</td>
+<td>1</td>
+<td>87</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-30002</td>
+<td>Syringe 10 mL without needle</td>
+<td>40</td>
+<td>100</td>
+<td>1</td>
+<td>54</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-30003</td>
+<td>IV administration set, 20</td>
+<td>7</td>
+<td>20</td>
+<td>1</td>
+<td>27</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-30004</td>
+<td>IV bag, saline 1000 mL, 12</td>
+<td>18</td>
+<td>12</td>
+<td>2</td>
+<td>48</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-30005</td>
+<td>Alcohol prep pads, 200</td>
+<td>64</td>
+<td>200</td>
+<td>1</td>
+<td>75</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-30006</td>
+<td>Pulse oximeter sensors, adul</td>
+<td>3</td>
+<td>24</td>
+<td>1</td>
+<td>7</td>
+<td>0</td>
+<td>ok</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Most lines are easy. Seven cases need 36 pairs of sterile gloves, less than one box, and DC1 has ten boxes. But the gowns are a problem. Four knee replacements need four gowns each and three catheterizations need three each: 25 gowns. DC1 has one case of 20. We compare in eaches, because the cart is picked in eaches: DC1 can open a case and send part of it to the OR. Even so, five gowns are missing.</p>
+<div id="cbf2decb" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>short <span class="op">=</span> pick_list[pick_list.status <span class="op">==</span> <span class="st">"SHORT"</span>]</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> item_id, row <span class="kw">in</span> short.iterrows():</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>item_id<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>items<span class="sc">.</span>loc[item_id, <span class="st">'description'</span>]<span class="sc">}</span><span class="ss">: need </span><span class="sc">{</span>row<span class="sc">.</span>qty_each<span class="sc">}</span><span class="ss"> each, "</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"DC1 has </span><span class="sc">{</span>row<span class="sc">.</span>dc1_eaches<span class="sc">}</span><span class="ss">, short </span><span class="sc">{</span>row<span class="sc">.</span>short_each<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> short.empty:</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"No shortages: every cart can be picked."</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>ITM-20007 Surgical gowns, sterile, large, 20: need 25 each, DC1 has 20, short 5</code></pre>
+</div>
+</div>
+<p>If the check finds a shortage the evening before, the team still has choices. A buyer can place a rush order. Another hospital in the network can lend stock. The surgeon can approve a substitute item. The worst time to find a shortage is at 7:25 am, with the patient asleep on the table. That is why the check runs the day before. It is the same billion dollar toilet paper question from <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="quarto-xref"><span>Chapter 1</span></a> on a small scale: the data to see the shortage exists before the shortage happens.</p>
+</section>
+<section id="measuring-inventory-turns-and-days-on-hand" class="level2" data-number="15.7">
+<h2 data-number="15.7" class="anchored" data-anchor-id="measuring-inventory-turns-and-days-on-hand"><span class="header-section-number">15.7</span> Measuring inventory: turns and days on hand</h2>
+<p>How much stock is the right amount? Two measures help. Both compare how much we use with how much we hold.</p>
+<p><strong>Inventory turns</strong> count how many times the stock is used up and replaced in a year.</p>
+<p><span class="math display">\[
+\text{turns} = \frac{I}{\bar{V}}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(I\)</span> is the value of all issues in the year, at cost,</li>
+<li><span class="math inline">\(\bar{V}\)</span> is the average value of the inventory over the year.</li>
+</ul>
+<p><strong>Days on hand</strong> turn the same idea into days: how long the stock would last at the normal rate of use.</p>
+<p><span class="math display">\[
+\text{days on hand} = \frac{365}{\text{turns}}
+\]</span></p>
+<p>where 365 is the number of days in a year. High turns and few days on hand mean lean stock: little cash tied up, but less cushion in a crisis. Low turns mean plenty of stock: more cushion, but more cash on the shelf and more items that may expire.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>turns <span class="op">=</span> annual_issue_value <span class="op">/</span> average_inventory_value</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>days_on_hand <span class="op">=</span> <span class="dv">365</span> <span class="op">/</span> turns</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The simulation records both inputs. <code>msr_line.issued_value</code> is the value of each issue at DC1, and <code>stock_weekly.value</code> is DC1’s stock value at the end of each week. We compare 2019 with 2020.</p>
+<div id="f41a098e" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>ml <span class="op">=</span> sim[<span class="st">"msr_line"</span>].merge(sim[<span class="st">"msr_header"</span>][[<span class="st">"msr_id"</span>, <span class="st">"msr_date"</span>]], on<span class="op">=</span><span class="st">"msr_id"</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>ml[<span class="st">"year"</span>] <span class="op">=</span> ml.msr_date.dt.year</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>sw <span class="op">=</span> sim[<span class="st">"stock_weekly"</span>].assign(year<span class="op">=</span><span class="kw">lambda</span> d: d.week.dt.year)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>issued <span class="op">=</span> ml[ml.year.isin([<span class="dv">2019</span>, <span class="dv">2020</span>])].groupby([<span class="st">"item_id"</span>, <span class="st">"year"</span>]).issued_value.<span class="bu">sum</span>()</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>avg_inv <span class="op">=</span> sw[sw.year.isin([<span class="dv">2019</span>, <span class="dv">2020</span>])].groupby([<span class="st">"item_id"</span>, <span class="st">"year"</span>]).value.mean()</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>measures <span class="op">=</span> pd.DataFrame({<span class="st">"issued"</span>: issued, <span class="st">"avg_inventory"</span>: avg_inv})</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>measures[<span class="st">"turns"</span>] <span class="op">=</span> measures.issued <span class="op">/</span> measures.avg_inventory</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>measures[<span class="st">"days_on_hand"</span>] <span class="op">=</span> <span class="dv">365</span> <span class="op">/</span> measures.turns</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>turns <span class="op">=</span> measures.turns.unstack().<span class="bu">round</span>(<span class="dv">1</span>)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>turns[<span class="st">"category"</span>] <span class="op">=</span> items.category.reindex(turns.index)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>turns.groupby(<span class="st">"category"</span>)[[<span class="dv">2019</span>, <span class="dv">2020</span>]].median()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th">year</th>
+<th data-quarto-table-cell-role="th">2019</th>
+<th data-quarto-table-cell-role="th">2020</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">category</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Cleaning and Disinfecting</td>
+<td>57.30</td>
+<td>15.70</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Medical-Surgical</td>
+<td>85.30</td>
+<td>52.95</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">PPE</td>
+<td>38.25</td>
+<td>4.65</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Paper and Janitorial</td>
+<td>68.65</td>
+<td>32.15</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Pharmacy</td>
+<td>79.60</td>
+<td>47.60</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Respiratory</td>
+<td>43.65</td>
+<td>13.85</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The table shows the median turns of each category. In 2019, DC1 turned most items 40 to 85 times a year, so each item sat on the shelf about four to nine days. In 2020, turns fell sharply, most of all for protective equipment, which dropped below 5 turns. That is about 80 days on hand. Two things happened at once. Panic orders and long supplier lead times made DC1 build large stocks of masks and gowns. And PPE prices rose to almost twice their normal level, so each box on the shelf was worth more.</p>
+<div id="cell-fig-turns" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> turns.sort_values(<span class="dv">2019</span>)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> np.arange(<span class="bu">len</span>(t))</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">7</span>))</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>ax.barh(y <span class="op">-</span> <span class="fl">0.2</span>, t[<span class="dv">2019</span>], height<span class="op">=</span><span class="fl">0.4</span>, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"2019"</span>)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>ax.barh(y <span class="op">+</span> <span class="fl">0.2</span>, t[<span class="dv">2020</span>], height<span class="op">=</span><span class="fl">0.4</span>, color<span class="op">=</span>TEAL, label<span class="op">=</span><span class="st">"2020"</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>ax.set_yticks(y, [<span class="ss">f"</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>items<span class="sc">.</span>loc[i, <span class="st">'description'</span>][:<span class="dv">24</span>]<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> i <span class="kw">in</span> t.index], fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Inventory turns per year (issues / average stock value)"</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"DC1 inventory turns, 2019 vs 2020"</span>)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-turns" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-turns-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch15-inventory-par-carts_files/figure-html/fig-turns-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-turns-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.2: Inventory turns at DC1 by item, 2019 and 2020. Stock of protective equipment and cleaning supplies built up in 2020, so turns fell.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Our 2019 turns are higher than most real hospitals report. Many US hospitals turn their supplies about 10 to 20 times a year. Two reasons explain the gap. Our simulated DC1 is very lean: suppliers deliver within a few days, and DC1 orders every week. And the <code>stock_weekly</code> snapshot is taken right after the week’s issues, when the shelves are at their lowest. A real report would average daily balances. The comparison between years is still fair, because both years are measured the same way.</p>
+</section>
+<section id="abc-classification" class="level2" data-number="15.8">
+<h2 data-number="15.8" class="anchored" data-anchor-id="abc-classification"><span class="header-section-number">15.8</span> ABC classification</h2>
+<p>A hospital may stock 20,000 items. Nobody can watch all of them with the same care. <strong>ABC classification</strong> sorts items by their annual value, so the team knows where to look first.</p>
+<ul>
+<li><strong>A items</strong>: the few items that make up about 80% of the value.</li>
+<li><strong>B items</strong>: the next 15%.</li>
+<li><strong>C items</strong>: the many small items that make up the last 5%.</li>
+</ul>
+<p>A items get the most attention: tighter pars, more frequent cycle counts, and a close watch on price. C items get simple rules. Note that ABC is about money, not about how critical an item is. A cheap item can still stop a surgery. The item master’s <code>critical</code> flag from <a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a> covers that, and a good team uses both.</p>
+<p>We classify DC1’s items by their 2019 issued value. The class depends on where an item starts on the cumulative share. An item whose running total <em>before</em> it is under 80% is an A item, so the item that crosses the line still counts as A.</p>
+<div id="c0c2da85" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>value_2019 <span class="op">=</span> (ml[ml.year <span class="op">==</span> <span class="dv">2019</span>].groupby(<span class="st">"item_id"</span>).issued_value.<span class="bu">sum</span>()</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>              .sort_values(ascending<span class="op">=</span><span class="va">False</span>).rename(<span class="st">"issued_value"</span>).to_frame())</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>value_2019[<span class="st">"share"</span>] <span class="op">=</span> value_2019.issued_value <span class="op">/</span> value_2019.issued_value.<span class="bu">sum</span>()</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>value_2019[<span class="st">"cum_share"</span>] <span class="op">=</span> value_2019.share.cumsum()</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> value_2019.cum_share <span class="op">-</span> value_2019.share</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>value_2019[<span class="st">"abc"</span>] <span class="op">=</span> np.select([before <span class="op">&lt;</span> <span class="fl">0.80</span>, before <span class="op">&lt;</span> <span class="fl">0.95</span>], [<span class="st">"A"</span>, <span class="st">"B"</span>], <span class="st">"C"</span>)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>value_2019.groupby(<span class="st">"abc"</span>).agg(items<span class="op">=</span>(<span class="st">"share"</span>, <span class="st">"size"</span>), share<span class="op">=</span>(<span class="st">"share"</span>, <span class="st">"sum"</span>)).<span class="bu">round</span>(<span class="dv">3</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="15">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">items</th>
+<th data-quarto-table-cell-role="th">share</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">abc</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">A</td>
+<td>15</td>
+<td>0.800</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">B</td>
+<td>7</td>
+<td>0.151</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">C</td>
+<td>6</td>
+<td>0.049</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-pareto" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>colour <span class="op">=</span> {<span class="st">"A"</span>: NAVY, <span class="st">"B"</span>: TEAL, <span class="st">"C"</span>: GREY}</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.arange(<span class="bu">len</span>(value_2019))</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>ax.bar(x, value_2019.issued_value, color<span class="op">=</span>value_2019.abc.<span class="bu">map</span>(colour))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(x, value_2019.index.<span class="bu">str</span>[<span class="op">-</span><span class="dv">5</span>:], rotation<span class="op">=</span><span class="dv">90</span>, fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>money_axis(ax)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Issued value in 2019"</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"ABC classification of DC1 items (2019)"</span>)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>ax2 <span class="op">=</span> ax.twinx()</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>ax2.plot(x, value_2019.cum_share <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span>AMBER, marker<span class="op">=</span><span class="st">"o"</span>, markersize<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> level <span class="kw">in</span> (<span class="dv">80</span>, <span class="dv">95</span>):</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    ax2.axhline(level, color<span class="op">=</span>GREY, linestyle<span class="op">=</span><span class="st">":"</span>, linewidth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>ax2.set_ylim(<span class="dv">0</span>, <span class="dv">105</span>)</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>ax2.set_ylabel(<span class="st">"Cumulative share (%)"</span>)</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>ax2.grid(<span class="va">False</span>)</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>handles <span class="op">=</span> [plt.Rectangle((<span class="dv">0</span>, <span class="dv">0</span>), <span class="dv">1</span>, <span class="dv">1</span>, color<span class="op">=</span>c) <span class="cf">for</span> c <span class="kw">in</span> colour.values()]</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>ax.legend(handles, [<span class="ss">f"Class </span><span class="sc">{</span>k<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> k <span class="kw">in</span> colour], loc<span class="op">=</span><span class="st">"center right"</span>)</span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-pareto" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-pareto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch15-inventory-par-carts_files/figure-html/fig-pareto-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-pareto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.3: Pareto chart of DC1 items by 2019 issued value. Bars show each item’s value, coloured by ABC class; the line shows the cumulative share.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Toilet tissue tops the list. It is cheap per roll, but the network uses hundreds of cases a week. Paper towels, hand sanitizer and exam gloves follow. Our split is flatter than the classic one: about half of the 28 items are A items. That is because our item master holds only common, high-use items. In a real hospital with thousands of items, often 10% to 20% of the items make up 80% of the value.</p>
+</section>
+<section id="cycle-counts-and-shrinkage" class="level2" data-number="15.9">
+<h2 data-number="15.9" class="anchored" data-anchor-id="cycle-counts-and-shrinkage"><span class="header-section-number">15.9</span> Cycle counts and shrinkage</h2>
+<p>The perpetual record at DC1 is only as good as the transactions behind it. A box falls behind a shelf. A picker sends 12 boxes but scans 10. A carton is damaged and thrown away without a record. Over time, the <strong>book quantity</strong> (what the ERP says) drifts away from the <strong>physical quantity</strong> (what is really on the shelf). The loss is called <strong>shrinkage</strong>.</p>
+<p>To find it, warehouses count. A full <strong>physical inventory</strong> counts everything at once, often at year end, and may close the warehouse for a day. A <strong>cycle count</strong> counts a few items every day, so that each item is counted several times a year without stopping work. ABC sets the rhythm: many hospitals count A items monthly, B items quarterly and C items once or twice a year.</p>
+<p>When the count differs from the book, someone checks first: a late receipt, an issue typed on the wrong item. If nothing explains the difference, the book is adjusted to match the shelf. The adjustment takes the missing units out of inventory and charges them to expense.</p>
+<p>At Cedar Valley, a cycle count at DC1 on January 24, 2020 finds fewer boxes of medium exam gloves than the book says. We post the adjustment as an MSR to department D410 Supply Chain, at DC1. Our <code>MaterialServiceRequest</code> has no memo field, so we put the reason in the requester text and use a clear document number.</p>
+<div id="06abd6b5" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>item_id <span class="op">=</span> <span class="st">"ITM-20001"</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>book_qty <span class="op">=</span> p2p.on_hand(item_id)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>counted <span class="op">=</span> book_qty <span class="op">-</span> <span class="dv">6</span>                                <span class="co"># six boxes cannot be found</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>item_id<span class="sc">}</span><span class="ss">: book </span><span class="sc">{</span>book_qty<span class="sc">:,.0f}</span><span class="ss">, counted </span><span class="sc">{</span>counted<span class="sc">:,.0f}</span><span class="ss">, "</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"difference </span><span class="sc">{</span>counted <span class="op">-</span> book_qty<span class="sc">:,.0f}</span><span class="ss">"</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>adj <span class="op">=</span> MaterialServiceRequest(<span class="st">"CC-200124-01"</span>, date(<span class="dv">2020</span>, <span class="dv">1</span>, <span class="dv">24</span>), <span class="st">"D410"</span>, <span class="st">"DC1"</span>,</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>                             from_location<span class="op">=</span><span class="st">"DC1"</span>,</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>                             requester<span class="op">=</span><span class="st">"Cycle count shrinkage: 6 boxes not found"</span>)</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>adj.add(item_id, book_qty <span class="op">-</span> counted)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>p2p.issue(adj)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>lines <span class="op">=</span> gl.lines_frame()</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>lines.loc[lines.reference <span class="op">==</span> <span class="st">"CC-200124-01"</span>, cols <span class="op">+</span> [<span class="st">"description"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>ITM-20001: book 292, counted 286, difference -6</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">department</th>
+<th data-quarto-table-cell-role="th">location</th>
+<th data-quarto-table-cell-role="th">debit</th>
+<th data-quarto-table-cell-role="th">credit</th>
+<th data-quarto-table-cell-role="th">description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">297</td>
+<td>14</td>
+<td>2020-01-24</td>
+<td>CC-200124-01</td>
+<td>6750</td>
+<td>Medical and Surgical Supplies Expense</td>
+<td>D410</td>
+<td>DC1</td>
+<td>53.4</td>
+<td>0.0</td>
+<td>MSR CC-200124-01 to D410 at DC1</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">298</td>
+<td>14</td>
+<td>2020-01-24</td>
+<td>CC-200124-01</td>
+<td>1220</td>
+<td>Inventory - Supplies</td>
+<td>NaN</td>
+<td>DC1</td>
+<td>0.0</td>
+<td>53.4</td>
+<td>MSR CC-200124-01 to D410 at DC1</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The entry debits 6750 Medical and Surgical Supplies Expense for D410 and credits 1220 Inventory - Supplies. The book quantity now equals the count.</p>
+<div id="1a9e6bee" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>item_id<span class="sc">}</span><span class="ss"> on hand after adjustment: </span><span class="sc">{</span>p2p<span class="sc">.</span>on_hand(item_id)<span class="sc">:,.0f}</span><span class="ss">"</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"GL 1220 $</span><span class="sc">{</span>gl<span class="sc">.</span>balance(<span class="st">'1220'</span>)<span class="sc">:,.2f}</span><span class="ss"> = stock records "</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"$</span><span class="sc">{</span>p2p<span class="sc">.</span>inventory_frame()<span class="sc">.</span>value<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>ITM-20001 on hand after adjustment: 286
+GL 1220 $26,413.40 = stock records $26,413.40</code></pre>
+</div>
+</div>
+<p>The ledger and the stock records still agree, because the adjustment went through the same <code>issue</code> path as every other movement. Many hospitals use a separate expense account for shrinkage, such as “Inventory adjustments”, so the loss is easy to see on a report. Charging it to Supply Chain, not to a clinical unit, keeps it out of the ICU’s budget, because the ICU did not lose the boxes.</p>
+</section>
+<section id="medicines-lots-expiry-and-first-expiry-first-out" class="level2" data-number="15.10">
+<h2 data-number="15.10" class="anchored" data-anchor-id="medicines-lots-expiry-and-first-expiry-first-out"><span class="header-section-number">15.10</span> Medicines: lots, expiry and first expiry, first out</h2>
+<p>Medicines need more care than gloves. Three ideas matter.</p>
+<p>A <strong>lot number</strong> (or batch number) identifies one production run of a drug. Every vial of heparin made in the same run shares a lot number. If the maker finds a problem, it recalls that lot. The hospital must then find every vial of that lot: on DC1’s shelves, in the pharmacy and on the units. That is only possible if each receipt and issue records the lot.</p>
+<p>An <strong>expiry date</strong> is the last day a medicine may be used. After it, the medicine must be thrown away, and its value becomes a loss. Some supplies expire too: sterile items, IV fluids, and test kits.</p>
+<p><strong>First expiry, first out</strong> (<strong>FEFO</strong>) is the picking rule that keeps waste low. When DC1 or the pharmacy picks a drug, it takes the lot that expires first, not the lot that arrived first. Usually those are the same lot, but not always: a new delivery can carry an earlier expiry date than the stock already on the shelf. The older rule, <strong>first in, first out</strong> (<strong>FIFO</strong>), works for paper towels. For medicines, FEFO is the rule.</p>
+<p>Our package keeps one quantity and one average cost per item, with no lots. That is enough for supplies. A full pharmacy inventory keeps the stock at the level of item, lot and expiry date, and a pick chooses lots in order of expiry. In the US, laws on drug tracing also ask hospitals to keep these records for each package. Pharmacy items at Cedar Valley still post to their own account, 1230 Inventory - Pharmacy, and expense to 6760 when issued.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Many hospitals no longer count supply rooms by hand. <strong>Automated dispensing cabinets</strong> are locked cabinets on the unit. A nurse signs in, picks a patient, and the cabinet opens only the drawer with the right item. It counts every item taken, so the on-hand quantity is always known, and the refill list for the pharmacy or DC1 prints itself. Cabinets are common for medicines and are spreading to supplies.</p>
+<p>Some hospitals also put <strong>RFID</strong> (radio frequency identification) tags on expensive items, such as implants and special catheters. A reader in the cabinet or the room sees each tag, so the system knows which item, which lot and which expiry date is on the shelf, and which patient it was used on. Both tools turn a par location into a perpetual location. The ideas in this chapter stay the same: a par, a count and a refill.</p>
+</div>
+</div>
+</section>
+<section id="summary" class="level2" data-number="15.11">
+<h2 data-number="15.11" class="anchored" data-anchor-id="summary"><span class="header-section-number">15.11</span> Summary</h2>
+<ul>
+<li>A hospital keeps inventory in layers. DC1 holds owned stock in 1220 and 1230 and tracks every unit. Supply rooms and carts are par locations, usually expensed when the items are issued to them.</li>
+<li>A par level is the quantity a par location should hold after a refill. We size it as <span class="math inline">\(P = d \times T + s\)</span>: daily use times days between refills, plus safety stock.</li>
+<li>A periodic count refills each item back to par: refill = par minus on hand. A two-bin (Kanban) system uses an empty bin as the signal instead.</li>
+<li>Each refill is an MSR, and each issue posts Dr expense for the unit, Cr inventory at DC1. The ICU’s supplies expense is the sum of its refills.</li>
+<li>A preference card lists what a surgeon needs for a procedure. Joining tomorrow’s schedule with the cards and summing by item gives the pick list, which we check against DC1 stock the day before.</li>
+<li>Inventory turns (issues divided by average stock) and days on hand (365 divided by turns) show how lean the stock is. At Cedar Valley, turns fell sharply in 2020 as PPE stock built up.</li>
+<li>ABC classification sorts items by annual value: A items get the most attention. Cycle counts find shrinkage, and an adjustment MSR brings the book back to the shelf.</li>
+<li>Medicines need lot numbers, expiry dates and first expiry, first out picking.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="15.12">
+<h2 data-number="15.12" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">15.12</span> Try it yourself</h2>
+<ol type="1">
+<li>Change the ICU pars to a daily refill (<span class="math inline">\(T = 1\)</span>) with half a day of safety stock. Which items get a smaller par? Run the week again. Does any item run out before the next morning?</li>
+<li>Compute pars for the Emergency department (D110) at Fresno from 2019 usage. Which items does the ED stock that the ICU does not?</li>
+<li>Add a third preference card, for example a hip replacement, and add three hip cases to tomorrow’s schedule. Which items become short?</li>
+<li>Classify DC1’s items by 2020 issued value instead of 2019. Which items move from B to A, and why?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="15.13">
+<h2 data-number="15.13" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">15.13</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Owned stock</td>
+<td>Items the hospital holds as an asset (1220, 1230) until they are issued</td>
+</tr>
+<tr class="even">
+<td>Perpetual inventory</td>
+<td>A stock record updated with every receipt and issue</td>
+</tr>
+<tr class="odd">
+<td>Par location</td>
+<td>A shelf, room or cart that holds each item at a target quantity</td>
+</tr>
+<tr class="even">
+<td>Par level</td>
+<td>The quantity an item should have at a par location right after a refill</td>
+</tr>
+<tr class="odd">
+<td>Periodic count</td>
+<td>Counting a par location at a fixed time to work out the refill</td>
+</tr>
+<tr class="even">
+<td>Two-bin system (Kanban)</td>
+<td>Two bins per item; an empty bin is the refill signal</td>
+</tr>
+<tr class="odd">
+<td>Safety stock</td>
+<td>Extra stock that covers a busy day or a late delivery</td>
+</tr>
+<tr class="even">
+<td>Preference card</td>
+<td>A surgeon’s list of supplies for one procedure</td>
+</tr>
+<tr class="odd">
+<td>Case cart</td>
+<td>A cart picked with the supplies for one surgery</td>
+</tr>
+<tr class="even">
+<td>Each</td>
+<td>A single unit, such as one glove pair or one syringe</td>
+</tr>
+<tr class="odd">
+<td>Pack size</td>
+<td>The number of eaches in one issue unit (box or case)</td>
+</tr>
+<tr class="even">
+<td>Inventory turns</td>
+<td>Annual issue value divided by average inventory value</td>
+</tr>
+<tr class="odd">
+<td>Days on hand</td>
+<td>365 divided by turns: how long the stock lasts</td>
+</tr>
+<tr class="even">
+<td>ABC classification</td>
+<td>Sorting items by annual value into A (80%), B (15%) and C (5%)</td>
+</tr>
+<tr class="odd">
+<td>Cycle count</td>
+<td>Counting a few items every day instead of everything at once</td>
+</tr>
+<tr class="even">
+<td>Shrinkage</td>
+<td>Stock that is lost, damaged or stolen without a record</td>
+</tr>
+<tr class="odd">
+<td>Lot number</td>
+<td>The number of one production run of a drug or product</td>
+</tr>
+<tr class="even">
+<td>FEFO</td>
+<td>First expiry, first out: pick the lot that expires first</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part2/ch14-aging-accruals-statements.html" class="pagination-link" aria-label="Payables aging, accruals and statements">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part3/ch16-auto-replenishment.html" class="pagination-link" aria-label="Auto-replenishment">
+        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

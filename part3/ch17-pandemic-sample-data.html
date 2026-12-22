@@ -1,0 +1,2659 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>17&nbsp; Sample data for the pandemic years – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part4/ch18-postgres-sixteen-questions.html" rel="next">
+<link href="../part3/ch16-auto-replenishment.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html">Part 3: Inventory and supply</a></li><li class="breadcrumb-item"><a href="../part3/ch17-pandemic-sample-data.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#a-thousand-random-rows" id="toc-a-thousand-random-rows" class="nav-link active" data-scroll-target="#a-thousand-random-rows"><span class="header-section-number">17.1</span> A thousand random rows</a></li>
+  <li><a href="#what-we-do-instead-a-simulation" id="toc-what-we-do-instead-a-simulation" class="nav-link" data-scroll-target="#what-we-do-instead-a-simulation"><span class="header-section-number">17.2</span> What we do instead: a simulation</a></li>
+  <li><a href="#mechanism-1-true-usage-and-the-covid-waves" id="toc-mechanism-1-true-usage-and-the-covid-waves" class="nav-link" data-scroll-target="#mechanism-1-true-usage-and-the-covid-waves"><span class="header-section-number">17.3</span> Mechanism 1: true usage and the COVID waves</a></li>
+  <li><a href="#mechanism-2-requests-are-not-usage" id="toc-mechanism-2-requests-are-not-usage" class="nav-link" data-scroll-target="#mechanism-2-requests-are-not-usage"><span class="header-section-number">17.4</span> Mechanism 2: requests are not usage</a></li>
+  <li><a href="#mechanism-3-the-elective-surgery-pause" id="toc-mechanism-3-the-elective-surgery-pause" class="nav-link" data-scroll-target="#mechanism-3-the-elective-surgery-pause"><span class="header-section-number">17.5</span> Mechanism 3: the elective surgery pause</a></li>
+  <li><a href="#mechanism-4-supplier-lead-times" id="toc-mechanism-4-supplier-lead-times" class="nav-link" data-scroll-target="#mechanism-4-supplier-lead-times"><span class="header-section-number">17.6</span> Mechanism 4: supplier lead times</a></li>
+  <li><a href="#mechanism-5-fill-rate-and-partial-receipts" id="toc-mechanism-5-fill-rate-and-partial-receipts" class="nav-link" data-scroll-target="#mechanism-5-fill-rate-and-partial-receipts"><span class="header-section-number">17.7</span> Mechanism 5: fill rate and partial receipts</a></li>
+  <li><a href="#mechanism-6-stockouts-and-the-bullwhip-at-dc1" id="toc-mechanism-6-stockouts-and-the-bullwhip-at-dc1" class="nav-link" data-scroll-target="#mechanism-6-stockouts-and-the-bullwhip-at-dc1"><span class="header-section-number">17.8</span> Mechanism 6: stockouts and the bullwhip at DC1</a></li>
+  <li><a href="#mechanism-7-prices" id="toc-mechanism-7-prices" class="nav-link" data-scroll-target="#mechanism-7-prices"><span class="header-section-number">17.9</span> Mechanism 7: prices</a></li>
+  <li><a href="#mechanism-8-invoices" id="toc-mechanism-8-invoices" class="nav-link" data-scroll-target="#mechanism-8-invoices"><span class="header-section-number">17.10</span> Mechanism 8: invoices</a></li>
+  <li><a href="#mechanism-9-the-weekly-payment-run" id="toc-mechanism-9-the-weekly-payment-run" class="nav-link" data-scroll-target="#mechanism-9-the-weekly-payment-run"><span class="header-section-number">17.11</span> Mechanism 9: the weekly payment run</a></li>
+  <li><a href="#the-data-dictionary" id="toc-the-data-dictionary" class="nav-link" data-scroll-target="#the-data-dictionary"><span class="header-section-number">17.12</span> The data dictionary</a></li>
+  <li><a href="#from-the-first-editions-files-to-the-new-tables" id="toc-from-the-first-editions-files-to-the-new-tables" class="nav-link" data-scroll-target="#from-the-first-editions-files-to-the-new-tables"><span class="header-section-number">17.13</span> From the first edition’s files to the new tables</a></li>
+  <li><a href="#data-quality-checks" id="toc-data-quality-checks" class="nav-link" data-scroll-target="#data-quality-checks"><span class="header-section-number">17.14</span> Data quality checks</a></li>
+  <li><a href="#post-it-to-the-general-ledger" id="toc-post-it-to-the-general-ledger" class="nav-link" data-scroll-target="#post-it-to-the-general-ledger"><span class="header-section-number">17.15</span> Post it to the general ledger</a></li>
+  <li><a href="#save-it-as-csv-files" id="toc-save-it-as-csv-files" class="nav-link" data-scroll-target="#save-it-as-csv-files"><span class="header-section-number">17.16</span> Save it as CSV files</a></li>
+  <li><a href="#seeds-periods-and-your-own-runs" id="toc-seeds-periods-and-your-own-runs" class="nav-link" data-scroll-target="#seeds-periods-and-your-own-runs"><span class="header-section-number">17.17</span> Seeds, periods and your own runs</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">17.18</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">17.19</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">17.20</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html">Part 3: Inventory and supply</a></li><li class="breadcrumb-item"><a href="../part3/ch17-pandemic-sample-data.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch17" class="quarto-section-identifier"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>Why a file of uniform random rows cannot teach a model to predict anything.</li>
+<li>How we simulate the whole Cedar Valley Health network, week by week, from 2019 to 2022.</li>
+<li>Nine mechanisms inside the simulation: COVID waves, panic requests, the surgery pause, late suppliers, partial deliveries, stockouts and the bullwhip, price spikes, messy invoices and the payment run.</li>
+<li>A data dictionary and an entity diagram for every table, and a map from the first edition’s files.</li>
+<li>How to check the data, post it to the general ledger, save it as CSV files and run it again with another seed.</li>
+</ul>
+<section id="a-thousand-random-rows" class="level2" data-number="17.1">
+<h2 data-number="17.1" class="anchored" data-anchor-id="a-thousand-random-rows"><span class="header-section-number">17.1</span> A thousand random rows</h2>
+<p>Part 5 of this book predicts things. Which items will surge next month? Which purchase orders will arrive late? How many gloves will Surgery ask for in winter? To learn any of this, a model needs history. It needs data where the past really explains the future.</p>
+<p>Real hospital data would be ideal, but nobody can publish it. It holds patient volumes, supplier prices and contract terms. So every book on this topic needs <strong>sample data</strong>: made-up data that we create with code.</p>
+<p>The first edition had a Jupyter notebook for this, written in Julia. It built a <code>PO.csv</code>, an <code>MSR.csv</code>, a <code>VOUCHER.csv</code>, a <code>SALES.csv</code> and a <code>SHIPRECEIPT.csv</code>. Each file had 1,000 rows. Each row took a random date between January 2020 and May 2022, a random unit, a random device from the FDA device list, a random quantity from 1 to 150 and a random price near $100. A comment in every cell said: “number of rows, scale as needed”. The text asked readers to make the files larger for meaningful results.</p>
+<p>That notebook did its job well. It gave readers real-looking files to load into a database and to draw as a graph. For queries and graphs, random rows are fine. Let us build the same idea in Python and see what happens when we ask it a question about time.</p>
+<div id="df59a9a4" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.simulate <span class="im">import</span> (simulate_cedar_valley, post_to_ledger, load_csv,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>                              SITE_SCALE, SITE_DEPARTMENTS, NETWORK_WEEKLY_USE,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>                              SUPPLIER_PROFILE, price_index, ELECTIVE_PAUSE)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> (new_cedar_valley, wave_strength, COVID_WAVES,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>                                 CATEGORY_SHOCK, items_frame, suppliers_frame)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.statements <span class="im">import</span> income_statement, account_balances</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>pd.set_option(<span class="st">"display.width"</span>, <span class="dv">120</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>pd.set_option(<span class="st">"display.max_columns"</span>, <span class="dv">12</span>)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>pd.set_option(<span class="st">"display.float_format"</span>, <span class="st">"</span><span class="sc">{:,.2f}</span><span class="st">"</span>.<span class="bu">format</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div id="cell-fig-random-rows" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">1000</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>days <span class="op">=</span> pd.date_range(<span class="st">"2020-01-01"</span>, <span class="st">"2022-05-01"</span>, freq<span class="op">=</span><span class="st">"D"</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>random_po <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"PO_DATE"</span>: rng.choice(days, n),</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"VENDOR"</span>: rng.choice(suppliers_frame().name, n),</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITEM"</span>: rng.choice(items_frame().description, n),</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"QTY"</span>: rng.integers(<span class="dv">1</span>, <span class="dv">151</span>, n),</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"UNIT_PRICE"</span>: rng.normal(<span class="dv">100</span>, <span class="dv">2</span>, n).<span class="bu">round</span>(<span class="dv">2</span>),</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>weekly <span class="op">=</span> random_po.set_index(<span class="st">"PO_DATE"</span>).QTY.resample(<span class="st">"W-MON"</span>).<span class="bu">sum</span>()</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.2</span>))</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>ax.plot(weekly.index, weekly, color<span class="op">=</span>GREY)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Random rows: units ordered per week"</span>)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Units"</span>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(random_po.head(<span class="dv">3</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-random-rows" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-random-rows-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-random-rows-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-random-rows-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.1: One thousand random purchase order lines, in the style of the first edition. The weekly quantity jumps up and down with no season, no waves and no pattern to learn.
+</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>     PO_DATE                           VENDOR                           ITEM  QTY  UNIT_PRICE
+0 2021-02-07     Clearbrook Cleaning Products     IV bag, saline 1000 mL, 12   77       98.00
+1 2021-03-12        Granite State Respiratory  Syringe 3 mL with needle, 100   92      100.28
+2 2021-10-05  Tri-County Biomedical Equipment   Surgical masks, ear loop, 50   83      103.15</code></pre>
+</div>
+</div>
+<p>Look at the chart. March 2020 looks like any other month. There is nothing to predict, because nothing causes anything. Three things are missing.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>What is missing</th>
+<th>What it means</th>
+<th>Why prediction needs it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Waves</td>
+<td>Demand does not rise in winter or in a COVID wave</td>
+<td>A forecast learns from shapes over time</td>
+</tr>
+<tr class="even">
+<td>Links between tables</td>
+<td>A voucher does not point to a receipt, a receipt does not point to a PO</td>
+<td>Lead time, match and payment questions need the chain</td>
+</tr>
+<tr class="odd">
+<td>Cause and effect</td>
+<td>A late supplier does not cause a stockout. A stockout does not cause panic</td>
+<td>A model learns why, not only what</td>
+</tr>
+</tbody>
+</table>
+<p>Look at the prices too. A ventilator costs about $100 here, and so does a box of gloves. Making the files bigger does not help. One million random rows have the same flat line, only smoother. Scale gives you more noise, not more signal.</p>
+</section>
+<section id="what-we-do-instead-a-simulation" class="level2" data-number="17.2">
+<h2 data-number="17.2" class="anchored" data-anchor-id="what-we-do-instead-a-simulation"><span class="header-section-number">17.2</span> What we do instead: a simulation</h2>
+<p>This book builds sample data in a different way. We do not draw rows at random. We write down the rules of the business, and let a computer play them out, one week at a time, for four years. This is called a <strong>simulation</strong>: a small program world that behaves like the real one.</p>
+<p>Each week, every department at every hospital uses supplies. It asks the distribution center (DC1) for them. DC1 issues what it has, then orders more from suppliers. Suppliers ship. Receipts lead to invoices, and invoices lead to payments. The COVID waves push on this loop from the outside.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-sim-loop" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sim-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-sim-loop">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    W["COVID wave strength this week"] -.-&gt; A
+    W -.-&gt; E
+    A["Departments use supplies (true usage)"] --&gt; B["Departments ask DC1 with an MSR"]
+    B --&gt; C["DC1 issues from stock, short lines wait"]
+    C --&gt; D["DC1 reviews stock and orders up to target"]
+    D --&gt; E["Supplier ships, late or partial in a wave"]
+    E --&gt; F["Receipt at DC1"]
+    F --&gt; C
+    F --&gt; G["Supplier invoice, entered as a voucher"]
+    G --&gt; H["Friday payment run"]
+    H --&gt; I["Monthly summary entries in the general ledger"]
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sim-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.2: One week in the simulation. Every arrow is a rule in erp_p2p.simulate. The COVID waves change usage, requests, lead times, fill rates and prices.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The code is in <code>erp_p2p.simulate</code>, in one function: <code>simulate_cedar_valley()</code>. It takes about six seconds. We run it once here and use the result for the rest of the chapter.</p>
+<div id="71c46158" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>sim <span class="op">=</span> simulate_cedar_valley()          <span class="co"># 2019-01-07 to 2022-12-26, seed=2020</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> sim[<span class="st">"items"</span>].set_index(<span class="st">"item_id"</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>cat_of <span class="op">=</span> items.category</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, df <span class="kw">in</span> sim.tables.items():</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:20s}</span><span class="ss"> </span><span class="sc">{</span><span class="bu">len</span>(df)<span class="sc">:&gt;7,}</span><span class="ss"> rows"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>items                     33 rows
+suppliers                  8 rows
+usage                 39,520 rows
+opening_stock             28 rows
+stock_weekly           5,824 rows
+msr_header             3,328 rows
+msr_line              39,520 rows
+requisition_header     5,173 rows
+requisition_line       5,173 rows
+po_header              5,173 rows
+po_line                5,173 rows
+receipt_header         6,644 rows
+receipt_line           6,644 rows
+voucher_header         6,607 rows
+voucher_line           6,607 rows
+payment                6,479 rows</code></pre>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Everything in these tables is made up. Cedar Valley Health, its departments, its suppliers and every number are invented. The <em>shapes</em> are realistic. Use rises in winter and in five COVID waves. Departments over-ask in March 2020. Planned surgery stops for seven weeks. An overseas supplier ships later and less in every wave. Glove prices jump in 2021. Some invoices come late, some with wrong prices, some twice. The <em>numbers</em> are not real statistics. Do not quote them as facts about any real hospital or any real pandemic. Real ERP data has the same tables and the same kinds of events, so everything you learn here works on real data too.</p>
+</div>
+</div>
+<p>The result is a <code>SimulationResult</code>. Its <code>tables</code> attribute is a dict of pandas DataFrames, and <code>sim["name"]</code> is a short way to get one. The columns are the same as <code>to_frames()</code> from part 2, plus two extra tables: true weekly <code>usage</code> and weekly <code>stock_weekly</code> at DC1.</p>
+<p>Now we walk through the mechanisms one by one. Each has a short explanation and a chart, so you can see the rule in the data.</p>
+</section>
+<section id="mechanism-1-true-usage-and-the-covid-waves" class="level2" data-number="17.3">
+<h2 data-number="17.3" class="anchored" data-anchor-id="mechanism-1-true-usage-and-the-covid-waves"><span class="header-section-number">17.3</span> Mechanism 1: true usage and the COVID waves</h2>
+<p>The simulation starts with <strong>true usage</strong>: how many units each department really used each week. In a real ERP you never see this number directly. You see requests and issues. Here we know the truth, so later chapters can check how close a forecast gets.</p>
+<p>The usage of item <span class="math inline">\(i\)</span> in department <span class="math inline">\(d\)</span> in week <span class="math inline">\(t\)</span> is:</p>
+<p><span class="math display">\[
+u_{d,i,t} = b_{d,i} \times s_t \times \left(1 + k_c \, w_t\right) \times \varepsilon_{d,i,t}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(u_{d,i,t}\)</span> is the number of units used.</li>
+<li><span class="math inline">\(b_{d,i}\)</span> is the <strong>base</strong>: normal weekly use. It is the network total in <code>NETWORK_WEEKLY_USE</code>, split by site size (<code>SITE_SCALE</code>: Fresno 1.0, Sacramento 0.6, each clinic 0.15) and by the department’s share of the item.</li>
+<li><span class="math inline">\(s_t\)</span> is the <strong>season</strong>: <span class="math inline">\(1 + 0.06\cos\left(2\pi\,(\text{day of year} - 15)/365\right)\)</span>. It is 6% above normal in mid-January and 6% below in mid-July.</li>
+<li><span class="math inline">\(k_c\)</span> is the <strong>shock</strong> of the item’s category <span class="math inline">\(c\)</span>: how much use rises at the top of a full wave. PPE has 3.5, so a full wave makes PPE use 4.5 times normal. Paper has only 0.15.</li>
+<li><span class="math inline">\(w_t\)</span> is the <strong>wave strength</strong>, a number from 0 to 1. Each of the five waves in <code>COVID_WAVES</code> is a bell curve with a peak date, a width in weeks and a height. <span class="math inline">\(w_t\)</span> is the highest of the five curves that week.</li>
+<li><span class="math inline">\(\varepsilon_{d,i,t}\)</span> is <strong>noise</strong>: a random number near 1 (normal, standard deviation 0.06), so no two weeks are the same.</li>
+</ul>
+<p>The same formula in Python, for N95 respirators across the network:</p>
+<div id="bdb753f1" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>weeks <span class="op">=</span> pd.date_range(<span class="st">"2019-01-07"</span>, <span class="st">"2022-12-26"</span>, freq<span class="op">=</span><span class="st">"W-MON"</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>season <span class="op">=</span> <span class="dv">1</span> <span class="op">+</span> <span class="fl">0.06</span> <span class="op">*</span> np.cos(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> (weeks.day_of_year.to_numpy() <span class="op">-</span> <span class="dv">15</span>) <span class="op">/</span> <span class="dv">365</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>wave <span class="op">=</span> wave_strength(weeks)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>shock, panic_mult <span class="op">=</span> CATEGORY_SHOCK[<span class="st">"PPE"</span>]</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>simulated <span class="op">=</span> sim[<span class="st">"usage"</span>].query(<span class="st">"item_id == 'ITM-20005'"</span>).groupby(<span class="st">"week"</span>).used.<span class="bu">sum</span>()</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>base <span class="op">=</span> simulated.loc[<span class="st">"2019"</span>].mean() <span class="op">/</span> season[weeks.year <span class="op">==</span> <span class="dv">2019</span>].mean()</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>expected <span class="op">=</span> base <span class="op">*</span> season <span class="op">*</span> (<span class="dv">1</span> <span class="op">+</span> shock <span class="op">*</span> wave)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Base (normal week): </span><span class="sc">{</span>base<span class="sc">:&gt;6,.0f}</span><span class="ss"> boxes"</span>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Formula at peak:    </span><span class="sc">{</span>expected<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:&gt;6,.0f}</span><span class="ss"> boxes"</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Simulation at peak: </span><span class="sc">{</span>simulated<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:&gt;6,.0f}</span><span class="ss"> boxes"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Base (normal week):    248 boxes
+Formula at peak:     1,128 boxes
+Simulation at peak:  1,139 boxes</code></pre>
+</div>
+</div>
+<p>The sites and departments do not cover the network figure exactly. The clinics have no Intensive Care, for example. So we take the base from the 2019 average, and then the formula and the simulation agree at the peak, up to noise. A few items have their own extra rule. Dexamethasone use follows the waves only from mid-June 2020, the week a large trial reported that it helps very sick patients. Syringes at the outpatient clinics rise in the first half of 2021, for vaccines.</p>
+<div id="cell-fig-usage-waves" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> shade_waves(ax, start<span class="op">=</span><span class="va">None</span>, end<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> peak, width, height <span class="kw">in</span> COVID_WAVES:</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>        lo, hi <span class="op">=</span> peak <span class="op">-</span> pd.Timedelta(weeks<span class="op">=</span>width), peak <span class="op">+</span> pd.Timedelta(weeks<span class="op">=</span>width)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>        ax.axvspan(lo, hi, color<span class="op">=</span>GREY, alpha<span class="op">=</span><span class="fl">0.12</span> <span class="op">*</span> height, lw<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>use <span class="op">=</span> (sim[<span class="st">"usage"</span>].assign(category<span class="op">=</span><span class="kw">lambda</span> d: d.item_id.<span class="bu">map</span>(cat_of))</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>       .groupby([<span class="st">"week"</span>, <span class="st">"category"</span>]).used.<span class="bu">sum</span>().unstack())</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>index <span class="op">=</span> use <span class="op">/</span> use.loc[<span class="st">"2019"</span>].mean()</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>colors <span class="op">=</span> {<span class="st">"PPE"</span>: BLUE, <span class="st">"Cleaning and Disinfecting"</span>: TEAL, <span class="st">"Respiratory"</span>: NAVY,</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>          <span class="st">"Pharmacy"</span>: AMBER, <span class="st">"Medical-Surgical"</span>: RED, <span class="st">"Paper and Janitorial"</span>: GREY}</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> c, col <span class="kw">in</span> colors.items():</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    ax.plot(index.index, index[c], color<span class="op">=</span>col, lw<span class="op">=</span><span class="fl">1.4</span>, label<span class="op">=</span>c)</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>shade_waves(ax)</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"True usage by category (2019 average = 1)"</span>)</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Times the 2019 average"</span>)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>, ncol<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-usage-waves" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-usage-waves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-usage-waves-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-usage-waves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.3: True weekly usage by category across the network, as a share of the 2019 average. The grey bands are the five COVID waves. PPE, cleaning and respiratory supplies rise in every wave. Paper barely moves.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>This is the first thing random rows could never give us: a shape over time. A forecasting model in chapter 23 can learn that PPE follows the waves and paper does not.</p>
+</section>
+<section id="mechanism-2-requests-are-not-usage" class="level2" data-number="17.4">
+<h2 data-number="17.4" class="anchored" data-anchor-id="mechanism-2-requests-are-not-usage"><span class="header-section-number">17.4</span> Mechanism 2: requests are not usage</h2>
+<p>Departments do not send their true usage to DC1. They send requests, on a <strong>material service request (MSR)</strong>, the internal order we met in <a href="../part2/ch08-requisitions-msr-approvals.html" class="quarto-xref"><span>Chapter 8</span></a>. In calm weeks a request is close to usage, with a little noise. In March 2020 it was not. Every nurse manager saw the news and asked for more, just in case.</p>
+<p><span class="math display">\[
+q_{d,i,t} = u_{d,i,t} \times \left(1 + m_c \, p_t\right) \times \eta_{d,i,t}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(q_{d,i,t}\)</span> is the quantity asked on the MSR line.</li>
+<li><span class="math inline">\(u_{d,i,t}\)</span> is the true usage from mechanism 1.</li>
+<li><span class="math inline">\(m_c\)</span> is the <strong>panic multiplier</strong> of the category, the second number in <code>CATEGORY_SHOCK</code>. Paper has 2.8, cleaning 2.5, PPE 2.0.</li>
+<li><span class="math inline">\(p_t\)</span> is the <strong>panic curve</strong>: a bell curve with its peak in the week of 16 March 2020 and a width of two weeks. It is near zero at all other times.</li>
+<li><span class="math inline">\(\eta_{d,i,t}\)</span> is noise near 1 (standard deviation 0.08).</li>
+</ul>
+<div id="eee7db39" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>panic <span class="op">=</span> np.exp(<span class="op">-</span><span class="fl">0.5</span> <span class="op">*</span> (((weeks <span class="op">-</span> pd.Timestamp(<span class="st">"2020-03-16"</span>)).days <span class="op">/</span> <span class="dv">7</span>) <span class="op">/</span> <span class="fl">2.0</span>) <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Toilet tissue at the panic peak: asks </span><span class="sc">{</span><span class="dv">1</span> <span class="op">+</span> CATEGORY_SHOCK[<span class="st">'Paper and Janitorial'</span>][<span class="dv">1</span>] <span class="op">*</span> panic<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.1f}</span><span class="ss"> times what it uses"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Toilet tissue at the panic peak: asks 3.8 times what it uses</code></pre>
+</div>
+</div>
+<p>The <code>stock_weekly</code> table has a <code>requested</code> column: everything the departments asked DC1 for, per item and week. We put it next to true usage.</p>
+<div id="cell-fig-panic" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>sw <span class="op">=</span> sim[<span class="st">"stock_weekly"</span>]</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">3.6</span>), sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, (item_id, title) <span class="kw">in</span> <span class="bu">zip</span>(axes, [(<span class="st">"ITM-10001"</span>, <span class="st">"Toilet tissue, 96 rolls"</span>),</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>                                       (<span class="st">"ITM-20005"</span>, <span class="st">"N95 respirators, box of 20"</span>)]):</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    asked <span class="op">=</span> sw[sw.item_id <span class="op">==</span> item_id].set_index(<span class="st">"week"</span>).requested</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    used <span class="op">=</span> sim[<span class="st">"usage"</span>].query(<span class="st">"item_id == @item_id"</span>).groupby(<span class="st">"week"</span>).used.<span class="bu">sum</span>()</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    window <span class="op">=</span> <span class="bu">slice</span>(<span class="st">"2020-01-01"</span>, <span class="st">"2020-06-30"</span>)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    ax.plot(used.loc[window], color<span class="op">=</span>TEAL, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"True usage"</span>)</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    ax.plot(asked.loc[window], color<span class="op">=</span>AMBER, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"Requested"</span>)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    ax.set_title(title, fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    ax.set_ylabel(<span class="st">"Units per week"</span>)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    ax.tick_params(axis<span class="op">=</span><span class="st">"x"</span>, rotation<span class="op">=</span><span class="dv">45</span>)</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].legend()</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-panic" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-panic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-panic-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-panic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.4: Requests to DC1 versus true usage, January to June 2020. Toilet tissue use stays flat while requests rise to four times usage in mid-March. N95 use really rises with the first wave, but requests run ahead of it.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>This gap is the heart of the “billion dollar toilet paper” question in <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="quarto-xref"><span>Chapter 1</span></a>. The hospital did not use more toilet tissue. It only asked for more. A planner who reads requests as demand will order far too much. Chapter 23 builds models that try to tell a real surge (N95) from panic (toilet tissue) early.</p>
+</section>
+<section id="mechanism-3-the-elective-surgery-pause" class="level2" data-number="17.5">
+<h2 data-number="17.5" class="anchored" data-anchor-id="mechanism-3-the-elective-surgery-pause"><span class="header-section-number">17.5</span> Mechanism 3: the elective surgery pause</h2>
+<p>In spring 2020 many hospitals stopped <strong>elective surgery</strong>: planned operations that can wait, such as a knee replacement. Operating rooms stayed open for emergencies only. In the simulation, Surgery (D120) works at 40% of its normal level from 23 March to 10 May 2020. Two items are used only by Surgery: sterile surgical gloves (<code>ITM-20003</code>) and sterile surgical gowns (<code>ITM-20007</code>).</p>
+<div id="cell-fig-elective-pause" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>d120 <span class="op">=</span> (sim[<span class="st">"usage"</span>].query(<span class="st">"department == 'D120'"</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>        .groupby([<span class="st">"week"</span>, <span class="st">"item_id"</span>]).used.<span class="bu">sum</span>().unstack().loc[<span class="st">"2020"</span>])</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.4</span>))</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>ax.plot(d120.index, d120[<span class="st">"ITM-20003"</span>], color<span class="op">=</span>BLUE, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"Surgical gloves (boxes of 50 pairs)"</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>ax.plot(d120.index, d120[<span class="st">"ITM-20007"</span>], color<span class="op">=</span>TEAL, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"Surgical gowns (packs of 20)"</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>ax.axvspan(<span class="op">*</span>ELECTIVE_PAUSE, color<span class="op">=</span>AMBER, alpha<span class="op">=</span><span class="fl">0.18</span>, lw<span class="op">=</span><span class="dv">0</span>, label<span class="op">=</span><span class="st">"Elective surgery pause"</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Surgery's use of sterile gloves and gowns, 2020"</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Units per week"</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-elective-pause" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-elective-pause-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-elective-pause-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-elective-pause-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.5: Surgical gloves and gowns used by Surgery (D120), all sites, 2020. Use first rises with the wave, then drops by more than half during the elective surgery pause (shaded), and comes back in May.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>A pandemic does not push every item up. Some items go down. A model that only learns “COVID means more” will over-order surgical supplies. That is why the data must hold both directions.</p>
+</section>
+<section id="mechanism-4-supplier-lead-times" class="level2" data-number="17.6">
+<h2 data-number="17.6" class="anchored" data-anchor-id="mechanism-4-supplier-lead-times"><span class="header-section-number">17.6</span> Mechanism 4: supplier lead times</h2>
+<p>The <strong>lead time</strong> is the number of days from the purchase order to the receipt. Each supplier has a profile in <code>SUPPLIER_PROFILE</code>: a normal lead time in days, how much longer it gets at the top of a wave, and the smallest share it can ship at worst.</p>
+<div id="46bbc555" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>profiles <span class="op">=</span> pd.DataFrame({sid: <span class="bu">vars</span>(p) <span class="cf">for</span> sid, p <span class="kw">in</span> SUPPLIER_PROFILE.items()}).T</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>profiles.insert(<span class="dv">0</span>, <span class="st">"name"</span>, suppliers_frame().set_index(<span class="st">"supplier_id"</span>).name)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>profiles</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="9">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">lead_days</th>
+<th data-quarto-table-cell-role="th">lead_mult</th>
+<th data-quarto-table-cell-role="th">worst_fill</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>4.00</td>
+<td>1.50</td>
+<td>0.60</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>3.00</td>
+<td>1.30</td>
+<td>0.90</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>5.00</td>
+<td>1.60</td>
+<td>0.80</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>7.00</td>
+<td>3.00</td>
+<td>0.45</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>12.00</td>
+<td>4.00</td>
+<td>0.30</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>3.00</td>
+<td>1.40</td>
+<td>0.80</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0107</td>
+<td>Clearbrook Cleaning Products</td>
+<td>5.00</td>
+<td>2.50</td>
+<td>0.40</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>21.00</td>
+<td>3.00</td>
+<td>0.40</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The lead time of an order placed in week <span class="math inline">\(t\)</span> is:</p>
+<p><span class="math display">\[
+L_t = L_0 \times \left(1 + (M - 1)\, w_t\right) \times e^{z}, \quad z \sim N(0,\ 0.25^2)
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(L_t\)</span> is the lead time in days.</li>
+<li><span class="math inline">\(L_0\)</span> is the supplier’s normal lead time (<code>lead_days</code>).</li>
+<li><span class="math inline">\(M\)</span> is how many times longer it gets at a full wave (<code>lead_mult</code>).</li>
+<li><span class="math inline">\(w_t\)</span> is the wave strength from mechanism 1.</li>
+<li><span class="math inline">\(e^{z}\)</span> is a <strong>lognormal</strong> noise factor: usually near 1, sometimes much larger, never negative. Real delays look like this: most are short, a few are very long.</li>
+</ul>
+<p>Bluewater PPE Imports (<code>SUP-0105</code>) ships from overseas. It also gets 40% slower during the shipping crisis from August 2021 to March 2022, when ports were full. We do not store lead time as a column. We compute it, as you would in a real ERP: receipt date minus PO date.</p>
+<div id="b661091f" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>rcv <span class="op">=</span> sim[<span class="st">"receipt_header"</span>].merge(sim[<span class="st">"po_header"</span>][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>, <span class="st">"supplier_id"</span>]],</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>                                  on<span class="op">=</span><span class="st">"po_id"</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>rcv[<span class="st">"lead_days"</span>] <span class="op">=</span> (rcv.receipt_date <span class="op">-</span> rcv.po_date).dt.days</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>rcv[<span class="st">"po_year"</span>] <span class="op">=</span> rcv.po_date.dt.year</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>rcv.pivot_table(index<span class="op">=</span><span class="st">"supplier_id"</span>, columns<span class="op">=</span><span class="st">"po_year"</span>, values<span class="op">=</span><span class="st">"lead_days"</span>,</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>                aggfunc<span class="op">=</span><span class="st">"median"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="10">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th">po_year</th>
+<th data-quarto-table-cell-role="th">2019</th>
+<th data-quarto-table-cell-role="th">2020</th>
+<th data-quarto-table-cell-role="th">2021</th>
+<th data-quarto-table-cell-role="th">2022</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0101</td>
+<td>4.00</td>
+<td>6.00</td>
+<td>5.00</td>
+<td>4.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0102</td>
+<td>3.00</td>
+<td>4.00</td>
+<td>4.00</td>
+<td>3.00</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0103</td>
+<td>5.00</td>
+<td>8.00</td>
+<td>6.00</td>
+<td>5.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0104</td>
+<td>7.00</td>
+<td>15.00</td>
+<td>14.00</td>
+<td>8.00</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0105</td>
+<td>12.00</td>
+<td>36.00</td>
+<td>44.00</td>
+<td>17.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0106</td>
+<td>3.00</td>
+<td>4.00</td>
+<td>4.00</td>
+<td>3.00</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0107</td>
+<td>5.00</td>
+<td>10.00</td>
+<td>8.00</td>
+<td>5.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0108</td>
+<td>22.00</td>
+<td>30.00</td>
+<td>32.00</td>
+<td>26.00</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-lead-times" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="dv">4</span>))</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>years, sups <span class="op">=</span> [<span class="dv">2019</span>, <span class="dv">2020</span>, <span class="dv">2021</span>, <span class="dv">2022</span>], <span class="bu">sorted</span>(rcv.supplier_id.unique())</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>year_colors <span class="op">=</span> [GREY, AMBER, RED, BLUE]</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> j, (y, col) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">zip</span>(years, year_colors)):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> [rcv.query(<span class="st">"supplier_id == @s and po_year == @y"</span>).lead_days <span class="cf">for</span> s <span class="kw">in</span> sups]</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    pos <span class="op">=</span> np.arange(<span class="bu">len</span>(sups)) <span class="op">*</span> <span class="dv">5</span> <span class="op">+</span> j</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    bp <span class="op">=</span> ax.boxplot(data, positions<span class="op">=</span>pos, widths<span class="op">=</span><span class="fl">0.8</span>, patch_artist<span class="op">=</span><span class="va">True</span>, showfliers<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> box <span class="kw">in</span> bp[<span class="st">"boxes"</span>]:</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        box.<span class="bu">set</span>(facecolor<span class="op">=</span>col, alpha<span class="op">=</span><span class="fl">0.7</span>, edgecolor<span class="op">=</span>col)</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> med <span class="kw">in</span> bp[<span class="st">"medians"</span>]:</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>        med.<span class="bu">set</span>(color<span class="op">=</span><span class="st">"white"</span>)</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    ax.plot([], [], color<span class="op">=</span>col, lw<span class="op">=</span><span class="dv">6</span>, label<span class="op">=</span><span class="bu">str</span>(y))</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(np.arange(<span class="bu">len</span>(sups)) <span class="op">*</span> <span class="dv">5</span> <span class="op">+</span> <span class="fl">1.5</span>, sups, rotation<span class="op">=</span><span class="dv">30</span>)</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Lead time by supplier and year"</span>)</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Days from PO to receipt"</span>)</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>ax.legend(ncol<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-lead-times" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-lead-times-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-lead-times-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-lead-times-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.6: Lead time in days from PO to receipt, by supplier and by the year of the PO. Bluewater PPE Imports (SUP-0105) goes from about 12 days in 2019 to more than a month in 2020 and 2021. Local distributors barely change.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The <strong>planners</strong> at DC1 learn from this. They plan with the average of the last ten lead times of each supplier. So the plan always runs a few weeks behind the truth. This lag is real, and it is part of what we try to fix in chapter 27.</p>
+</section>
+<section id="mechanism-5-fill-rate-and-partial-receipts" class="level2" data-number="17.7">
+<h2 data-number="17.7" class="anchored" data-anchor-id="mechanism-5-fill-rate-and-partial-receipts"><span class="header-section-number">17.7</span> Mechanism 5: fill rate and partial receipts</h2>
+<p>A late order is bad. A short order is worse. The <strong>fill rate</strong> is the share of the ordered quantity that the supplier ships in the first delivery. In a calm week it is 100%. At the top of a wave it falls towards the supplier’s <code>worst_fill</code>:</p>
+<p><span class="math display">\[
+f_t = 1 - (1 - F) \times \min\left(1,\ 1.15\, w_t\right)
+\]</span></p>
+<p>where <span class="math inline">\(f_t\)</span> is the fill rate, <span class="math inline">\(F\)</span> is the supplier’s worst fill rate and <span class="math inline">\(w_t\)</span> is the wave strength. The paper and cleaning suppliers can also ship only about half an order in the panic weeks, when shops everywhere emptied their shelves. The rest of the order comes later, in a second receipt, seven times in ten. Three times in ten it never comes, and the buyer closes the PO short.</p>
+<div id="4247bdf2" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>rl <span class="op">=</span> sim[<span class="st">"receipt_line"</span>].merge(sim[<span class="st">"receipt_header"</span>][[<span class="st">"receipt_id"</span>, <span class="st">"receipt_date"</span>]],</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>                               on<span class="op">=</span><span class="st">"receipt_id"</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>rl[<span class="st">"shipped"</span>] <span class="op">=</span> rl.qty <span class="op">+</span> rl.qty_rejected</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>first <span class="op">=</span> rl.sort_values(<span class="st">"receipt_date"</span>).groupby(<span class="st">"po_id"</span>).first()</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>dc_po <span class="op">=</span> sim[<span class="st">"po_line"</span>].merge(sim[<span class="st">"po_header"</span>][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>, <span class="st">"supplier_id"</span>, <span class="st">"buyer"</span>]],</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>                             on<span class="op">=</span><span class="st">"po_id"</span>).query(<span class="st">"buyer == 'buyer-dc'"</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>dc_po <span class="op">=</span> dc_po.assign(first_shipped<span class="op">=</span>dc_po.po_id.<span class="bu">map</span>(first.shipped).fillna(<span class="dv">0</span>),</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>                     receipts<span class="op">=</span>dc_po.po_id.<span class="bu">map</span>(rl.groupby(<span class="st">"po_id"</span>).receipt_id.nunique()).fillna(<span class="dv">0</span>))</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>dc_po[<span class="st">"fill"</span>] <span class="op">=</span> dc_po.first_shipped <span class="op">/</span> dc_po.qty</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>dc_po[<span class="st">"year"</span>] <span class="op">=</span> dc_po.po_date.dt.year</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>dc_po[<span class="st">"two_receipts"</span>] <span class="op">=</span> dc_po.receipts <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>dc_po[<span class="st">"received_short"</span>] <span class="op">=</span> dc_po.qty_received <span class="op">&lt;</span> dc_po.qty</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>dc_po.groupby(<span class="st">"year"</span>).agg(pos<span class="op">=</span>(<span class="st">"po_id"</span>, <span class="st">"count"</span>), share_two_receipts<span class="op">=</span>(<span class="st">"two_receipts"</span>, <span class="st">"mean"</span>),</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>                          share_received_short<span class="op">=</span>(<span class="st">"received_short"</span>, <span class="st">"mean"</span>)).<span class="bu">round</span>(<span class="dv">2</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="12">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">pos</th>
+<th data-quarto-table-cell-role="th">share_two_receipts</th>
+<th data-quarto-table-cell-role="th">share_received_short</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">year</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2019</td>
+<td>1442</td>
+<td>0.00</td>
+<td>0.02</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2020</td>
+<td>1134</td>
+<td>0.59</td>
+<td>0.29</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2021</td>
+<td>1261</td>
+<td>0.52</td>
+<td>0.24</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2022</td>
+<td>1265</td>
+<td>0.14</td>
+<td>0.12</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>In 2019 almost every PO arrives in one delivery. In 2020 more than half need two. The chart shows the fill rate of four suppliers by month.</p>
+<div id="cell-fig-fill-rate" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>monthly <span class="op">=</span> (dc_po[dc_po.po_date <span class="op">&lt;</span> <span class="st">"2022-12-01"</span>].groupby([pd.Grouper(key<span class="op">=</span><span class="st">"po_date"</span>, freq<span class="op">=</span><span class="st">"MS"</span>), <span class="st">"supplier_id"</span>])</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>           .fill.mean().unstack())</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.6</span>))</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sid, col <span class="kw">in</span> [(<span class="st">"SUP-0105"</span>, BLUE), (<span class="st">"SUP-0107"</span>, TEAL), (<span class="st">"SUP-0101"</span>, AMBER), (<span class="st">"SUP-0102"</span>, NAVY)]:</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    ax.plot(monthly.index, monthly[sid] <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span>col, lw<span class="op">=</span><span class="fl">1.8</span>,</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>            label<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>sid<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>suppliers_frame()<span class="sc">.</span>set_index(<span class="st">'supplier_id'</span>)<span class="sc">.</span>name[sid]<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>shade_waves(ax)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>ax.set_ylim(<span class="dv">0</span>, <span class="dv">105</span>)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Fill rate of the first delivery"</span>)</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Percent of PO quantity"</span>)</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-fill-rate" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-fill-rate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-fill-rate-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-fill-rate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.7: Average fill rate of the first delivery, by supplier and month of the PO. Bluewater PPE Imports and Clearbrook Cleaning Products ship less than half of what was ordered at the worst moments. Valley Medical Distributors stays at 90% or above. POs from December 2022 are left out, because most have no delivery yet.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Partial receipts matter for accounting too. Each delivery is its own receipt and its own invoice. So one PO can have two vouchers, and the three-way match from <a href="../part2/ch12-three-way-match.html" class="quarto-xref"><span>Chapter 12</span></a> must add them up.</p>
+</section>
+<section id="mechanism-6-stockouts-and-the-bullwhip-at-dc1" class="level2" data-number="17.8">
+<h2 data-number="17.8" class="anchored" data-anchor-id="mechanism-6-stockouts-and-the-bullwhip-at-dc1"><span class="header-section-number">17.8</span> Mechanism 6: stockouts and the bullwhip at DC1</h2>
+<p>DC1 holds stock for the whole network. Each Monday it does three things, in this order. It books the deliveries that arrived. It issues the week’s MSR lines from stock, first come, first served. If an item runs out, the line gets only part of its quantity, and the MSR is <strong>backordered</strong>. Then DC1 reviews every item and orders up to a target:</p>
+<p><span class="math display">\[
+T = \bar{q} \times (L + 1) + 1.65 \, \sigma_q \sqrt{L + 1}
+\]</span></p>
+<p>where:</p>
+<ul>
+<li><span class="math inline">\(T\)</span> is the target stock position (on hand plus on order).</li>
+<li><span class="math inline">\(\bar{q}\)</span> is the forecast: the average of the requests of the last eight weeks.</li>
+<li><span class="math inline">\(\sigma_q\)</span> is the standard deviation of those requests.</li>
+<li><span class="math inline">\(L\)</span> is the planned lead time in weeks, from the last ten receipts.</li>
+<li>1.65 gives about 95% service if requests follow a normal curve.</li>
+</ul>
+<p>The order quantity is the target minus what DC1 already has on hand and on order. This is the <strong>order-up-to policy</strong> from <a href="ch16-auto-replenishment.html" class="quarto-xref"><span>Chapter 16</span></a>. It is a good rule in calm times. In a panic it is a trap: it trusts requests, and in March requests went up two to four times. So DC1 orders far more, and the long lead time makes it order again before anything arrives.</p>
+<div id="cell-fig-bullwhip-n95" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>n95 <span class="op">=</span> sw[sw.item_id <span class="op">==</span> <span class="st">"ITM-20005"</span>].set_index(<span class="st">"week"</span>).loc[<span class="st">"2020-01-01"</span>:<span class="st">"2020-09-30"</span>]</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>fig, (ax1, ax2) <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">1</span>, figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">5.5</span>), sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>ax1.plot(n95.index, n95.requested, color<span class="op">=</span>AMBER, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"Requested"</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>ax1.bar(n95.index, n95.issued, width<span class="op">=</span><span class="dv">5</span>, color<span class="op">=</span>TEAL, alpha<span class="op">=</span><span class="fl">0.7</span>, label<span class="op">=</span><span class="st">"Issued"</span>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>ax1.set_title(<span class="st">"N95 respirators at DC1, 2020"</span>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>ax1.set_ylabel(<span class="st">"Boxes per week"</span>)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>ax1.legend()</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>ax2.plot(n95.index, n95.on_hand, color<span class="op">=</span>BLUE, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"On hand"</span>)</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>ax2.plot(n95.index, n95.on_order, color<span class="op">=</span>GREY, lw<span class="op">=</span><span class="dv">2</span>, ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"On order"</span>)</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>ax2.set_ylabel(<span class="st">"Boxes"</span>)</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>ax2.legend()</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>ax2.xaxis.set_major_formatter(matplotlib.dates.DateFormatter(<span class="st">"%b"</span>))</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-bullwhip-n95" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-bullwhip-n95-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-bullwhip-n95-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bullwhip-n95-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.8: N95 respirators at DC1, January to September 2020. Top: what departments asked for and what DC1 could issue. Bottom: stock on hand and on order. DC1 runs out for nine weeks, while months of normal use sit on order. When it all arrives, stock piles up.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Count the <strong>stockout</strong> weeks: weeks where DC1 issued less than was asked.</p>
+<div id="2a65b7f7" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>sw <span class="op">=</span> sw.assign(short<span class="op">=</span>sw.requested <span class="op">-</span> sw.issued, year<span class="op">=</span>sw.week.dt.year)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>stockouts <span class="op">=</span> sw[sw.short <span class="op">&gt;</span> <span class="dv">0</span>].pivot_table(index<span class="op">=</span><span class="st">"item_id"</span>, columns<span class="op">=</span><span class="st">"year"</span>, values<span class="op">=</span><span class="st">"short"</span>,</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>                                        aggfunc<span class="op">=</span><span class="st">"count"</span>, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>stockouts.assign(description<span class="op">=</span>items.description).sort_values(<span class="dv">2020</span>, ascending<span class="op">=</span><span class="va">False</span>).head(<span class="dv">6</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="15">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th">year</th>
+<th data-quarto-table-cell-role="th">2019</th>
+<th data-quarto-table-cell-role="th">2020</th>
+<th data-quarto-table-cell-role="th">2021</th>
+<th data-quarto-table-cell-role="th">2022</th>
+<th data-quarto-table-cell-role="th">description</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20006</td>
+<td>0</td>
+<td>10</td>
+<td>4</td>
+<td>2</td>
+<td>Isolation gowns, level 2, 50</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20002</td>
+<td>0</td>
+<td>10</td>
+<td>5</td>
+<td>2</td>
+<td>Exam gloves, nitrile, large, 100</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20001</td>
+<td>0</td>
+<td>9</td>
+<td>4</td>
+<td>2</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-20004</td>
+<td>2</td>
+<td>9</td>
+<td>6</td>
+<td>3</td>
+<td>Surgical masks, ear loop, 50</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">ITM-20005</td>
+<td>2</td>
+<td>9</td>
+<td>5</td>
+<td>3</td>
+<td>N95 respirators, 20</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">ITM-40002</td>
+<td>0</td>
+<td>7</td>
+<td>4</td>
+<td>3</td>
+<td>Ventilator HME filters, 50</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Then measure the <strong>bullwhip effect</strong> from <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="quarto-xref"><span>Chapter 1</span></a>, the ratio of the variance of orders to the variance of true usage. We compute it for 2020 at two links: what departments asked of DC1, and what DC1 ordered from suppliers.</p>
+<div id="65117fa3" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bullwhip(ordered, used):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.var(ordered, ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> np.var(used, ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>po_week <span class="op">=</span> (sim[<span class="st">"po_line"</span>].merge(sim[<span class="st">"po_header"</span>][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>, <span class="st">"buyer"</span>]], on<span class="op">=</span><span class="st">"po_id"</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>           .query(<span class="st">"buyer == 'buyer-dc'"</span>)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>           .assign(week<span class="op">=</span><span class="kw">lambda</span> d: d.po_date <span class="op">-</span> pd.Timedelta(days<span class="op">=</span><span class="dv">1</span>), category<span class="op">=</span><span class="kw">lambda</span> d: d.item_id.<span class="bu">map</span>(cat_of))</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>           .groupby([<span class="st">"week"</span>, <span class="st">"category"</span>]).qty.<span class="bu">sum</span>().unstack().reindex(use.index).fillna(<span class="dv">0</span>))</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>req_week <span class="op">=</span> (sw.assign(category<span class="op">=</span>sw.item_id.<span class="bu">map</span>(cat_of))</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>            .groupby([<span class="st">"week"</span>, <span class="st">"category"</span>]).requested.<span class="bu">sum</span>().unstack())</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>y2020 <span class="op">=</span> <span class="bu">slice</span>(<span class="st">"2020-01-01"</span>, <span class="st">"2020-12-31"</span>)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>pd.DataFrame({c: {<span class="st">"requests vs usage"</span>: bullwhip(req_week.loc[y2020, c], use.loc[y2020, c]),</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>                  <span class="st">"DC1 orders vs usage"</span>: bullwhip(po_week.loc[y2020, c], use.loc[y2020, c])}</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>              <span class="cf">for</span> c <span class="kw">in</span> use.columns}).T.<span class="bu">round</span>(<span class="dv">1</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="16">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">requests vs usage</th>
+<th data-quarto-table-cell-role="th">DC1 orders vs usage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Cleaning and Disinfecting</td>
+<td>10.50</td>
+<td>41.90</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Medical-Surgical</td>
+<td>9.80</td>
+<td>26.60</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">PPE</td>
+<td>6.00</td>
+<td>19.70</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Paper and Janitorial</td>
+<td>139.70</td>
+<td>623.70</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Pharmacy</td>
+<td>2.30</td>
+<td>6.50</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Respiratory</td>
+<td>4.70</td>
+<td>18.90</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Each link makes the swings bigger. Paper and janitorial supplies show it best: true use hardly moves, so the panic is a huge swing next to it. This is the bullwhip of chapter 1, but now it comes out of the business rules. Nobody typed it in.</p>
+</section>
+<section id="mechanism-7-prices" class="level2" data-number="17.9">
+<h2 data-number="17.9" class="anchored" data-anchor-id="mechanism-7-prices"><span class="header-section-number">17.9</span> Mechanism 7: prices</h2>
+<p>Prices also follow the waves. <code>price_index(category, item_id, weeks)</code> returns how far each week’s price is above the item’s standard cost. A value of 1.0 means the normal price. Three rules build it.</p>
+<ul>
+<li>The first wave lifts prices by a category <strong>lift</strong>: 2.5 for PPE, 0.5 for cleaning, 0.4 for respiratory, and much less for paper and pharmacy. The lift follows a slow moving average of the wave, with a half-life of 12 weeks, because contracts take months to reset. So prices rise later than the wave and fall back slowly. Surgical masks reach about twice their normal price in May 2020.</li>
+<li>Later waves add a smaller lift, a fifth of the first.</li>
+<li>Exam gloves (<code>ITM-20001</code>, <code>ITM-20002</code>) add 0.9 from January to September 2021, the year of the global glove shortage. From 2022, general inflation adds up to 6% to every item.</li>
+</ul>
+<p>Every PO line uses the index of its week, so the PO prices carry the same story. We plot the index and add the real PO prices of medium exam gloves as dots.</p>
+<div id="cell-fig-price-index" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>series <span class="op">=</span> {<span class="st">"Surgical masks (PPE)"</span>: (<span class="st">"PPE"</span>, <span class="st">"ITM-20004"</span>, BLUE),</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">"Exam gloves (PPE)"</span>: (<span class="st">"PPE"</span>, <span class="st">"ITM-20001"</span>, RED),</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>          <span class="st">"Disinfectant"</span>: (<span class="st">"Cleaning and Disinfecting"</span>, <span class="st">"ITM-10005"</span>, TEAL),</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>          <span class="st">"Oxygen masks"</span>: (<span class="st">"Respiratory"</span>, <span class="st">"ITM-40001"</span>, NAVY),</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>          <span class="st">"Toilet tissue"</span>: (<span class="st">"Paper and Janitorial"</span>, <span class="st">"ITM-10001"</span>, GREY)}</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label, (cat, item_id, col) <span class="kw">in</span> series.items():</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    ax.plot(weeks, price_index(cat, item_id, weeks), color<span class="op">=</span>col, lw<span class="op">=</span><span class="fl">1.8</span>, label<span class="op">=</span>label)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>gloves <span class="op">=</span> sim[<span class="st">"po_line"</span>].merge(sim[<span class="st">"po_header"</span>][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>]], on<span class="op">=</span><span class="st">"po_id"</span>).query(<span class="st">"item_id == 'ITM-20001'"</span>)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>ax.scatter(gloves.po_date, gloves.unit_price <span class="op">/</span> items.loc[<span class="st">"ITM-20001"</span>, <span class="st">"standard_cost"</span>],</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>           s<span class="op">=</span><span class="dv">8</span>, color<span class="op">=</span>RED, alpha<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Price index by category"</span>)</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Times standard cost"</span>)</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-price-index" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-price-index-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-price-index-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-price-index-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.9: Price index by category (1.0 = standard cost). PPE prices jump in spring 2020 and fall back slowly. Exam gloves jump again in 2021. The dots are the unit prices on actual POs for medium exam gloves.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>A higher price on the PO is not a variance. The buyer agreed to it. The price variance in the next section is different: it is a supplier billing more than the PO says.</p>
+</section>
+<section id="mechanism-8-invoices" class="level2" data-number="17.10">
+<h2 data-number="17.10" class="anchored" data-anchor-id="mechanism-8-invoices"><span class="header-section-number">17.10</span> Mechanism 8: invoices</h2>
+<p>Every receipt leads to a supplier invoice, which AP enters as a <strong>voucher</strong> (<a href="../part2/ch11-supplier-invoices.html" class="quarto-xref"><span>Chapter 11</span></a>). The simulation makes the invoices messy on purpose, in four ways that every AP team knows.</p>
+<ul>
+<li><strong>Late invoices.</strong> A supplier bills between 0 and 14 days after the goods arrive. Until the bill comes, the receipt sits in GR/IR (<a href="../part2/ch10-receipts-grir.html" class="quarto-xref"><span>Chapter 10</span></a>).</li>
+<li><strong>Invoices before the receipt.</strong> Three in a hundred invoices are dated one to five days before the goods arrive. Some suppliers bill when they ship.</li>
+<li><strong>Price variances.</strong> On 6% of lines, the supplier bills 0.5% to 8% more than the PO price. When the difference is more than $5 and more than 2%, the match fails (<code>match_exception</code> is true). AP needs 5 to 14 more days to fix it, so the voucher posts later.</li>
+<li><strong>Duplicates.</strong> About one bill in a hundred comes twice, with the invoice number typed a little differently: without the dash, with an extra letter, in lower case or with a leading space. The copy has <code>is_duplicate</code> set to true.</li>
+</ul>
+<p>A few receipts (2%) are never billed at all.</p>
+<div id="7ddab141" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>vh <span class="op">=</span> sim[<span class="st">"voucher_header"</span>].merge(sim[<span class="st">"receipt_header"</span>][[<span class="st">"receipt_id"</span>, <span class="st">"receipt_date"</span>]],</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>                                 on<span class="op">=</span><span class="st">"receipt_id"</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>vh[<span class="st">"days_after_receipt"</span>] <span class="op">=</span> (vh.invoice_date <span class="op">-</span> vh.receipt_date).dt.days</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>vh[<span class="st">"days_to_post"</span>] <span class="op">=</span> (vh.posted_date <span class="op">-</span> vh.invoice_date).dt.days</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>counts <span class="op">=</span> pd.Series({</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"vouchers"</span>: <span class="bu">len</span>(vh),</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"invoice more than 10 days after receipt"</span>: (vh.days_after_receipt <span class="op">&gt;</span> <span class="dv">10</span>).<span class="bu">sum</span>(),</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"invoice dated before receipt"</span>: (vh.days_after_receipt <span class="op">&lt;</span> <span class="dv">0</span>).<span class="bu">sum</span>(),</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"price variance (match exception)"</span>: vh.match_exception.<span class="bu">sum</span>(),</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"duplicate invoice"</span>: vh.is_duplicate.<span class="bu">sum</span>(),</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"receipts never billed"</span>: <span class="bu">len</span>(sim[<span class="st">"receipt_header"</span>]) <span class="op">-</span> vh.query(<span class="st">"~is_duplicate"</span>).receipt_id.nunique(),</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(counts.to_string())</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(vh.groupby(<span class="st">"match_exception"</span>).days_to_post.mean().<span class="bu">round</span>(<span class="dv">1</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>vouchers                                   6607
+invoice more than 10 days after receipt    1773
+invoice dated before receipt                199
+price variance (match exception)            282
+duplicate invoice                            90
+receipts never billed                       127
+match_exception
+False   0.10
+True    9.40
+Name: days_to_post, dtype: float64</code></pre>
+</div>
+</div>
+<div id="cell-fig-invoice-lag" class="cell" data-execution_count="19">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.2</span>))</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>ax.hist(vh.days_after_receipt, bins<span class="op">=</span>np.arange(<span class="op">-</span><span class="dv">6</span>, <span class="dv">34</span>) <span class="op">-</span> <span class="fl">0.5</span>, color<span class="op">=</span>BLUE, alpha<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="dv">0</span>, color<span class="op">=</span>RED, lw<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Days from receipt to invoice"</span>)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Days (negative = invoice before receipt)"</span>)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Vouchers"</span>)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-invoice-lag" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-invoice-lag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-invoice-lag-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-invoice-lag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.10: Days from the receipt to the invoice date, all vouchers. Most invoices come within two weeks. The bars left of zero are invoices dated before the goods arrived.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Here are a few duplicates next to their originals. We print the copy’s number with quotes, so you can see a leading space. A lower-case copy of a number with only digits and a dash looks the same as the original. All other copies differ a little, so a simple check on the invoice number misses most of them.</p>
+<div id="bab896ff" class="cell" data-execution_count="20">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>keys <span class="op">=</span> [<span class="st">"supplier_id"</span>, <span class="st">"po_id"</span>, <span class="st">"receipt_id"</span>, <span class="st">"total"</span>]</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>dups <span class="op">=</span> vh[vh.is_duplicate].merge(vh[<span class="op">~</span>vh.is_duplicate], on<span class="op">=</span>keys, suffixes<span class="op">=</span>(<span class="st">"_copy"</span>, <span class="st">"_original"</span>))</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>paid <span class="op">=</span> sim[<span class="st">"payment"</span>].voucher_id.isin(dups.voucher_id_copy).<span class="bu">sum</span>()</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>shown <span class="op">=</span> dups[[<span class="st">"supplier_id"</span>, <span class="st">"invoice_no_original"</span>, <span class="st">"invoice_no_copy"</span>, <span class="st">"total"</span>]].head(<span class="dv">5</span>)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(shown.assign(invoice_no_copy<span class="op">=</span>shown.invoice_no_copy.<span class="bu">map</span>(<span class="kw">lambda</span> x: <span class="ss">f"'</span><span class="sc">{</span>x<span class="sc">}</span><span class="ss">'"</span>)).to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>exact <span class="op">=</span> (dups.invoice_no_copy <span class="op">==</span> dups.invoice_no_original).<span class="bu">sum</span>()</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Copies with exactly the same number: </span><span class="sc">{</span>exact<span class="sc">}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(dups)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Duplicates paid by the payment run: </span><span class="sc">{</span>paid<span class="sc">}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(dups)<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>supplier_id invoice_no_original invoice_no_copy    total
+   SUP-0102             02-1003        '021003' 1,472.00
+   SUP-0107             07-1008      ' 07-1008' 7,571.20
+   SUP-0105             05-1007        '051007' 6,744.00
+   SUP-0105             05-1010        '051010' 4,420.00
+   SUP-0102             02-1041       '02-1041'   867.20
+Copies with exactly the same number: 21 of 90
+Duplicates paid by the payment run: 84 of 90</code></pre>
+</div>
+</div>
+<p>The weekly payment run in the simulation does not check for duplicates, so most copies get paid. This is exactly the kind of money chapter 29 tries to save. When we post to the ledger below, we leave the duplicates out, as if AP caught them in time.</p>
+</section>
+<section id="mechanism-9-the-weekly-payment-run" class="level2" data-number="17.11">
+<h2 data-number="17.11" class="anchored" data-anchor-id="mechanism-9-the-weekly-payment-run"><span class="header-section-number">17.11</span> Mechanism 9: the weekly payment run</h2>
+<p>Cedar Valley pays suppliers once a week, on Friday, in a <strong>payment run</strong> (<a href="../part2/ch13-payments.html" class="quarto-xref"><span>Chapter 13</span></a>). The rule is simple. For each voucher, take the day six days before its due date, and pay it in the first Friday run on or after that day. If the supplier offers an early payment discount, take the day four days before the discount window ends instead. Never pay before the voucher is posted. Payments above $100,000 go by wire, the rest by ACH.</p>
+<div id="b3f4411d" class="cell" data-execution_count="21">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>pay <span class="op">=</span> sim[<span class="st">"payment"</span>].merge(sim[<span class="st">"voucher_header"</span>][[<span class="st">"voucher_id"</span>, <span class="st">"invoice_date"</span>]], on<span class="op">=</span><span class="st">"voucher_id"</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>pay[<span class="st">"days_to_pay"</span>] <span class="op">=</span> (pay.payment_date <span class="op">-</span> pay.invoice_date).dt.days</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>sup <span class="op">=</span> suppliers_frame().set_index(<span class="st">"supplier_id"</span>)[[<span class="st">"name"</span>, <span class="st">"terms_days"</span>, <span class="st">"discount_pct"</span>, <span class="st">"discount_days"</span>]]</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>sup.join(pay.groupby(<span class="st">"supplier_id"</span>).agg(payments<span class="op">=</span>(<span class="st">"payment_id"</span>, <span class="st">"count"</span>),</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>                                        avg_days_to_pay<span class="op">=</span>(<span class="st">"days_to_pay"</span>, <span class="st">"mean"</span>),</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>                                        discount_taken<span class="op">=</span>(<span class="st">"discount"</span>, <span class="st">"sum"</span>)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="21">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">terms_days</th>
+<th data-quarto-table-cell-role="th">discount_pct</th>
+<th data-quarto-table-cell-role="th">discount_days</th>
+<th data-quarto-table-cell-role="th">payments</th>
+<th data-quarto-table-cell-role="th">avg_days_to_pay</th>
+<th data-quarto-table-cell-role="th">discount_taken</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>30</td>
+<td>0.00</td>
+<td>0</td>
+<td>792</td>
+<td>26.98</td>
+<td>0.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>45</td>
+<td>0.00</td>
+<td>0</td>
+<td>1539</td>
+<td>42.04</td>
+<td>0.00</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>30</td>
+<td>0.02</td>
+<td>10</td>
+<td>704</td>
+<td>9.05</td>
+<td>61,412.85</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>60</td>
+<td>0.00</td>
+<td>0</td>
+<td>423</td>
+<td>57.23</td>
+<td>0.00</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>30</td>
+<td>0.00</td>
+<td>0</td>
+<td>763</td>
+<td>27.02</td>
+<td>0.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>30</td>
+<td>0.01</td>
+<td>15</td>
+<td>778</td>
+<td>14.00</td>
+<td>7,571.50</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0107</td>
+<td>Clearbrook Cleaning Products</td>
+<td>30</td>
+<td>0.00</td>
+<td>0</td>
+<td>1428</td>
+<td>27.00</td>
+<td>0.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>45</td>
+<td>0.00</td>
+<td>0</td>
+<td>52</td>
+<td>41.83</td>
+<td>0.00</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Harborview (2% in 10 days) and Meridian (1% in 15 days) are paid early to earn the discount. The others are paid close to their terms. On average the two discount suppliers are paid inside the window. But an average hides the misses, so we count them.</p>
+<div id="7f6f5eea" class="cell" data-execution_count="22">
+<div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>eligible <span class="op">=</span> pay[pay.supplier_id.isin([<span class="st">"SUP-0103"</span>, <span class="st">"SUP-0106"</span>])].merge(</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    sim[<span class="st">"voucher_header"</span>][[<span class="st">"voucher_id"</span>, <span class="st">"match_exception"</span>]], on<span class="op">=</span><span class="st">"voucher_id"</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>missed <span class="op">=</span> eligible[eligible.discount <span class="op">==</span> <span class="dv">0</span>]</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Payments to discount suppliers: </span><span class="sc">{</span><span class="bu">len</span>(eligible)<span class="sc">:,}</span><span class="ss">"</span>)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Discount missed:                </span><span class="sc">{</span><span class="bu">len</span>(missed)<span class="sc">:,}</span><span class="ss"> (</span><span class="sc">{</span><span class="bu">len</span>(missed) <span class="op">/</span> <span class="bu">len</span>(eligible)<span class="sc">:.0%}</span><span class="ss">)"</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  of which after a match exception: </span><span class="sc">{</span>missed<span class="sc">.</span>match_exception<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Payments to discount suppliers: 1,482
+Discount missed:                420 (28%)
+  of which after a match exception: 34</code></pre>
+</div>
+</div>
+<p>More than a quarter of the discounts are lost, and most of them have nothing to do with match exceptions. The cause is the calendar. The rule aims four days before the window closes, then waits for the next Friday. If the target day is a Saturday or a Sunday, the next Friday is already past the window. That is two days in seven, close to the share we see. A weekly run is cheaper to manage than a daily one, but it costs discounts. You can measure that cost with this data.</p>
+<div id="cell-fig-payment-runs" class="cell" data-execution_count="23">
+<div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>runs <span class="op">=</span> sim[<span class="st">"payment"</span>].groupby(<span class="st">"payment_date"</span>).amount.<span class="bu">sum</span>()</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.4</span>))</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>ax.bar(runs.index, runs, width<span class="op">=</span><span class="dv">5</span>, color<span class="op">=</span>TEAL)</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>money_axis(ax)</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Weekly payment runs"</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Amount paid"</span>)</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(sim[<span class="st">"payment"</span>].groupby(sim[<span class="st">"payment"</span>].payment_date.dt.year)</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>      .agg(payments<span class="op">=</span>(<span class="st">"payment_id"</span>, <span class="st">"count"</span>), amount<span class="op">=</span>(<span class="st">"amount"</span>, <span class="st">"sum"</span>), discount<span class="op">=</span>(<span class="st">"discount"</span>, <span class="st">"sum"</span>)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-payment-runs" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-payment-runs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-payment-runs-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-payment-runs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.11: Total paid in each Friday payment run, 2019 to 2022. Payments rise with the panic orders of spring 2020 and the high PPE prices. They fall back in 2022, but stay above 2019, because prices and inflation stay higher.
+</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>              payments        amount  discount
+payment_date                                  
+2019              1259  6,995,434.46  8,807.37
+2020              1709 18,484,210.28 24,753.80
+2021              1960 14,280,414.81 22,273.44
+2022              1551 10,625,958.28 13,149.74</code></pre>
+</div>
+</div>
+</section>
+<section id="the-data-dictionary" class="level2" data-number="17.12">
+<h2 data-number="17.12" class="anchored" data-anchor-id="the-data-dictionary"><span class="header-section-number">17.12</span> The data dictionary</h2>
+<p>A <strong>data dictionary</strong> lists every table, what one row means (its <strong>grain</strong>), how many rows it has and its key columns. Write it down before you query a new data set. Most wrong answers in analytics come from a wrong idea of the grain.</p>
+<div id="8d726fee" class="cell" data-execution_count="24">
+<div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>grain <span class="op">=</span> {</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"items"</span>: (<span class="st">"one row per item"</span>, <span class="st">"item_id; supplier_id"</span>),</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"suppliers"</span>: (<span class="st">"one row per supplier"</span>, <span class="st">"supplier_id"</span>),</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"usage"</span>: (<span class="st">"one row per week, site, department and item (true use)"</span>, <span class="st">"week, location, department, item_id"</span>),</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"opening_stock"</span>: (<span class="st">"one row per stocked item at DC1 on 6 Jan 2019"</span>, <span class="st">"item_id"</span>),</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"stock_weekly"</span>: (<span class="st">"one row per week and stocked item at DC1"</span>, <span class="st">"week, item_id"</span>),</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"msr_header"</span>: (<span class="st">"one row per material service request"</span>, <span class="st">"msr_id"</span>),</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"msr_line"</span>: (<span class="st">"one row per MSR line"</span>, <span class="st">"msr_id, line_no; item_id"</span>),</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"requisition_header"</span>: (<span class="st">"one row per requisition"</span>, <span class="st">"req_id"</span>),</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"requisition_line"</span>: (<span class="st">"one row per requisition line"</span>, <span class="st">"req_id, line_no; item_id"</span>),</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"po_header"</span>: (<span class="st">"one row per purchase order"</span>, <span class="st">"po_id; req_id, supplier_id"</span>),</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"po_line"</span>: (<span class="st">"one row per PO line"</span>, <span class="st">"po_id, line_no; item_id"</span>),</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"receipt_header"</span>: (<span class="st">"one row per delivery"</span>, <span class="st">"receipt_id; po_id"</span>),</span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"receipt_line"</span>: (<span class="st">"one row per received line"</span>, <span class="st">"receipt_id, line_no; po_id, po_line, item_id"</span>),</span>
+<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">"voucher_header"</span>: (<span class="st">"one row per supplier invoice"</span>, <span class="st">"voucher_id; supplier_id, po_id, receipt_id"</span>),</span>
+<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"voucher_line"</span>: (<span class="st">"one row per invoice line"</span>, <span class="st">"voucher_id, line_no; po_line"</span>),</span>
+<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"payment"</span>: (<span class="st">"one row per payment"</span>, <span class="st">"payment_id; voucher_id, supplier_id"</span>),</span>
+<span id="cb32-18"><a href="#cb32-18" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb32-19"><a href="#cb32-19" aria-hidden="true" tabindex="-1"></a>dictionary <span class="op">=</span> pd.DataFrame([(name, g, <span class="bu">len</span>(sim[name]), k) <span class="cf">for</span> name, (g, k) <span class="kw">in</span> grain.items()],</span>
+<span id="cb32-20"><a href="#cb32-20" aria-hidden="true" tabindex="-1"></a>                          columns<span class="op">=</span>[<span class="st">"table"</span>, <span class="st">"grain"</span>, <span class="st">"rows"</span>, <span class="st">"keys (primary; foreign)"</span>])</span>
+<span id="cb32-21"><a href="#cb32-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(dictionary.to_string(index<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>             table                                                  grain  rows                      keys (primary; foreign)
+             items                                       one row per item    33                         item_id; supplier_id
+         suppliers                                   one row per supplier     8                                  supplier_id
+             usage one row per week, site, department and item (true use) 39520          week, location, department, item_id
+     opening_stock          one row per stocked item at DC1 on 6 Jan 2019    28                                      item_id
+      stock_weekly               one row per week and stocked item at DC1  5824                                week, item_id
+        msr_header                   one row per material service request  3328                                       msr_id
+          msr_line                                   one row per MSR line 39520                     msr_id, line_no; item_id
+requisition_header                                one row per requisition  5173                                       req_id
+  requisition_line                           one row per requisition line  5173                     req_id, line_no; item_id
+         po_header                             one row per purchase order  5173                   po_id; req_id, supplier_id
+           po_line                                    one row per PO line  5173                      po_id, line_no; item_id
+    receipt_header                                   one row per delivery  6644                            receipt_id; po_id
+      receipt_line                              one row per received line  6644 receipt_id, line_no; po_id, po_line, item_id
+    voucher_header                           one row per supplier invoice  6607   voucher_id; supplier_id, po_id, receipt_id
+      voucher_line                               one row per invoice line  6607                 voucher_id, line_no; po_line
+           payment                                    one row per payment  6479          payment_id; voucher_id, supplier_id</code></pre>
+</div>
+</div>
+<p>Two facts stand out. Every PO in the simulation has one line, so <code>po_header</code> and <code>po_line</code> have the same row count. And in this run <code>usage</code> has as many rows as <code>msr_line</code>: each department sends one MSR a week, with one line for each item it used.</p>
+<p>The diagram shows how the tables link.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-sim-erd" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sim-erd-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-sim-erd">erDiagram
+    suppliers ||--o{ items : "supplier_id"
+    items ||--o{ msr_line : "item_id"
+    items ||--o{ po_line : "item_id"
+    msr_header ||--|{ msr_line : "msr_id"
+    requisition_header ||--|{ requisition_line : "req_id"
+    requisition_header ||--|| po_header : "req_id"
+    suppliers ||--o{ po_header : "supplier_id"
+    po_header ||--|{ po_line : "po_id"
+    po_header ||--o{ receipt_header : "po_id"
+    receipt_header ||--|{ receipt_line : "receipt_id"
+    po_line ||--o{ receipt_line : "po_id, po_line"
+    receipt_header ||--o{ voucher_header : "receipt_id"
+    po_header ||--o{ voucher_header : "po_id"
+    voucher_header ||--|{ voucher_line : "voucher_id"
+    voucher_header ||--o| payment : "voucher_id"
+    suppliers ||--o{ payment : "supplier_id"
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sim-erd-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.12: How the simulation tables link. Department requests (MSRs) do not point to purchase orders: stock at DC1 sits in between. Usage, opening_stock and stock_weekly link to items by item_id.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Notice what is missing. No key links an MSR line to a PO. The department asks DC1, DC1 issues from stock, and DC1 orders on its own schedule. This is how a real hospital works, and it makes one question hard: “which department caused this order?” You answer it through the item and the week, not through a key. Chapter 20 comes back to this question.</p>
+</section>
+<section id="from-the-first-editions-files-to-the-new-tables" class="level2" data-number="17.13">
+<h2 data-number="17.13" class="anchored" data-anchor-id="from-the-first-editions-files-to-the-new-tables"><span class="header-section-number">17.13</span> From the first edition’s files to the new tables</h2>
+<p>If you used the first edition, here is where each of its files went.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>First edition file</th>
+<th>Columns (short)</th>
+<th>New table(s)</th>
+<th>What changed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>PO.csv</code></td>
+<td>UNIT, PO_DATE, VENDOR, GUDID, QTY, UNIT_PRICE</td>
+<td><code>po_header</code>, <code>po_line</code></td>
+<td>Split into header and line. <code>supplier_id</code> and <code>item_id</code> instead of names and device ids. Each PO points to a requisition</td>
+</tr>
+<tr class="even">
+<td><code>MSR.csv</code></td>
+<td>UNIT, MSR_DATE, FROM_UNIT, TO_UNIT, GUDID, QTY</td>
+<td><code>msr_header</code>, <code>msr_line</code></td>
+<td>Real quantities asked and issued. From DC1 to a hospital or clinic</td>
+</tr>
+<tr class="odd">
+<td><code>VOUCHER.csv</code></td>
+<td>UNIT, VCHR_DATE, STATUS, VENDOR_INVOICE_NUM, VENDOR, GUDID, QTY, UNIT_PRICE</td>
+<td><code>voucher_header</code>, <code>voucher_line</code></td>
+<td>Points to the PO and the receipt. Due date, match exception, duplicate flag</td>
+</tr>
+<tr class="even">
+<td><code>SHIPRECEIPT.csv</code></td>
+<td>UNIT, SHIP_DATE, STATUS, SHIPMENT_NUM, CUSTOMER, …</td>
+<td><code>receipt_header</code>, <code>receipt_line</code></td>
+<td>Goods coming in from suppliers, not going out to customers. Points to the PO</td>
+</tr>
+<tr class="odd">
+<td><code>SALES.csv</code></td>
+<td>UNIT, SALES_DATE, CUSTOMER, …</td>
+<td>none (monthly GL entries)</td>
+<td>A hospital bills patients, not customers of devices. Revenue is posted by <code>post_to_ledger</code></td>
+</tr>
+<tr class="even">
+<td><code>ORG_MASTER.csv</code></td>
+<td>ENTITY, GROUP, DEPARTMENT, UNIT</td>
+<td><code>DEPARTMENTS</code> in <code>sample_data</code>; <code>department</code> columns</td>
+<td>Nine hospital departments, D110 to D900</td>
+</tr>
+<tr class="odd">
+<td><code>LOCATION_MASTER.csv</code></td>
+<td>US cities with population</td>
+<td><code>LOCATIONS</code> in <code>sample_data</code>; <code>location</code> columns</td>
+<td>Five Cedar Valley sites instead of every US city</td>
+</tr>
+<tr class="even">
+<td><code>VENDOR.csv</code></td>
+<td>brandName, dunsNumber, companyName</td>
+<td><code>suppliers</code></td>
+<td>Eight made-up suppliers with terms, discounts and tax ids</td>
+</tr>
+<tr class="odd">
+<td><code>itemmaster.csv</code></td>
+<td>unit, drug, category, essentials</td>
+<td><code>items</code></td>
+<td>33 items with UNSPSC, GTIN, standard cost, accounts and supplier</td>
+</tr>
+<tr class="even">
+<td><code>UNSPSC.csv</code></td>
+<td>Key, Parent key, Code, Title</td>
+<td><code>items.unspsc</code>; <code>unspsc_codes()</code></td>
+<td>Only the codes we use, with their four levels (<a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a>)</td>
+</tr>
+<tr class="odd">
+<td>(none)</td>
+<td></td>
+<td><code>usage</code>, <code>stock_weekly</code>, <code>opening_stock</code>, <code>requisition_*</code>, <code>payment</code></td>
+<td>New: the truth behind the requests, the warehouse, and the money going out</td>
+</tr>
+</tbody>
+</table>
+<p>The first edition used real device ids and real company names from the public FDA device database. This edition does not. Every supplier and item is made up, so nobody can mistake a simulated late delivery for a fact about a real company.</p>
+</section>
+<section id="data-quality-checks" class="level2" data-number="17.14">
+<h2 data-number="17.14" class="anchored" data-anchor-id="data-quality-checks"><span class="header-section-number">17.14</span> Data quality checks</h2>
+<p>Never trust a data set, even one you made yourself. Before any analysis, run a few checks that must always be true. If a check fails, stop and find out why. Here are four.</p>
+<div id="e3a2f0c3" class="cell" data-execution_count="25">
+<div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> sim.tables</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>checks <span class="op">=</span> {</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"every receipt has a PO"</span>:</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>        t[<span class="st">"receipt_header"</span>].po_id.isin(t[<span class="st">"po_header"</span>].po_id).<span class="bu">all</span>(),</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"every payment has a voucher"</span>:</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>        t[<span class="st">"payment"</span>].voucher_id.isin(t[<span class="st">"voucher_header"</span>].voucher_id).<span class="bu">all</span>(),</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"qty issued never exceeds qty asked"</span>:</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        (t[<span class="st">"msr_line"</span>].qty_issued <span class="op">&lt;=</span> t[<span class="st">"msr_line"</span>].qty).<span class="bu">all</span>(),</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"on_hand is never negative"</span>:</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>        (t[<span class="st">"stock_weekly"</span>].on_hand <span class="op">&gt;=</span> <span class="dv">0</span>).<span class="bu">all</span>(),</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, ok <span class="kw">in</span> checks.items():</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">'PASS'</span> <span class="cf">if</span> ok <span class="cf">else</span> <span class="st">'FAIL'</span><span class="sc">}</span><span class="ss">  </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(checks.values())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>PASS  every receipt has a PO
+PASS  every payment has a voucher
+PASS  qty issued never exceeds qty asked
+PASS  on_hand is never negative</code></pre>
+</div>
+</div>
+<p>In a real data pipeline you put these checks in code that runs after every load, and the load fails if one is false. In chapter 18 you can write the same checks in SQL.</p>
+</section>
+<section id="post-it-to-the-general-ledger" class="level2" data-number="17.15">
+<h2 data-number="17.15" class="anchored" data-anchor-id="post-it-to-the-general-ledger"><span class="header-section-number">17.15</span> Post it to the general ledger</h2>
+<p>The tables are documents. Accounting needs journal entries. The function <code>post_to_ledger(sim, gl)</code> turns four years of documents into monthly summary entries, one per month and source:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Entry</th>
+<th>From table</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PO</td>
+<td>Dr inventory or equipment, Cr GR/IR clearing</td>
+<td><code>receipt_line</code></td>
+</tr>
+<tr class="even">
+<td>AP</td>
+<td>Dr GR/IR at PO price, Dr purchase price variance and freight, Cr accounts payable</td>
+<td><code>voucher_header</code>, <code>voucher_line</code></td>
+</tr>
+<tr class="odd">
+<td>AP</td>
+<td>Dr accounts payable, Cr cash and Cr discounts taken</td>
+<td><code>payment</code></td>
+</tr>
+<tr class="even">
+<td>IN</td>
+<td>Dr supplies expense by department, Cr inventory</td>
+<td><code>msr_line</code> (issued value)</td>
+</tr>
+<tr class="odd">
+<td>GL</td>
+<td>Patient revenue and collections, payroll, rent, utilities and services</td>
+<td>made-up monthly amounts</td>
+</tr>
+</tbody>
+</table>
+<p>Book 1 explains debits and credits in full. In short, every entry has equal debits and credits, so the trial balance must balance. A <strong>summary entry</strong> posts the total of many documents at once. Many ERPs do this for high-volume sub-ledgers, to keep the ledger small.</p>
+<p>The hospital side follows the waves too. Inpatient revenue rises a little in a wave. Outpatient revenue drops 35% during the spring 2020 pause. Payroll rises 12% at the top of a wave, for overtime and agency nurses.</p>
+<div id="0be36bd4" class="cell" data-execution_count="26">
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>gl, p2p <span class="op">=</span> new_cedar_valley(opening_date<span class="op">=</span>date(<span class="dv">2019</span>, <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>post_to_ledger(sim, gl)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>tb <span class="op">=</span> gl.trial_balance()</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Journal entries: </span><span class="sc">{</span><span class="bu">len</span>(gl.lines_frame().entry_id.unique())<span class="sc">:,}</span><span class="ss">"</span>)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Total debits:    </span><span class="sc">{</span>tb<span class="sc">.</span>debit<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:&gt;18,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Total credits:   </span><span class="sc">{</span>tb<span class="sc">.</span>credit<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:&gt;18,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">round</span>(tb.debit.<span class="bu">sum</span>() <span class="op">-</span> tb.credit.<span class="bu">sum</span>(), <span class="dv">2</span>) <span class="op">==</span> <span class="dv">0</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Journal entries: 387
+Total debits:      1,649,459,501.89
+Total credits:     1,649,459,501.89</code></pre>
+</div>
+</div>
+<p>Now the income statement for each year, with <code>income_statement()</code> from <a href="../part2/ch14-aging-accruals-statements.html" class="quarto-xref"><span>Chapter 14</span></a>. The <strong>net margin</strong> is net income divided by total revenue: how many cents of every revenue dollar are left after all costs.</p>
+<div id="b7a0cc30" class="cell" data-execution_count="27">
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> year <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2019</span>, <span class="dv">2023</span>):</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>    inc <span class="op">=</span> income_statement(gl, date(year, <span class="dv">1</span>, <span class="dv">1</span>), date(year, <span class="dv">12</span>, <span class="dv">31</span>)).set_index(<span class="st">"line"</span>).amount</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>    rows.append({<span class="st">"year"</span>: year, <span class="st">"revenue"</span>: inc[<span class="st">"Total revenue"</span>],</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"supplies"</span>: inc[[<span class="st">"Medical and Surgical Supplies Expense"</span>, <span class="st">"Pharmaceuticals Expense"</span>,</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>                                  <span class="st">"Housekeeping and Paper Supplies Expense"</span>]].<span class="bu">sum</span>(),</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"net_income"</span>: inc[<span class="st">"Net income"</span>]})</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>margins <span class="op">=</span> pd.DataFrame(rows).set_index(<span class="st">"year"</span>)</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>margins[<span class="st">"net_margin_pct"</span>] <span class="op">=</span> margins.net_income <span class="op">/</span> margins.revenue <span class="op">*</span> <span class="dv">100</span></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>margins</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="27">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">revenue</th>
+<th data-quarto-table-cell-role="th">supplies</th>
+<th data-quarto-table-cell-role="th">net_income</th>
+<th data-quarto-table-cell-role="th">net_margin_pct</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">year</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2019</td>
+<td>388,091,083.31</td>
+<td>8,162,582.69</td>
+<td>28,370,781.76</td>
+<td>7.31</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2020</td>
+<td>397,947,525.67</td>
+<td>16,865,551.56</td>
+<td>7,417,652.87</td>
+<td>1.86</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2021</td>
+<td>419,729,034.79</td>
+<td>13,617,577.98</td>
+<td>28,031,320.74</td>
+<td>6.68</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">2022</td>
+<td>424,211,862.82</td>
+<td>10,076,247.54</td>
+<td>31,432,245.44</td>
+<td>7.41</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-net-margin" class="cell" data-execution_count="28">
+<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">6</span>, <span class="fl">3.4</span>))</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>bar_colors <span class="op">=</span> [AMBER <span class="cf">if</span> y <span class="op">==</span> <span class="dv">2020</span> <span class="cf">else</span> BLUE <span class="cf">for</span> y <span class="kw">in</span> margins.index]</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>ax.bar(margins.index.astype(<span class="bu">str</span>), margins.net_margin_pct, color<span class="op">=</span>bar_colors)</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> x, v <span class="kw">in</span> <span class="bu">zip</span>(margins.index.astype(<span class="bu">str</span>), margins.net_margin_pct):</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>    ax.text(x, v <span class="op">+</span> <span class="fl">0.1</span>, <span class="ss">f"</span><span class="sc">{</span>v<span class="sc">:.1f}</span><span class="ss">%"</span>, ha<span class="op">=</span><span class="st">"center"</span>, color<span class="op">=</span>NAVY)</span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Net margin by year"</span>)</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Net income / revenue (%)"</span>)</span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-net-margin" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-net-margin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch17-pandemic-sample-data_files/figure-html/fig-net-margin-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-net-margin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.13: Net margin by year at Cedar Valley Health (simulated). In 2020 outpatient revenue fell during the surgery pause, while payroll and supply costs rose. The margin drops to about a quarter of its normal level.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Last, the most important check: the ledger must agree with the documents. The accounts payable balance in the ledger on 31 December 2022 must equal the vouchers that were posted but not yet paid on that day. Duplicates are left out, because <code>post_to_ledger</code> leaves them out.</p>
+<div id="a3f0af4f" class="cell" data-execution_count="29">
+<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>as_of <span class="op">=</span> pd.Timestamp(<span class="st">"2022-12-31"</span>)</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>v <span class="op">=</span> sim[<span class="st">"voucher_header"</span>]</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>open_vouchers <span class="op">=</span> v[<span class="op">~</span>v.is_duplicate <span class="op">&amp;</span> (v.posted_date <span class="op">&lt;=</span> as_of)</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>                  <span class="op">&amp;</span> (v.paid_date.isna() <span class="op">|</span> (v.paid_date <span class="op">&gt;</span> as_of))]</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>ap_gl <span class="op">=</span> account_balances(gl, as_of.date()).set_index(<span class="st">"account"</span>).balance[<span class="st">"2000"</span>]</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Open vouchers:       </span><span class="sc">{</span>open_vouchers<span class="sc">.</span>total<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:&gt;14,.2f}</span><span class="ss">  (</span><span class="sc">{</span><span class="bu">len</span>(open_vouchers)<span class="sc">}</span><span class="ss"> vouchers)"</span>)</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"GL accounts payable: </span><span class="sc">{</span>ap_gl<span class="sc">:&gt;14,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">abs</span>(open_vouchers.total.<span class="bu">sum</span>() <span class="op">-</span> ap_gl) <span class="op">&lt;</span> <span class="fl">0.01</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Open vouchers:           684,167.43  (105 vouchers)
+GL accounts payable:     684,167.43</code></pre>
+</div>
+</div>
+<p>They agree to the cent. This is the same reconciliation as in <a href="../part2/ch14-aging-accruals-statements.html" class="quarto-xref"><span>Chapter 14</span></a>, now on four years of data.</p>
+</section>
+<section id="save-it-as-csv-files" class="level2" data-number="17.16">
+<h2 data-number="17.16" class="anchored" data-anchor-id="save-it-as-csv-files"><span class="header-section-number">17.16</span> Save it as CSV files</h2>
+<p>Other tools need files. <code>sim.save_csv(folder)</code> writes one CSV file per table. <code>load_csv(folder)</code> reads them back and turns the date columns into real dates. In the book we write to a temporary folder, so the book’s own folder stays clean. On your machine, use <code>data/cedar_valley</code>.</p>
+<div id="c4c35084" class="cell" data-execution_count="30">
+<div class="sourceCode cell-code" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmp:</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>    folder <span class="op">=</span> Path(tmp) <span class="op">/</span> <span class="st">"data"</span> <span class="op">/</span> <span class="st">"cedar_valley"</span></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>    paths <span class="op">=</span> sim.save_csv(folder)</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    size_mb <span class="op">=</span> <span class="bu">sum</span>(p.stat().st_size <span class="cf">for</span> p <span class="kw">in</span> paths) <span class="op">/</span> <span class="fl">1e6</span></span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(paths)<span class="sc">}</span><span class="ss"> files, </span><span class="sc">{</span>size_mb<span class="sc">:.1f}</span><span class="ss"> MB in data/cedar_valley"</span>)</span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>    back <span class="op">=</span> load_csv(folder)</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>same_rows <span class="op">=</span> <span class="bu">all</span>(<span class="bu">len</span>(back[k]) <span class="op">==</span> <span class="bu">len</span>(sim[k]) <span class="cf">for</span> k <span class="kw">in</span> sim.keys())</span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Same row counts after reload:"</span>, same_rows)</span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"po_date type after reload:"</span>, back[<span class="st">"po_header"</span>].po_date.dtype)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>16 files, 6.6 MB in data/cedar_valley
+Same row counts after reload: True
+po_date type after reload: datetime64[us]</code></pre>
+</div>
+</div>
+<p>Chapter 18 loads these files into a Postgres database, and asks sixteen business questions of them in SQL.</p>
+</section>
+<section id="seeds-periods-and-your-own-runs" class="level2" data-number="17.17">
+<h2 data-number="17.17" class="anchored" data-anchor-id="seeds-periods-and-your-own-runs"><span class="header-section-number">17.17</span> Seeds, periods and your own runs</h2>
+<p>Random numbers in a computer come from a <strong>seed</strong>: a starting number for the random number generator. The same seed always gives the same numbers. <code>simulate_cedar_valley()</code> uses <code>seed=2020</code> by default, so your tables are exactly the same as ours, row by row. That is why the numbers in this chapter match what you see when you run it.</p>
+<p>The function takes three arguments:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Argument</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>start</code></td>
+<td><code>"2019-01-07"</code></td>
+<td>First Monday of the simulation</td>
+</tr>
+<tr class="even">
+<td><code>end</code></td>
+<td><code>"2022-12-26"</code></td>
+<td>Last Monday</td>
+</tr>
+<tr class="odd">
+<td><code>seed</code></td>
+<td><code>2020</code></td>
+<td>Starting number for all random draws</td>
+</tr>
+</tbody>
+</table>
+<p>A different seed gives different noise, but the same story: the waves, the panic and the pause are in the rules, not in the noise. A different period gives a shorter or longer run. The waves stay on their dates, and DC1 always starts with three weeks of normal stock.</p>
+<div id="4f89ab62" class="cell" data-execution_count="31">
+<div class="sourceCode cell-code" id="cb44"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> simulate_cedar_valley(start<span class="op">=</span><span class="st">"2020-01-06"</span>, end<span class="op">=</span><span class="st">"2020-06-29"</span>, seed<span class="op">=</span><span class="dv">7</span>)</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> simulate_cedar_valley(start<span class="op">=</span><span class="st">"2020-01-06"</span>, end<span class="op">=</span><span class="st">"2020-06-29"</span>, seed<span class="op">=</span><span class="dv">7</span>)</span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>c <span class="op">=</span> simulate_cedar_valley(start<span class="op">=</span><span class="st">"2020-01-06"</span>, end<span class="op">=</span><span class="st">"2020-06-29"</span>, seed<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Same seed, same tables:"</span>, <span class="bu">all</span>(a[k].equals(b[k]) <span class="cf">for</span> k <span class="kw">in</span> a.keys()))</span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, run <span class="kw">in</span> [(<span class="st">"seed 7"</span>, a), (<span class="st">"seed 8"</span>, c)]:</span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    n95 <span class="op">=</span> run[<span class="st">"usage"</span>].query(<span class="st">"item_id == 'ITM-20005'"</span>).groupby(<span class="st">"week"</span>).used.<span class="bu">sum</span>()</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: N95 peak week </span><span class="sc">{</span>n95<span class="sc">.</span>idxmax()<span class="sc">:</span><span class="op">%</span>d <span class="op">%</span>b <span class="op">%</span>Y<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>n95<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:,}</span><span class="ss"> boxes"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Same seed, same tables: True
+seed 7: N95 peak week 30 Mar 2020, 1,125 boxes
+seed 8: N95 peak week 30 Mar 2020, 1,120 boxes</code></pre>
+</div>
+</div>
+<p>The peak lands in the same week, at the end of March, with both seeds. Only the exact count moves a little. Note that a short run with seed 7 is not a slice of a long run with seed 7. The random draws start at a different point, so the numbers differ.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A real ERP extract has the same tables: requisitions, PO headers and lines, receipts, vouchers and payments. The keys are the same too. What real data adds is mess.</p>
+<ul>
+<li>Free-text item descriptions instead of item ids for non-catalog buys.</li>
+<li>Units of measure that change between the PO (case) and the receipt (each).</li>
+<li>Vendor master records created twice for the same supplier.</li>
+<li>Receipts entered days after the truck came, or never, so the voucher waits.</li>
+<li>Cancelled lines, PO change orders and returns to the supplier.</li>
+<li>Invoice numbers with spaces, dashes and leading zeros, much like our duplicates.</li>
+</ul>
+<p>There is also no <code>usage</code> table. Real hospitals only see requests and issues. That is the hardest part of forecasting: you learn from what people asked for, not from what they really used. The simulation lets us measure how much that costs.</p>
+</div>
+</div>
+</section>
+<section id="summary" class="level2" data-number="17.18">
+<h2 data-number="17.18" class="anchored" data-anchor-id="summary"><span class="header-section-number">17.18</span> Summary</h2>
+<ul>
+<li>The first edition made 1,000 uniform random rows per file. Random rows are fine for queries and graphs, but they have no waves, no links between tables and no cause and effect, so they cannot teach prediction. More rows only add noise.</li>
+<li><code>simulate_cedar_valley()</code> plays out the whole network week by week from 2019 to 2022 and returns 16 linked tables.</li>
+<li>True usage follows base, season, category shock times COVID wave strength, and noise. Requests add a panic curve in March 2020. Surgery drops during the elective pause.</li>
+<li>Supplier lead times and fill rates get worse in each wave, most for the overseas PPE supplier. DC1’s order-up-to policy turns panic requests into huge orders: the bullwhip effect, now coming out of the rules.</li>
+<li>Prices follow the waves, with a glove spike in 2021. Invoices come late, early, with price variances or twice. A Friday payment run pays them and takes discounts.</li>
+<li>A data dictionary gives each table’s grain and keys. Data quality checks must pass before any analysis.</li>
+<li><code>post_to_ledger()</code> turns the documents into monthly journal entries. The trial balance balances, the 2020 net margin dips, and GL accounts payable equals the open vouchers to the cent.</li>
+<li><code>save_csv()</code> and <code>load_csv()</code> move the data to files. The seed makes every run repeatable.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="17.19">
+<h2 data-number="17.19" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">17.19</span> Try it yourself</h2>
+<ol type="1">
+<li>Run <code>simulate_cedar_valley(seed=1)</code> and draw <a href="#fig-panic" class="quarto-xref">Figure&nbsp;<span>17.4</span></a> again. Does the panic peak move? Does the size of the gap change much? Explain why with the request formula.</li>
+<li>Find the item with the most backordered MSR lines in 2021. Which supplier provides it, and what was that supplier’s median lead time in 2021?</li>
+<li>Compute the share of discount dollars Cedar Valley <em>missed</em>: vouchers from suppliers with a discount that were paid after the discount window. Which mechanism causes most of them?</li>
+<li>The first edition said “scale as needed”. Make the network ten times bigger: multiply every value in <code>NETWORK_WEEKLY_USE</code> by 10 (keep a copy of the old values and put them back after). Run the simulation again. Which charts in this chapter change shape, and which only change scale?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="17.20">
+<h2 data-number="17.20" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">17.20</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sample data</td>
+<td>Made-up data created with code, used to learn and test</td>
+</tr>
+<tr class="even">
+<td>Simulation</td>
+<td>A small program world that plays out business rules over time</td>
+</tr>
+<tr class="odd">
+<td>True usage</td>
+<td>What a department really used, as opposed to what it asked for</td>
+</tr>
+<tr class="even">
+<td>Season</td>
+<td>The small rise and fall of use over the year</td>
+</tr>
+<tr class="odd">
+<td>Wave strength</td>
+<td>A number from 0 to 1 for how strong COVID was in a week</td>
+</tr>
+<tr class="even">
+<td>Panic curve</td>
+<td>The short burst of over-asking around mid-March 2020</td>
+</tr>
+<tr class="odd">
+<td>Elective surgery</td>
+<td>Planned operations that can wait</td>
+</tr>
+<tr class="even">
+<td>Lead time</td>
+<td>Days from the purchase order to the receipt</td>
+</tr>
+<tr class="odd">
+<td>Lognormal noise</td>
+<td>Random delay that is usually small and sometimes very large</td>
+</tr>
+<tr class="even">
+<td>Fill rate</td>
+<td>Share of the ordered quantity shipped in the first delivery</td>
+</tr>
+<tr class="odd">
+<td>Backordered</td>
+<td>An MSR that DC1 could only fill in part</td>
+</tr>
+<tr class="even">
+<td>Order-up-to policy</td>
+<td>Order enough to bring stock on hand plus on order up to a target</td>
+</tr>
+<tr class="odd">
+<td>Stockout</td>
+<td>A week when DC1 issued less than was asked</td>
+</tr>
+<tr class="even">
+<td>Bullwhip effect</td>
+<td>Orders swing more than real use, more at each link of the chain</td>
+</tr>
+<tr class="odd">
+<td>Price index</td>
+<td>Price in a week divided by the normal (standard) price</td>
+</tr>
+<tr class="even">
+<td>Duplicate invoice</td>
+<td>The same bill entered twice, often with a slightly different number</td>
+</tr>
+<tr class="odd">
+<td>Payment run</td>
+<td>A scheduled batch that pays all vouchers due</td>
+</tr>
+<tr class="even">
+<td>Data dictionary</td>
+<td>A list of tables with their grain, size and keys</td>
+</tr>
+<tr class="odd">
+<td>Grain</td>
+<td>What one row of a table means</td>
+</tr>
+<tr class="even">
+<td>Summary entry</td>
+<td>One journal entry that posts the total of many documents</td>
+</tr>
+<tr class="odd">
+<td>Net margin</td>
+<td>Net income divided by total revenue</td>
+</tr>
+<tr class="even">
+<td>Seed</td>
+<td>The starting number of a random number generator</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part3/ch16-auto-replenishment.html" class="pagination-link" aria-label="Auto-replenishment">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part4/ch18-postgres-sixteen-questions.html" class="pagination-link" aria-label="Postgres and sixteen business questions">
+        <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

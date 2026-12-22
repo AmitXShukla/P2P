@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>16&nbsp; Auto-replenishment – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part3/ch17-pandemic-sample-data.html" rel="next">
+<link href="../part3/ch15-inventory-par-carts.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html">Part 3: Inventory and supply</a></li><li class="breadcrumb-item"><a href="../part3/ch16-auto-replenishment.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#a-rule-that-worked-for-years" id="toc-a-rule-that-worked-for-years" class="nav-link active" data-scroll-target="#a-rule-that-worked-for-years"><span class="header-section-number">16.1</span> A rule that worked for years</a></li>
+  <li><a href="#what-auto-replenishment-is" id="toc-what-auto-replenishment-is" class="nav-link" data-scroll-target="#what-auto-replenishment-is"><span class="header-section-number">16.2</span> What auto-replenishment is</a></li>
+  <li><a href="#the-data-for-this-chapter" id="toc-the-data-for-this-chapter" class="nav-link" data-scroll-target="#the-data-for-this-chapter"><span class="header-section-number">16.3</span> The data for this chapter</a></li>
+  <li><a href="#reorder-point-and-safety-stock" id="toc-reorder-point-and-safety-stock" class="nav-link" data-scroll-target="#reorder-point-and-safety-stock"><span class="header-section-number">16.4</span> Reorder point and safety stock</a></li>
+  <li><a href="#service-level-and-the-safety-factor-z" id="toc-service-level-and-the-safety-factor-z" class="nav-link" data-scroll-target="#service-level-and-the-safety-factor-z"><span class="header-section-number">16.5</span> Service level and the safety factor z</a></li>
+  <li><a href="#the-order-up-to-policy" id="toc-the-order-up-to-policy" class="nav-link" data-scroll-target="#the-order-up-to-policy"><span class="header-section-number">16.6</span> The order-up-to policy</a></li>
+  <li><a href="#economic-order-quantity" id="toc-economic-order-quantity" class="nav-link" data-scroll-target="#economic-order-quantity"><span class="header-section-number">16.7</span> Economic order quantity</a></li>
+  <li><a href="#how-dc1-orders-in-the-simulation" id="toc-how-dc1-orders-in-the-simulation" class="nav-link" data-scroll-target="#how-dc1-orders-in-the-simulation"><span class="header-section-number">16.8</span> How DC1 orders in the simulation</a></li>
+  <li><a href="#the-bullwhip-effect" id="toc-the-bullwhip-effect" class="nav-link" data-scroll-target="#the-bullwhip-effect"><span class="header-section-number">16.9</span> The bullwhip effect</a></li>
+  <li><a href="#a-small-replenishment-simulator" id="toc-a-small-replenishment-simulator" class="nav-link" data-scroll-target="#a-small-replenishment-simulator"><span class="header-section-number">16.10</span> A small replenishment simulator</a></li>
+  <li><a href="#fair-share-when-stock-is-short" id="toc-fair-share-when-stock-is-short" class="nav-link" data-scroll-target="#fair-share-when-stock-is-short"><span class="header-section-number">16.11</span> Fair share when stock is short</a></li>
+  <li><a href="#rules-are-only-as-good-as-their-inputs" id="toc-rules-are-only-as-good-as-their-inputs" class="nav-link" data-scroll-target="#rules-are-only-as-good-as-their-inputs"><span class="header-section-number">16.12</span> Rules are only as good as their inputs</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">16.13</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">16.14</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">16.15</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part3/ch15-inventory-par-carts.html">Part 3: Inventory and supply</a></li><li class="breadcrumb-item"><a href="../part3/ch16-auto-replenishment.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch16" class="quarto-section-identifier"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>What auto-replenishment is, and the two ways to review stock: continuous and periodic.</li>
+<li>Reorder point, safety stock, order-up-to level and economic order quantity, with the math and the Python.</li>
+<li>How a service level turns into a safety factor <span class="math inline">\(z\)</span>.</li>
+<li>How the Central Distribution Center in our simulation orders, and how it ran out of N95s and then drowned in them.</li>
+<li>A small replenishment simulator that compares three policies, and a fair way to share stock when it is short.</li>
+</ul>
+<section id="a-rule-that-worked-for-years" class="level2" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="a-rule-that-worked-for-years"><span class="header-section-number">16.1</span> A rule that worked for years</h2>
+<p>It is Monday, 3 February 2020. The Central Distribution Center (DC1) in Fresno stores supplies for every Cedar Valley Health hospital and clinic. Early every Monday morning a batch job runs in the ERP. It looks at every stocked item, compares the stock with a target, and creates a requisition for the difference. The requester on these requisitions is not a person. It is <code>AUTO_REPL</code>. The requisitions turn into purchase orders the next day.</p>
+<p>The job orders N95 respirators from Bluewater PPE Imports, as it has done every week for years. A box of 20 respirators costs $24.00. Bluewater ships from overseas, and a normal order takes about 12 days to arrive. The rule plans with the average lead time of the last ten deliveries. In January that average is 12 days.</p>
+<p>Nobody looks at the newest orders. The order placed on 11 February takes 17 days. The order placed on 3 March takes a month. By the middle of March the real lead time has tripled. The rule still plans with the average of past deliveries, so it plans with the past. On 17 February the shelf for N95s at DC1 is empty. It stays empty, on and off, until the second half of April.</p>
+<p>Then the orders placed in the panic arrive, all at once. By July DC1 holds more than 10,000 boxes of N95s. That is about 40 weeks of normal use. The cash tied up in respirators is now larger than the whole year’s N95 budget in 2019.</p>
+<p>The first edition of this book named this process <code>AUTO_REPL</code>: automated ordering of critical items when they fall below a threshold. It then asked a sharp question:</p>
+<blockquote class="blockquote">
+<p>Why didn’t we set up an auto-replenishment process based on prediction?</p>
+</blockquote>
+<p>This chapter answers the first half of that question. We learn the classic rules that every ERP uses. We see exactly where they break. Chapter 23 adds the prediction.</p>
+</section>
+<section id="what-auto-replenishment-is" class="level2" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="what-auto-replenishment-is"><span class="header-section-number">16.2</span> What auto-replenishment is</h2>
+<p><strong>Auto-replenishment</strong> means the system decides when to order a stocked item and how much, without a person writing a requisition. A <strong>stocked item</strong> is an item we keep on a shelf, like gloves or saline bags, as opposed to an item we buy once for a project.</p>
+<p>In <a href="ch15-inventory-par-carts.html" class="quarto-xref"><span>Chapter 15</span></a> we met par levels on nursing units and doctor carts. A par level is a small replenishment rule: count the cart, fill it back up to the par. Auto-replenishment does the same thing one level up, at the distribution center, with suppliers instead of a stock room.</p>
+<p>The loop looks like this.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    A[Departments use supplies] --&gt; B[DC1 issues stock on MSRs]
+    B --&gt; C[Stock on hand goes down]
+    C --&gt; D{Review: inventory position below the trigger?}
+    D -- No --&gt; A
+    D -- Yes --&gt; E[Create requisition, requester AUTO_REPL]
+    E --&gt; F[Purchase order to supplier]
+    F --&gt; G[Lead time: supplier ships]
+    G --&gt; H[Goods receipt at DC1]
+    H --&gt; C
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Three words come up again and again:</p>
+<ul>
+<li><strong>On hand</strong>: the units on the shelf right now.</li>
+<li><strong>On order</strong>: units we ordered but have not received yet.</li>
+<li><strong>Inventory position</strong>: on hand plus on order, minus any units we owe to departments (backorders). This is the number a rule compares with its trigger. If a rule looked only at on hand, it would order again every week while the first order is still on the truck.</li>
+</ul>
+<p>There are two ways to run the review.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Continuous review</th>
+<th>Periodic review</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>When we look</td>
+<td>After every issue</td>
+<td>Once per period, for example every Monday</td>
+</tr>
+<tr class="even">
+<td>When we order</td>
+<td>The moment the position falls below the <strong>reorder point</strong></td>
+<td>At each review, if the position is below the target</td>
+</tr>
+<tr class="odd">
+<td>How much</td>
+<td>A fixed quantity, often the EOQ</td>
+<td>Up to an <strong>order-up-to level</strong></td>
+</tr>
+<tr class="even">
+<td>Typical name</td>
+<td><span class="math inline">\((s, Q)\)</span> policy, reorder point planning</td>
+<td><span class="math inline">\((R, S)\)</span> policy, order-up-to, par level</td>
+</tr>
+<tr class="odd">
+<td>Good for</td>
+<td>Expensive items, barcode scanning at every issue</td>
+<td>Many items from the same supplier, weekly deliveries</td>
+</tr>
+</tbody>
+</table>
+<p>A third common rule mixes the two. The <strong>min-max</strong> rule orders only when the position falls below a minimum, and then orders up to a maximum. Oracle calls it min-max planning. SAP has reorder point planning and forecast-based planning as MRP types. The names differ, the math is the same.</p>
+</section>
+<section id="the-data-for-this-chapter" class="level2" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="the-data-for-this-chapter"><span class="header-section-number">16.3</span> The data for this chapter</h2>
+<p>We use the four simulated years from <a href="ch17-pandemic-sample-data.html" class="quarto-xref"><span>Chapter 17</span></a>. The simulation takes a few seconds, so we run it once and reuse it.</p>
+<div id="1cc1f1f1" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.dates <span class="im">as</span> mdates</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> norm</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.simulate <span class="im">import</span> simulate_cedar_valley, SUPPLIER_PROFILE, SHIPPING_CRISIS</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> wave_strength</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>sim <span class="op">=</span> simulate_cedar_valley()            <span class="co"># about 6 seconds, run once</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> year_axis(ax):</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    ax.xaxis.set_major_locator(mdates.YearLocator())</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    ax.xaxis.set_major_formatter(mdates.DateFormatter(<span class="st">"%Y"</span>))</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>N95 <span class="op">=</span> <span class="st">"ITM-20005"</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> sim[<span class="st">"items"</span>].set_index(<span class="st">"item_id"</span>)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>unit_cost <span class="op">=</span> <span class="bu">float</span>(items.loc[N95, <span class="st">"standard_cost"</span>])</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(items.loc[N95, [<span class="st">"description"</span>, <span class="st">"supplier_id"</span>, <span class="st">"standard_cost"</span>]])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>description      N95 respirators, 20
+supplier_id                 SUP-0105
+standard_cost                   24.0
+Name: ITM-20005, dtype: object</code></pre>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and Bluewater PPE Imports are not real. We generate these numbers with Python so they behave like the supply data of a real hospital group. Departments use a little more in winter. COVID-19 waves raise the use of masks and gowns. In March 2020 departments ask for far more than they use. Overseas suppliers ship late and ship only part of an order during the waves. Real ERP data has the same tables and the same shape, so everything you learn here works on real data too.</p>
+</div>
+</div>
+<p>The <code>usage</code> table holds the <strong>true</strong> weekly consumption of each item, by location and department. A real ERP does not have this table. It only sees what departments ask for on material service requests (MSRs). The simulation gives us both, so we can see the gap.</p>
+<p>We start with a calm year. Here is the weekly network use of N95 respirators in 2019.</p>
+<div id="d0faf44c" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>weekly_use <span class="op">=</span> (sim[<span class="st">"usage"</span>].query(<span class="st">"item_id == @N95"</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>              .groupby(<span class="st">"week"</span>).used.<span class="bu">sum</span>())</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>calm <span class="op">=</span> weekly_use.loc[<span class="st">"2019"</span>]</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> calm.mean()          <span class="co"># average boxes per week</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>sigma_d <span class="op">=</span> calm.std()     <span class="co"># week to week variation</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"2019: mean </span><span class="sc">{</span>d<span class="sc">:,.0f}</span><span class="ss"> boxes per week, standard deviation </span><span class="sc">{</span>sigma_d<span class="sc">:,.1f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>2019: mean 248 boxes per week, standard deviation 11.6</code></pre>
+</div>
+</div>
+<p>In 2019 Cedar Valley used about 250 boxes a week, give or take about 12. That is a quiet, predictable item. Hold on to these two numbers. We use them in every formula below.</p>
+</section>
+<section id="reorder-point-and-safety-stock" class="level2" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="reorder-point-and-safety-stock"><span class="header-section-number">16.4</span> Reorder point and safety stock</h2>
+<p>The <strong>lead time</strong> is the time from placing an order to receiving it (<a href="../part2/ch10-receipts-grir.html" class="quarto-xref"><span>Chapter 10</span></a>). While we wait, departments keep using stock. So we must order <em>before</em> we run out: when the stock left can just cover the demand during the lead time.</p>
+<p>Demand is not exactly the same each week. If we order exactly at “average demand during the lead time”, we run out half the time. So we add a cushion. The cushion is the <strong>safety stock</strong>. The trigger level is the <strong>reorder point</strong> (ROP).</p>
+<p><span class="math display">\[
+ROP = d \, L + z \, \sigma_d \sqrt{L}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(ROP\)</span>: reorder point. Order when the inventory position falls to this level (boxes).</li>
+<li><span class="math inline">\(d\)</span>: average demand per period (boxes per week).</li>
+<li><span class="math inline">\(L\)</span>: lead time, in the same periods as <span class="math inline">\(d\)</span> (weeks).</li>
+<li><span class="math inline">\(z\)</span>: safety factor. A bigger <span class="math inline">\(z\)</span> means fewer stockouts and more stock.</li>
+<li><span class="math inline">\(\sigma_d\)</span>: standard deviation of demand per period.</li>
+<li><span class="math inline">\(\sqrt{L}\)</span>: the variation of demand over <span class="math inline">\(L\)</span> weeks grows with the square root of <span class="math inline">\(L\)</span>, if the weeks are independent.</li>
+<li><span class="math inline">\(d \, L\)</span> is the expected demand during the lead time. <span class="math inline">\(z \, \sigma_d \sqrt{L}\)</span> is the safety stock.</li>
+</ul>
+<div id="01c528cd" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> reorder_point(d, sigma_d, lead_weeks, z):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    safety_stock <span class="op">=</span> z <span class="op">*</span> sigma_d <span class="op">*</span> np.sqrt(lead_weeks)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d <span class="op">*</span> lead_weeks <span class="op">+</span> safety_stock, safety_stock</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>L <span class="op">=</span> <span class="dv">12</span> <span class="op">/</span> <span class="dv">7</span>                      <span class="co"># 12 days, in weeks</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>rop, ss <span class="op">=</span> reorder_point(d, sigma_d, L, z<span class="op">=</span><span class="fl">1.65</span>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"lead time demand </span><span class="sc">{</span>d <span class="op">*</span> L<span class="sc">:,.0f}</span><span class="ss">, safety stock </span><span class="sc">{</span>ss<span class="sc">:,.0f}</span><span class="ss">, reorder point </span><span class="sc">{</span>rop<span class="sc">:,.0f}</span><span class="ss"> boxes"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>lead time demand 425, safety stock 25, reorder point 451 boxes</code></pre>
+</div>
+</div>
+<p>With a 12-day lead time, DC1 should reorder N95s when about 450 boxes are left. Only about 25 of those are safety stock. In a calm year that is enough, because demand hardly moves.</p>
+<p>The picture of a reorder point rule is a <strong>sawtooth</strong>. Stock falls week by week. When the position crosses the reorder point, an order goes out. After the lead time, the stock jumps back up.</p>
+<div id="cell-fig-sawtooth" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">16</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>days, on_hand, pipeline, Q <span class="op">=</span> <span class="dv">120</span>, <span class="fl">900.0</span>, [], <span class="dv">1000</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>level <span class="op">=</span> []</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(days):</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    on_hand <span class="op">+=</span> <span class="bu">sum</span>(q <span class="cf">for</span> (arrive, q) <span class="kw">in</span> pipeline <span class="cf">if</span> arrive <span class="op">==</span> t)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    pipeline <span class="op">=</span> [(a, q) <span class="cf">for</span> (a, q) <span class="kw">in</span> pipeline <span class="cf">if</span> a <span class="op">!=</span> t]</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    on_hand <span class="op">-=</span> <span class="bu">max</span>(<span class="dv">0</span>, rng.normal(d <span class="op">/</span> <span class="dv">7</span>, sigma_d <span class="op">/</span> np.sqrt(<span class="dv">7</span>)))</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> on_hand <span class="op">+</span> <span class="bu">sum</span>(q <span class="cf">for</span> _, q <span class="kw">in</span> pipeline) <span class="op">&lt;=</span> rop:</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        pipeline.append((t <span class="op">+</span> <span class="dv">12</span>, Q))</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    level.append(on_hand)</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots()</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>ax.plot(level, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"On hand"</span>)</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>ax.axhline(rop, color<span class="op">=</span>AMBER, ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"Reorder point"</span>)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>ax.axhline(ss, color<span class="op">=</span>RED, ls<span class="op">=</span><span class="st">":"</span>, label<span class="op">=</span><span class="st">"Safety stock"</span>)</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"The sawtooth of a reorder point rule"</span>, xlabel<span class="op">=</span><span class="st">"Day"</span>, ylabel<span class="op">=</span><span class="st">"Boxes"</span>,</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>       ylim<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1300</span>))</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"upper center"</span>, ncol<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-sawtooth" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sawtooth-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch16-auto-replenishment_files/figure-html/fig-sawtooth-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sawtooth-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.1: A continuous review rule for N95 respirators in a calm year. Stock falls with use; an order of 1,000 boxes goes out when the position reaches the reorder point and arrives 12 days later.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The stock dips into the safety stock only when the lead time weeks were busier than usual. That is exactly what safety stock is for.</p>
+</section>
+<section id="service-level-and-the-safety-factor-z" class="level2" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="service-level-and-the-safety-factor-z"><span class="header-section-number">16.5</span> Service level and the safety factor z</h2>
+<p>How do we pick <span class="math inline">\(z\)</span>? We pick a <strong>service level</strong> first. The service level (more exactly the <em>cycle service level</em>) is the chance that we do not run out during one lead time. Then <span class="math inline">\(z\)</span> comes from the normal distribution: it is the point below which that share of the distribution lies.</p>
+<p><span class="math display">\[
+z = \Phi^{-1}(\alpha)
+\]</span></p>
+<ul>
+<li><span class="math inline">\(\alpha\)</span>: the service level we want, for example 0.95.</li>
+<li><span class="math inline">\(\Phi^{-1}\)</span>: the inverse of the standard normal cumulative distribution. In scipy it is <code>norm.ppf</code>.</li>
+<li><span class="math inline">\(z\)</span>: the safety factor we put into the reorder point.</li>
+</ul>
+<div id="73c78a3d" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>levels <span class="op">=</span> [<span class="fl">0.90</span>, <span class="fl">0.95</span>, <span class="fl">0.98</span>, <span class="fl">0.99</span>]</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>z_table <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"service level"</span>: [<span class="ss">f"</span><span class="sc">{</span>a<span class="sc">:.0%}</span><span class="ss">"</span> <span class="cf">for</span> a <span class="kw">in</span> levels],</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"z"</span>: [norm.ppf(a) <span class="cf">for</span> a <span class="kw">in</span> levels],</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"N95 safety stock (boxes)"</span>: [norm.ppf(a) <span class="op">*</span> sigma_d <span class="op">*</span> np.sqrt(L) <span class="cf">for</span> a <span class="kw">in</span> levels],</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>}).<span class="bu">round</span>(<span class="dv">2</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>z_table</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="5">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">service level</th>
+<th data-quarto-table-cell-role="th">z</th>
+<th data-quarto-table-cell-role="th">N95 safety stock (boxes)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>90%</td>
+<td>1.28</td>
+<td>19.49</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>95%</td>
+<td>1.64</td>
+<td>25.01</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>98%</td>
+<td>2.05</td>
+<td>31.23</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>99%</td>
+<td>2.33</td>
+<td>35.38</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Going from 95% to 99% adds about 40% more safety stock. Hospitals often use 98% or 99% for critical items, like respirators or IV sets, and 90% to 95% for items that have a substitute. The simulation’s own rule uses <span class="math inline">\(z = 1.65\)</span>, which is a 95% service level.</p>
+</section>
+<section id="the-order-up-to-policy" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="the-order-up-to-policy"><span class="header-section-number">16.6</span> The order-up-to policy</h2>
+<p>DC1 does not review after every box. It reviews once a week, on Monday, and the suppliers deliver on weekly routes. That is a <strong>periodic review</strong> with a <strong>review period</strong> <span class="math inline">\(R\)</span> of one week.</p>
+<p>At each review we order enough to bring the inventory position up to a target <span class="math inline">\(S\)</span>, the <strong>order-up-to level</strong>. The order must cover demand until the order <em>after</em> this one arrives. That is the lead time plus one review period.</p>
+<p><span class="math display">\[
+S = d \, (L + R) + z \, \sigma_d \sqrt{L + R}
+\]</span></p>
+<p><span class="math display">\[
+q = \max(0, \; S - \text{inventory position})
+\]</span></p>
+<ul>
+<li><span class="math inline">\(S\)</span>: order-up-to level (boxes).</li>
+<li><span class="math inline">\(R\)</span>: review period, the time between two reviews (weeks).</li>
+<li><span class="math inline">\(L\)</span>, <span class="math inline">\(d\)</span>, <span class="math inline">\(z\)</span>, <span class="math inline">\(\sigma_d\)</span>: as before.</li>
+<li><span class="math inline">\(q\)</span>: the quantity we order at this review.</li>
+<li>The safety stock now covers <span class="math inline">\(L + R\)</span> weeks, not <span class="math inline">\(L\)</span>. Periodic review needs a little more stock than continuous review, because we can only react at the next review.</li>
+</ul>
+<div id="f47e4fca" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> order_up_to(d, sigma_d, lead_weeks, review_weeks, z):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> lead_weeks <span class="op">+</span> review_weeks</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d <span class="op">*</span> T <span class="op">+</span> z <span class="op">*</span> sigma_d <span class="op">*</span> np.sqrt(T)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>S <span class="op">=</span> order_up_to(d, sigma_d, L, review_weeks<span class="op">=</span><span class="dv">1</span>, z<span class="op">=</span><span class="fl">1.65</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>position <span class="op">=</span> <span class="dv">300</span> <span class="op">+</span> <span class="dv">120</span>            <span class="co"># on hand + on order on a Monday</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> <span class="bu">max</span>(<span class="dv">0</span>, np.ceil(S <span class="op">-</span> position))</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"order-up-to level </span><span class="sc">{</span>S<span class="sc">:,.0f}</span><span class="ss">, position </span><span class="sc">{</span>position<span class="sc">}</span><span class="ss">, order </span><span class="sc">{</span>q<span class="sc">:,.0f}</span><span class="ss"> boxes"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>order-up-to level 705, position 420, order 286 boxes</code></pre>
+</div>
+</div>
+<p>A par level on a nursing cart (<a href="ch15-inventory-par-carts.html" class="quarto-xref"><span>Chapter 15</span></a>) is an order-up-to level. The nurse counts the cart, and the stock room fills it back up to par.</p>
+</section>
+<section id="economic-order-quantity" class="level2" data-number="16.7">
+<h2 data-number="16.7" class="anchored" data-anchor-id="economic-order-quantity"><span class="header-section-number">16.7</span> Economic order quantity</h2>
+<p>The reorder point says <em>when</em>. The <strong>economic order quantity</strong> (EOQ) says <em>how much</em>, for a continuous review rule. It balances two costs.</p>
+<ul>
+<li>The <strong>ordering cost</strong> <span class="math inline">\(K\)</span>: the cost of one order. A buyer’s time, a receipt at the dock, an invoice to match and pay. Many hospitals estimate between $25 and $100 per purchase order line.</li>
+<li>The <strong>holding cost</strong> <span class="math inline">\(H\)</span>: the cost of keeping one unit for a year. Money tied up, warehouse space, insurance, items that expire. A common rule of thumb is 20% to 30% of the unit cost per year.</li>
+</ul>
+<p>Big orders mean few orders but a lot of stock. Small orders mean little stock but many orders. The EOQ is the quantity where the total of the two costs is smallest.</p>
+<p><span class="math display">\[
+EOQ = \sqrt{\frac{2 \, D \, K}{H}}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(EOQ\)</span>: the order quantity with the lowest total yearly cost (boxes).</li>
+<li><span class="math inline">\(D\)</span>: yearly demand (boxes per year).</li>
+<li><span class="math inline">\(K\)</span>: cost of placing one order (dollars per order).</li>
+<li><span class="math inline">\(H\)</span>: cost of holding one box for one year (dollars per box per year).</li>
+</ul>
+<div id="37819f88" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>D <span class="op">=</span> d <span class="op">*</span> <span class="dv">52</span>                      <span class="co"># boxes per year</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> <span class="fl">40.0</span>                        <span class="co"># dollars per order (an estimate)</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>H <span class="op">=</span> <span class="fl">0.25</span> <span class="op">*</span> unit_cost            <span class="co"># 25% of $24.00 per box per year</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>eoq <span class="op">=</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> D <span class="op">*</span> K <span class="op">/</span> H)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"yearly demand </span><span class="sc">{</span>D<span class="sc">:,.0f}</span><span class="ss"> boxes, EOQ </span><span class="sc">{</span>eoq<span class="sc">:,.0f}</span><span class="ss"> boxes "</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"= </span><span class="sc">{</span>eoq <span class="op">/</span> d<span class="sc">:.1f}</span><span class="ss"> weeks of use, </span><span class="sc">{</span>D <span class="op">/</span> eoq<span class="sc">:.0f}</span><span class="ss"> orders per year"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>yearly demand 12,906 boxes, EOQ 415 boxes = 1.7 weeks of use, 31 orders per year</code></pre>
+</div>
+</div>
+<p>The EOQ for N95s is a bit less than two weeks of use. Weekly orders are close enough, so a weekly order-up-to rule costs little more than the perfect quantity. The EOQ curve is flat near its bottom: ordering 20% more or less than the EOQ changes the total cost by only a few percent. That is why many ERPs use the EOQ as a guide and then round it to a case, a pallet or a delivery day.</p>
+<p>The EOQ assumes that demand is steady and known. In March 2020 nothing was steady. Keep that in mind for the rest of the chapter.</p>
+</section>
+<section id="how-dc1-orders-in-the-simulation" class="level2" data-number="16.8">
+<h2 data-number="16.8" class="anchored" data-anchor-id="how-dc1-orders-in-the-simulation"><span class="header-section-number">16.8</span> How DC1 orders in the simulation</h2>
+<p>The simulation in <a href="ch17-pandemic-sample-data.html" class="quarto-xref"><span>Chapter 17</span></a> gives DC1 a real order-up-to rule. Every Monday, for every stocked item, it does five things.</p>
+<ol type="1">
+<li>Issue this week’s MSR lines from stock, in queue order. Short lines are filled partly.</li>
+<li><strong>Forecast</strong> demand as the average of the last 8 weeks of <em>requests</em> (the quantities departments asked for on MSRs), and take their standard deviation as <span class="math inline">\(\sigma_d\)</span>.</li>
+<li><strong>Learn</strong> the lead time as the average lead time of the supplier’s last 10 receipts.</li>
+<li>Compute <span class="math inline">\(S = d(L + 1) + 1.65 \, \sigma_d \sqrt{L + 1}\)</span>, with a review period of one week.</li>
+<li>Order <span class="math inline">\(S\)</span> minus on hand minus on order, if that is positive. The requisition has requester <code>AUTO_REPL</code>.</li>
+</ol>
+<p>This is a sensible rule. Many real ERPs work this way. We can rebuild it from the tables and check it against one real order: the week of 17 February 2020.</p>
+<div id="923952ea" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>sw <span class="op">=</span> sim[<span class="st">"stock_weekly"</span>].query(<span class="st">"item_id == @N95"</span>).set_index(<span class="st">"week"</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>review <span class="op">=</span> pd.Timestamp(<span class="st">"2020-02-17"</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> sw.loc[review <span class="op">-</span> pd.Timedelta(weeks<span class="op">=</span><span class="dv">7</span>): review, <span class="st">"requested"</span>]</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="co"># learned lead time: average of Bluewater's last 10 receipts at DC1</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>rh <span class="op">=</span> (sim[<span class="st">"receipt_header"</span>]</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>      .merge(sim[<span class="st">"po_header"</span>][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>, <span class="st">"supplier_id"</span>]], on<span class="op">=</span><span class="st">"po_id"</span>)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>      .query(<span class="st">"supplier_id == 'SUP-0105' and location == 'DC1'"</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>      .sort_values(<span class="st">"receipt_date"</span>))</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>rh[<span class="st">"lead_days"</span>] <span class="op">=</span> (rh.receipt_date <span class="op">-</span> rh.po_date).dt.days</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>known <span class="op">=</span> rh[rh.receipt_date <span class="op">&lt;</span> review <span class="op">+</span> pd.Timedelta(days<span class="op">=</span><span class="dv">7</span>)].lead_days.tail(<span class="dv">10</span>)</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>T <span class="op">=</span> known.mean() <span class="op">/</span> <span class="dv">7</span> <span class="op">+</span> <span class="dv">1</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>S <span class="op">=</span> history.mean() <span class="op">*</span> T <span class="op">+</span> <span class="fl">1.65</span> <span class="op">*</span> history.std(ddof<span class="op">=</span><span class="dv">0</span>) <span class="op">*</span> np.sqrt(T)</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>row <span class="op">=</span> sw.loc[review]</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>qty <span class="op">=</span> np.ceil(S <span class="op">-</span> row.on_hand <span class="op">-</span> row.on_order)</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"forecast </span><span class="sc">{</span>history<span class="sc">.</span>mean()<span class="sc">:,.0f}</span><span class="ss">/week, learned lead </span><span class="sc">{</span>known<span class="sc">.</span>mean()<span class="sc">:.1f}</span><span class="ss"> days, "</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"target </span><span class="sc">{</span>S<span class="sc">:,.0f}</span><span class="ss">, on hand </span><span class="sc">{</span>row<span class="sc">.</span>on_hand<span class="sc">}</span><span class="ss">, on order </span><span class="sc">{</span>row<span class="sc">.</span>on_order<span class="sc">}</span><span class="ss">, order </span><span class="sc">{</span>qty<span class="sc">:,.0f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>forecast 342/week, learned lead 24.3 days, target 1,888, on hand 0, on order 569, order 1,319</code></pre>
+</div>
+</div>
+<div id="ab6e8f47" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>po <span class="op">=</span> (sim[<span class="st">"po_line"</span>].query(<span class="st">"item_id == @N95"</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>      .merge(sim[<span class="st">"po_header"</span>][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>]], on<span class="op">=</span><span class="st">"po_id"</span>))</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>po[po.po_date <span class="op">==</span> review <span class="op">+</span> pd.Timedelta(days<span class="op">=</span><span class="dv">1</span>)][[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>, <span class="st">"qty"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="9">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">po_id</th>
+<th data-quarto-table-cell-role="th">po_date</th>
+<th data-quarto-table-cell-role="th">qty</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">58</td>
+<td>PO-101624</td>
+<td>2020-02-18</td>
+<td>1319.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Our rebuilt rule gives exactly the quantity on the purchase order. Now look at the inputs. The forecast already includes the first weeks of panic requests. And the learned lead time is the average of deliveries from orders placed weeks ago.</p>
+<p>Here is the whole story of N95s at DC1, from 2019 to 2021.</p>
+<div id="cell-fig-dc1-n95" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>view <span class="op">=</span> sw.loc[<span class="st">"2019"</span>:<span class="st">"2021"</span>]</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>fig, (top, bottom) <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">1</span>, figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">6</span>), sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>top.plot(view.index, view.requested, color<span class="op">=</span>AMBER, label<span class="op">=</span><span class="st">"Requested"</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>top.plot(view.index, view.issued, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"Issued"</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>top.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"N95 respirators at DC1"</span>, ylabel<span class="op">=</span><span class="st">"Boxes per week"</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>top.legend(loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>bottom.plot(view.index, view.on_hand, color<span class="op">=</span>TEAL, label<span class="op">=</span><span class="st">"On hand"</span>)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>bottom.plot(view.index, view.on_order, color<span class="op">=</span>NAVY, ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"On order"</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>bottom.<span class="bu">set</span>(ylabel<span class="op">=</span><span class="st">"Boxes"</span>, xlabel<span class="op">=</span><span class="st">"Week"</span>)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>bottom.legend(loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>year_axis(bottom)</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-dc1-n95" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dc1-n95-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch16-auto-replenishment_files/figure-html/fig-dc1-n95-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dc1-n95-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.2: N95 respirators at DC1, 2019 to 2021. Top: what departments asked for and what DC1 could issue. Bottom: stock on the shelf and stock on order. The empty shelf in spring 2020 is followed by a huge overstock.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The chart shows three phases.</p>
+<ol type="1">
+<li><strong>Calm 2019.</strong> Requests, issues and stock move in a narrow band. The rule is doing its job.</li>
+<li><strong>Stockout, February to April 2020.</strong> Requests jump to almost 3,000 boxes a week. Issues fall to zero in some weeks. The rule orders more and more, so <em>on order</em> climbs past 15,000 boxes. But the boxes do not come, because the lead time is much longer than the rule thinks.</li>
+<li><strong>Overstock, summer 2020.</strong> The orders finally arrive. The panic is over and real use is back near normal. On hand climbs to about 10,000 boxes. DC1 places no N95 order for months.</li>
+</ol>
+<p>The second chart shows why phase 2 lasted so long. Each dot is one purchase order: the days from PO date to its first receipt. The line is the lead time that the rule had <em>learned</em> on that day.</p>
+<div id="cell-fig-lead-time" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>first <span class="op">=</span> (sim[<span class="st">"receipt_header"</span>].merge(po[[<span class="st">"po_id"</span>, <span class="st">"po_date"</span>]], on<span class="op">=</span><span class="st">"po_id"</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>         .groupby([<span class="st">"po_id"</span>, <span class="st">"po_date"</span>]).receipt_date.<span class="bu">min</span>().reset_index())</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>first[<span class="st">"lead_days"</span>] <span class="op">=</span> (first.receipt_date <span class="op">-</span> first.po_date).dt.days</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>first <span class="op">=</span> first[first.po_date <span class="op">&lt;</span> <span class="st">"2022-01-01"</span>]</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>weeks <span class="op">=</span> sw.loc[<span class="st">"2019"</span>:<span class="st">"2021"</span>].index</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>learned <span class="op">=</span> [rh[rh.receipt_date <span class="op">&lt;</span> w <span class="op">+</span> pd.Timedelta(days<span class="op">=</span><span class="dv">7</span>)].lead_days.tail(<span class="dv">10</span>).mean()</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>           <span class="cf">for</span> w <span class="kw">in</span> weeks]</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots()</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>ax.scatter(first.po_date, first.lead_days, s<span class="op">=</span><span class="dv">12</span>, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"Real lead time of the PO"</span>)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>ax.plot(weeks, learned, color<span class="op">=</span>AMBER, label<span class="op">=</span><span class="st">"Lead time the rule used"</span>)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Bluewater lead time: real and learned"</span>, xlabel<span class="op">=</span><span class="st">"PO date"</span>, ylabel<span class="op">=</span><span class="st">"Days"</span>)</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"upper left"</span>)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>year_axis(ax)</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-lead-time" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-lead-time-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch16-auto-replenishment_files/figure-html/fig-lead-time-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-lead-time-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.3: Lead time of each N95 purchase order to Bluewater (dots) and the lead time the replenishment rule had learned from past receipts (line). The rule learns only after the orders arrive, so it is always late.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>In January 2020 both are near 12 days. By March, real orders take 30 to 40 days, but the rule still plans with about 25 to 30. The learned value catches up only in May, when the slow orders finally arrive. Then it overshoots. Many spring orders were split, and their second deliveries came months later. Those late pieces push the learned value above 100 days in the second half of 2020, while real orders then take 20 to 60 days. So the rule plans with a short lead time on the way up and a very long one on the way down. It orders too little when it should order more, and too much when it should stop.</p>
+</section>
+<section id="the-bullwhip-effect" class="level2" data-number="16.9">
+<h2 data-number="16.9" class="anchored" data-anchor-id="the-bullwhip-effect"><span class="header-section-number">16.9</span> The bullwhip effect</h2>
+<p>The <strong>bullwhip effect</strong> is what we just saw: small changes in real use become larger changes in requests, and even larger changes in orders to suppliers. A crack of the wrist becomes a big swing at the end of the whip.</p>
+<p>We measure it with the <strong>bullwhip ratio</strong>: the variance of the orders we send divided by the variance of the real use.</p>
+<p><span class="math display">\[
+BW = \frac{\operatorname{Var}(\text{orders})}{\operatorname{Var}(\text{usage})}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(BW\)</span>: bullwhip ratio. 1 means orders move as much as use. Above 1 means we amplify.</li>
+<li><span class="math inline">\(\operatorname{Var}(\text{orders})\)</span>: variance of the weekly quantities we order from the supplier.</li>
+<li><span class="math inline">\(\operatorname{Var}(\text{usage})\)</span>: variance of the true weekly use.</li>
+</ul>
+<div id="96812f50" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>po[<span class="st">"week"</span>] <span class="op">=</span> po.po_date.dt.to_period(<span class="st">"W-SUN"</span>).dt.start_time</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>orders <span class="op">=</span> po.groupby(<span class="st">"week"</span>).qty.<span class="bu">sum</span>().reindex(weeks, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>use_3y <span class="op">=</span> weekly_use.reindex(weeks, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>requests_3y <span class="op">=</span> sw.requested.reindex(weeks)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bullwhip(orders, usage):</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.var(orders) <span class="op">/</span> np.var(usage)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"requests vs usage: </span><span class="sc">{</span>bullwhip(requests_3y, use_3y)<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"orders   vs usage: </span><span class="sc">{</span>bullwhip(orders, use_3y)<span class="sc">:.1f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>requests vs usage: 3.3
+orders   vs usage: 9.5</code></pre>
+</div>
+</div>
+<p>Over the three years, the requests swing more than real use, and DC1’s orders to Bluewater swing much more again. Bluewater sees a customer that wants more than 3,000 boxes one week and nothing for four months. Every hospital did the same in 2020. That is a big part of why suppliers could not keep up.</p>
+</section>
+<section id="a-small-replenishment-simulator" class="level2" data-number="16.10">
+<h2 data-number="16.10" class="anchored" data-anchor-id="a-small-replenishment-simulator"><span class="header-section-number">16.10</span> A small replenishment simulator</h2>
+<p>Now we build our own simulator for one item, N95 respirators, so we can test different rules on the same three years. It is small: about 30 lines. It has the parts that matter.</p>
+<ul>
+<li><strong>Demand</strong> is the true weekly network use from <code>sim["usage"]</code>. Every policy faces the same demand, so the test is fair.</li>
+<li><strong>Lead time</strong> is 12 days in calm times and rises with the COVID waves, using Bluewater’s profile from <code>SUPPLIER_PROFILE</code>.</li>
+<li><strong>Supply is limited.</strong> At the top of a wave, Bluewater ships only part of an order. The rest comes one lead time later.</li>
+<li><strong>The planner learns</strong> the lead time from the last 4 deliveries, like a real planner does.</li>
+</ul>
+<p>First, the lead time and the share of an order that ships on time.</p>
+<p><span class="math display">\[
+L_t = L_0 \, \big(1 + (m - 1) \, w_t\big), \qquad
+f_t = 1 - (1 - f_{min}) \min(1, \; 1.15 \, w_t)
+\]</span></p>
+<ul>
+<li><span class="math inline">\(L_t\)</span>: lead time of an order placed in week <span class="math inline">\(t\)</span> (days).</li>
+<li><span class="math inline">\(L_0\)</span>: normal lead time, 12 days for Bluewater.</li>
+<li><span class="math inline">\(m\)</span>: how many times longer the lead time gets at the top of a full wave (4 for Bluewater).</li>
+<li><span class="math inline">\(w_t\)</span>: wave strength in week <span class="math inline">\(t\)</span>, between 0 and 1, from <code>wave_strength</code>.</li>
+<li><span class="math inline">\(f_t\)</span>: share of the order that ships on time.</li>
+<li><span class="math inline">\(f_{min}\)</span>: the share at the worst moment (0.30 for Bluewater).</li>
+</ul>
+<div id="2713e4ad" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>weeks <span class="op">=</span> pd.date_range(<span class="st">"2019-01-07"</span>, <span class="st">"2021-12-27"</span>, freq<span class="op">=</span><span class="st">"W-MON"</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> SUPPLIER_PROFILE[<span class="st">"SUP-0105"</span>]</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>wave <span class="op">=</span> wave_strength(weeks)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>lead_days <span class="op">=</span> p.lead_days <span class="op">*</span> (<span class="dv">1</span> <span class="op">+</span> (p.lead_mult <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> wave)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>in_crisis <span class="op">=</span> (weeks <span class="op">&gt;=</span> SHIPPING_CRISIS[<span class="dv">0</span>]) <span class="op">&amp;</span> (weeks <span class="op">&lt;=</span> SHIPPING_CRISIS[<span class="dv">1</span>])</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>lead_days <span class="op">=</span> np.where(in_crisis, lead_days <span class="op">*</span> <span class="fl">1.4</span>, lead_days)   <span class="co"># ocean freight jam, late 2021</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>ship_share <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> (<span class="dv">1</span> <span class="op">-</span> p.worst_fill) <span class="op">*</span> np.minimum(<span class="dv">1</span>, wave <span class="op">*</span> <span class="fl">1.15</span>)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>usage <span class="op">=</span> weekly_use.reindex(weeks, fill_value<span class="op">=</span><span class="dv">0</span>).to_numpy(<span class="bu">float</span>)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>base <span class="op">=</span> usage[:<span class="dv">52</span>].mean()        <span class="co"># normal weekly use, 2019</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"lead time </span><span class="sc">{</span>lead_days<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.0f}</span><span class="ss"> to </span><span class="sc">{</span>lead_days<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.0f}</span><span class="ss"> days, "</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"on-time share </span><span class="sc">{</span>ship_share<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.0%}</span><span class="ss"> to </span><span class="sc">{</span>ship_share<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.0%}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>lead time 12 to 48 days, on-time share 30% to 100%</code></pre>
+</div>
+</div>
+<div id="cell-fig-sim-inputs" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>fig, ax1 <span class="op">=</span> plt.subplots()</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>ax1.plot(weeks, usage, color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"True use (boxes per week)"</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>ax1.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Demand and lead time for N95 respirators"</span>, ylabel<span class="op">=</span><span class="st">"Boxes per week"</span>)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>ax2 <span class="op">=</span> ax1.twinx()</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>ax2.plot(weeks, lead_days, color<span class="op">=</span>AMBER, label<span class="op">=</span><span class="st">"Lead time (days)"</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>ax2.set_ylabel(<span class="st">"Lead time, days"</span>)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>ax2.grid(<span class="va">False</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>year_axis(ax1)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>ax1.legend(loc<span class="op">=</span><span class="st">"upper left"</span>)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>ax2.legend(loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-sim-inputs" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sim-inputs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch16-auto-replenishment_files/figure-html/fig-sim-inputs-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sim-inputs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.4: Inputs of our small simulator: true weekly N95 use across the network, and Bluewater’s lead time, which rises with each COVID wave.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Next, the demand signal that goes into the forecast. Policy A uses what departments asked for on MSRs, panic included. We rebuild it from the <code>msr_line</code> table, so it is the same number a real ERP would see.</p>
+<div id="7894f509" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>msr <span class="op">=</span> (sim[<span class="st">"msr_line"</span>].query(<span class="st">"item_id == @N95"</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>       .merge(sim[<span class="st">"msr_header"</span>][[<span class="st">"msr_id"</span>, <span class="st">"msr_date"</span>, <span class="st">"to_location"</span>]], on<span class="op">=</span><span class="st">"msr_id"</span>))</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>msr[<span class="st">"week"</span>] <span class="op">=</span> msr.msr_date.dt.to_period(<span class="st">"W-SUN"</span>).dt.start_time</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>asked <span class="op">=</span> msr.groupby(<span class="st">"week"</span>).qty.<span class="bu">sum</span>().reindex(weeks, fill_value<span class="op">=</span><span class="dv">0</span>).to_numpy(<span class="bu">float</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"March 2020: asked </span><span class="sc">{</span>asked[(weeks <span class="op">&gt;=</span> <span class="st">'2020-03-01'</span>) <span class="op">&amp;</span> (weeks <span class="op">&lt;</span> <span class="st">'2020-04-01'</span>)]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.0f}</span><span class="ss">, "</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"used </span><span class="sc">{</span>usage[(weeks <span class="op">&gt;=</span> <span class="st">'2020-03-01'</span>) <span class="op">&amp;</span> (weeks <span class="op">&lt;</span> <span class="st">'2020-04-01'</span>)]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.0f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>March 2020: asked 11,290, used 4,473</code></pre>
+</div>
+</div>
+<p>In March 2020 departments asked for about two and a half times what they really used.</p>
+<p>Now the simulator. Each week it receives what arrives, issues what is used, and reviews the stock with an order-up-to rule. Two optional guards come into play for policy C.</p>
+<ul>
+<li><code>growth_cap</code>: an order may be at most this many times the average order of the last 4 weeks (but never less than 1.5 weeks of normal use). This stops a single panic week from creating a giant order.</li>
+<li><code>protected_weeks</code>: the safety stock never falls below this many weeks of normal use. For a critical item we protect a floor, even when the last 8 weeks were calm.</li>
+</ul>
+<div id="20329079" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> replenish(signal, usage, lead_days, ship_share, base, z<span class="op">=</span><span class="fl">1.65</span>,</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>              growth_cap<span class="op">=</span><span class="va">None</span>, protected_weeks<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    on_hand, pipeline, recent <span class="op">=</span> <span class="dv">3</span> <span class="op">*</span> base, [], [<span class="fl">12.0</span>]</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    orders, rows <span class="op">=</span> np.zeros(<span class="bu">len</span>(usage)), []</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> w <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(usage)):</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> arrive, q, lead <span class="kw">in</span> [x <span class="cf">for</span> x <span class="kw">in</span> pipeline <span class="cf">if</span> x[<span class="dv">0</span>] <span class="op">==</span> w]:</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>            on_hand <span class="op">+=</span> q</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> lead <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>                recent <span class="op">=</span> (recent <span class="op">+</span> [lead])[<span class="op">-</span><span class="dv">4</span>:]        <span class="co"># learn from the last 4 deliveries</span></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>        pipeline <span class="op">=</span> [x <span class="cf">for</span> x <span class="kw">in</span> pipeline <span class="cf">if</span> x[<span class="dv">0</span>] <span class="op">!=</span> w]</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>        issued <span class="op">=</span> <span class="bu">min</span>(usage[w], on_hand)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        on_hand <span class="op">-=</span> issued</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>        hist <span class="op">=</span> signal[<span class="bu">max</span>(<span class="dv">0</span>, w <span class="op">-</span> <span class="dv">7</span>): w <span class="op">+</span> <span class="dv">1</span>]            <span class="co"># 8-week moving average</span></span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>        T <span class="op">=</span> np.mean(recent) <span class="op">/</span> <span class="dv">7</span> <span class="op">+</span> <span class="dv">1</span>                    <span class="co"># learned lead time + 1 review week</span></span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>        safety <span class="op">=</span> <span class="bu">max</span>(z <span class="op">*</span> hist.std() <span class="op">*</span> np.sqrt(T), protected_weeks <span class="op">*</span> base)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>        on_order <span class="op">=</span> <span class="bu">sum</span>(x[<span class="dv">1</span>] <span class="cf">for</span> x <span class="kw">in</span> pipeline)</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> <span class="bu">max</span>(<span class="fl">0.0</span>, np.ceil(hist.mean() <span class="op">*</span> T <span class="op">+</span> safety <span class="op">-</span> on_hand <span class="op">-</span> on_order))</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> growth_cap <span class="kw">and</span> w <span class="op">&gt;=</span> <span class="dv">4</span>:</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>            q <span class="op">=</span> <span class="bu">min</span>(q, <span class="bu">max</span>(growth_cap <span class="op">*</span> orders[w <span class="op">-</span> <span class="dv">4</span>: w].mean(), <span class="fl">1.5</span> <span class="op">*</span> base))</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>        orders[w] <span class="op">=</span> q</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> q <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>            on_time <span class="op">=</span> <span class="bu">round</span>(q <span class="op">*</span> ship_share[w])</span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>            pipeline.append((w <span class="op">+</span> <span class="bu">int</span>(np.ceil(lead_days[w] <span class="op">/</span> <span class="dv">7</span>)), on_time, lead_days[w]))</span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> q <span class="op">&gt;</span> on_time:                            <span class="co"># the rest comes one lead time later</span></span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>                pipeline.append((w <span class="op">+</span> <span class="bu">int</span>(np.ceil(<span class="dv">2</span> <span class="op">*</span> lead_days[w] <span class="op">/</span> <span class="dv">7</span>)), q <span class="op">-</span> on_time, <span class="va">None</span>))</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>        rows.append((on_hand, on_order, issued, q))</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame(rows, index<span class="op">=</span>weeks, columns<span class="op">=</span>[<span class="st">"on_hand"</span>, <span class="st">"on_order"</span>, <span class="st">"issued"</span>, <span class="st">"ordered"</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>The three policies differ only in their inputs and guards.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Policy</th>
+<th>Forecast from</th>
+<th>Guards</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A</td>
+<td>Department requests (MSR quantities asked), panic included</td>
+<td>None</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td>True usage</td>
+<td>None</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td>True usage</td>
+<td>Order growth cap of 1.5, protected safety stock of 4 weeks</td>
+</tr>
+</tbody>
+</table>
+<div id="b3a5abc0" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>runs <span class="op">=</span> {</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"A: requests"</span>: replenish(asked, usage, lead_days, ship_share, base),</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"B: true usage"</span>: replenish(usage, usage, lead_days, ship_share, base),</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"C: usage + guards"</span>: replenish(usage, usage, lead_days, ship_share, base,</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>                                   growth_cap<span class="op">=</span><span class="fl">1.5</span>, protected_weeks<span class="op">=</span><span class="dv">4</span>),</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scorecard(r):</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"fill rate"</span>: r.issued.<span class="bu">sum</span>() <span class="op">/</span> usage.<span class="bu">sum</span>(),</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">"stockout weeks"</span>: <span class="bu">int</span>((r.issued <span class="op">&lt;</span> usage <span class="op">-</span> <span class="fl">0.5</span>).<span class="bu">sum</span>()),</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>            <span class="st">"avg inventory value"</span>: (r.on_hand <span class="op">*</span> unit_cost).mean(),</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>            <span class="st">"peak stock (weeks of use)"</span>: r.on_hand.<span class="bu">max</span>() <span class="op">/</span> base,</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"bullwhip ratio"</span>: bullwhip(r.ordered, usage)}</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>scores <span class="op">=</span> pd.DataFrame({name: scorecard(r) <span class="cf">for</span> name, r <span class="kw">in</span> runs.items()}).T</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>scores.style.<span class="bu">format</span>({<span class="st">"fill rate"</span>: <span class="st">"</span><span class="sc">{:.1%}</span><span class="st">"</span>, <span class="st">"avg inventory value"</span>: <span class="st">"$</span><span class="sc">{:,.0f}</span><span class="st">"</span>,</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"peak stock (weeks of use)"</span>: <span class="st">"</span><span class="sc">{:.1f}</span><span class="st">"</span>, <span class="st">"bullwhip ratio"</span>: <span class="st">"</span><span class="sc">{:.2f}</span><span class="st">"</span>})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<style type="text/css">
+</style>
+
+<table id="T_6d41d" class="caption-top table table-sm table-striped small" data-quarto-postprocess="true">
+<thead>
+<tr class="header">
+<th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
+<th id="T_6d41d_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">fill rate</th>
+<th id="T_6d41d_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">stockout weeks</th>
+<th id="T_6d41d_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">avg inventory value</th>
+<th id="T_6d41d_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">peak stock (weeks of use)</th>
+<th id="T_6d41d_level0_col4" class="col_heading level0 col4" data-quarto-table-cell-role="th">bullwhip ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td id="T_6d41d_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">A: requests</td>
+<td id="T_6d41d_row0_col0" class="data row0 col0">79.7%</td>
+<td id="T_6d41d_row0_col1" class="data row0 col1">31.000000</td>
+<td id="T_6d41d_row0_col2" class="data row0 col2">$29,498</td>
+<td id="T_6d41d_row0_col3" class="data row0 col3">31.3</td>
+<td id="T_6d41d_row0_col4" class="data row0 col4">4.14</td>
+</tr>
+<tr class="even">
+<td id="T_6d41d_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">B: true usage</td>
+<td id="T_6d41d_row1_col0" class="data row1 col0">71.5%</td>
+<td id="T_6d41d_row1_col1" class="data row1 col1">38.000000</td>
+<td id="T_6d41d_row1_col2" class="data row1 col2">$16,785</td>
+<td id="T_6d41d_row1_col3" class="data row1 col3">17.1</td>
+<td id="T_6d41d_row1_col4" class="data row1 col4">1.62</td>
+</tr>
+<tr class="odd">
+<td id="T_6d41d_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">C: usage + guards</td>
+<td id="T_6d41d_row2_col0" class="data row2 col0">76.3%</td>
+<td id="T_6d41d_row2_col1" class="data row2 col1">31.000000</td>
+<td id="T_6d41d_row2_col2" class="data row2 col2">$27,856</td>
+<td id="T_6d41d_row2_col3" class="data row2 col3">17.7</td>
+<td id="T_6d41d_row2_col4" class="data row2 col4">1.56</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The five measures mean:</p>
+<ul>
+<li><strong>Fill rate</strong>: the share of real use that DC1 could issue. 100% means nobody ever waited.</li>
+<li><strong>Stockout weeks</strong>: weeks when DC1 could not issue everything that was used.</li>
+<li><strong>Average inventory value</strong>: boxes on the shelf times $24.00, averaged over the 156 weeks. This is the cash tied up.</li>
+<li><strong>Peak stock</strong>: the most boxes on the shelf at any time, in weeks of normal use. A big number means overstock, and in a hospital also expired stock and full warehouses.</li>
+<li><strong>Bullwhip ratio</strong>: how much more our orders swing than real use.</li>
+</ul>
+<div id="cell-fig-policies" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>colors <span class="op">=</span> {<span class="st">"A: requests"</span>: AMBER, <span class="st">"B: true usage"</span>: BLUE, <span class="st">"C: usage + guards"</span>: TEAL}</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>fig, (top, bottom) <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">1</span>, figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">6</span>), sharex<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>top.plot(weeks, usage, color<span class="op">=</span>GREY, lw<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"True use"</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, r <span class="kw">in</span> runs.items():</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    top.plot(weeks, r.ordered, color<span class="op">=</span>colors[name], lw<span class="op">=</span><span class="fl">1.2</span>, label<span class="op">=</span>name)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    bottom.plot(weeks, r.on_hand, color<span class="op">=</span>colors[name], lw<span class="op">=</span><span class="fl">1.2</span>, label<span class="op">=</span>name)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>top.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Orders and stock under three policies"</span>, ylabel<span class="op">=</span><span class="st">"Boxes ordered per week"</span>)</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>bottom.<span class="bu">set</span>(ylabel<span class="op">=</span><span class="st">"Boxes on hand"</span>, xlabel<span class="op">=</span><span class="st">"Week"</span>)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>top.legend(loc<span class="op">=</span><span class="st">"upper right"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>year_axis(bottom)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-policies" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-policies-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch16-auto-replenishment_files/figure-html/fig-policies-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-policies-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.5: Three replenishment policies for N95 respirators on the same demand. Top: weekly orders to the supplier against true use. Bottom: stock on hand at DC1.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="cell-fig-policy-scores" class="cell" data-execution_count="19">
+<div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">3.4</span>))</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> <span class="bu">list</span>(scores.index)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, col, title <span class="kw">in</span> <span class="bu">zip</span>(axes, [<span class="st">"fill rate"</span>, <span class="st">"avg inventory value"</span>, <span class="st">"bullwhip ratio"</span>],</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>                          [<span class="st">"Fill rate"</span>, <span class="st">"Average inventory value"</span>, <span class="st">"Bullwhip ratio"</span>]):</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    ax.bar(<span class="bu">range</span>(<span class="dv">3</span>), scores[col], color<span class="op">=</span>[colors[n] <span class="cf">for</span> n <span class="kw">in</span> names])</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    ax.set_xticks(<span class="bu">range</span>(<span class="dv">3</span>), [<span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span>])</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    ax.set_title(title, fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].yaxis.set_major_formatter(plt.FuncFormatter(<span class="kw">lambda</span> v, _: <span class="ss">f"</span><span class="sc">{</span>v<span class="sc">:.0%}</span><span class="ss">"</span>))</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>money_axis(axes[<span class="dv">1</span>])</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-policy-scores" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-policy-scores-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch16-auto-replenishment_files/figure-html/fig-policy-scores-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-policy-scores-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.6: Scorecard of the three policies over 2019 to 2021: fill rate, average inventory value and bullwhip ratio.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Read the scorecard carefully. It is more interesting than “C wins”.</p>
+<ul>
+<li><strong>Policy B</strong>, the honest forecast from true usage, keeps the least stock and the calmest orders after C. But it has the worst fill rate. A forecast that looks only at the last 8 weeks cannot see a wave coming. It reacts after usage rises, and by then the lead time is four times longer.</li>
+<li><strong>Policy A</strong>, the forecast from panic requests, has a <em>better</em> fill rate than B. That is not because it is a good rule. The panic came a few weeks <em>before</em> the real surge, so the panic orders happened to arrive when real use rose. That was luck. A has the highest bullwhip ratio by far, and its stock peaks at about 30 weeks of normal use. In another year, a panic without a real surge would leave only the overstock.</li>
+<li><strong>Policy C</strong> has about as many stockout weeks as A, with less money on the shelf on average, a much lower peak, and the calmest orders of all. Its protected safety stock pays for itself in the waves. Its growth cap keeps the supplier from seeing wild swings.</li>
+</ul>
+<p>Notice also what no policy could do. Every fill rate is far below the 98% a hospital wants for respirators. When the lead time grows from 12 to 48 days and the supplier ships only 30% on time, no rule that looks backwards can keep up. Only a rule that sees the surge <em>before</em> it arrives can order early enough.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The order growth cap is a common control in large ERPs. It is often called an <strong>order quantity check</strong> or a <strong>demand fence</strong>: if the proposed quantity is more than, say, 150% of the recent average, the requisition stops in a buyer’s work queue instead of turning into a PO automatically. A person then decides. That small step would have caught many of the panic orders of March 2020.</p>
+</div>
+</div>
+</section>
+<section id="fair-share-when-stock-is-short" class="level2" data-number="16.11">
+<h2 data-number="16.11" class="anchored" data-anchor-id="fair-share-when-stock-is-short"><span class="header-section-number">16.11</span> Fair share when stock is short</h2>
+<p>Replenishment decides how much to <em>buy</em>. When stock is short, DC1 must also decide how to <em>issue</em> what it has. The usual rule in an ERP is <strong>first come, first served</strong> (FCFS): fill MSR lines in the order they reach the queue. That rule is simple and fair in calm times. In a shortage it rewards whoever asks first and asks most.</p>
+<p>Look at the week of 16 March 2020. DC1 had a little over 1,000 boxes of N95s to give. The four sites asked for more than 2,700.</p>
+<div id="6a613905" class="cell" data-execution_count="20">
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>week <span class="op">=</span> pd.Timestamp(<span class="st">"2020-03-16"</span>)</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>this_week <span class="op">=</span> msr[msr.week <span class="op">==</span> week]</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>normal <span class="op">=</span> (sim[<span class="st">"usage"</span>].query(<span class="st">"item_id == @N95 and week.dt.year == 2019"</span>)</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>          .groupby(<span class="st">"location"</span>).used.<span class="bu">sum</span>() <span class="op">/</span> <span class="dv">52</span>)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>table <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"normal use"</span>: normal.<span class="bu">round</span>(),</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"asked"</span>: this_week.groupby(<span class="st">"to_location"</span>).qty.<span class="bu">sum</span>(),</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"true use"</span>: sim[<span class="st">"usage"</span>].query(<span class="st">"item_id == @N95 and week == @week"</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>                .groupby(<span class="st">"location"</span>).used.<span class="bu">sum</span>(),</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"FCFS issued"</span>: this_week.groupby(<span class="st">"to_location"</span>).qty_issued.<span class="bu">sum</span>(),</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>}).loc[[<span class="st">"FRE"</span>, <span class="st">"SAC"</span>, <span class="st">"BAK"</span>, <span class="st">"MOD"</span>]]</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>available <span class="op">=</span> table[<span class="st">"FCFS issued"</span>].<span class="bu">sum</span>()</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"available </span><span class="sc">{</span>available<span class="sc">:,.0f}</span><span class="ss"> boxes, asked </span><span class="sc">{</span>table<span class="sc">.</span>asked<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.0f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>available 1,038 boxes, asked 2,702</code></pre>
+</div>
+</div>
+<p>In the simulation, Fresno’s MSR lines were at the front of the queue. So Fresno got everything, and the other three sites got nothing.</p>
+<p>A <strong>fair share</strong> rule gives each site a share of the available stock in proportion to its normal use, never more than it asked. If a site asked for less than its share, the leftover goes back into the pool for the others.</p>
+<p><span class="math display">\[
+a_i = \min\Big(r_i, \; A \, \frac{n_i}{\sum_j n_j}\Big)
+\]</span></p>
+<ul>
+<li><span class="math inline">\(a_i\)</span>: boxes allocated to site <span class="math inline">\(i\)</span>.</li>
+<li><span class="math inline">\(r_i\)</span>: boxes site <span class="math inline">\(i\)</span> asked for.</li>
+<li><span class="math inline">\(A\)</span>: boxes available to share.</li>
+<li><span class="math inline">\(n_i\)</span>: normal weekly use of site <span class="math inline">\(i\)</span> (here the 2019 average).</li>
+<li>We repeat the step with the leftover until all stock is given or every request is filled.</li>
+</ul>
+<div id="9be83897" class="cell" data-execution_count="21">
+<div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fair_share(available, asked, normal):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    given <span class="op">=</span> pd.Series(<span class="fl">0.0</span>, index<span class="op">=</span>asked.index)</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    left, open_sites <span class="op">=</span> <span class="bu">float</span>(available), <span class="bu">list</span>(asked.index)</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> left <span class="op">&gt;=</span> <span class="dv">1</span> <span class="kw">and</span> open_sites:</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>        weight <span class="op">=</span> normal[open_sites] <span class="op">/</span> normal[open_sites].<span class="bu">sum</span>()</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>        add <span class="op">=</span> np.minimum(weight <span class="op">*</span> left, asked[open_sites] <span class="op">-</span> given[open_sites])</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>        given[open_sites] <span class="op">+=</span> add</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        left <span class="op">-=</span> add.<span class="bu">sum</span>()</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>        open_sites <span class="op">=</span> [s <span class="cf">for</span> s <span class="kw">in</span> open_sites <span class="cf">if</span> given[s] <span class="op">&lt;</span> asked[s]]</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>    whole <span class="op">=</span> np.floor(given)                            <span class="co"># whole boxes only</span></span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>    extra <span class="op">=</span> <span class="bu">int</span>(<span class="bu">round</span>(given.<span class="bu">sum</span>() <span class="op">-</span> whole.<span class="bu">sum</span>()))</span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>    whole[(given <span class="op">-</span> whole).nlargest(extra).index] <span class="op">+=</span> <span class="dv">1</span>  <span class="co"># largest remainders get the rest</span></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> whole</span>
+<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-15"><a href="#cb31-15" aria-hidden="true" tabindex="-1"></a>table[<span class="st">"fair share"</span>] <span class="op">=</span> fair_share(available, table.asked, table[<span class="st">"normal use"</span>])</span>
+<span id="cb31-16"><a href="#cb31-16" aria-hidden="true" tabindex="-1"></a>table.astype(<span class="bu">int</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="21">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">normal use</th>
+<th data-quarto-table-cell-role="th">asked</th>
+<th data-quarto-table-cell-role="th">true use</th>
+<th data-quarto-table-cell-role="th">FCFS issued</th>
+<th data-quarto-table-cell-role="th">fair share</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">FRE</td>
+<td>144</td>
+<td>1482</td>
+<td>506</td>
+<td>1038</td>
+<td>603</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SAC</td>
+<td>85</td>
+<td>1037</td>
+<td>324</td>
+<td>0</td>
+<td>356</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">BAK</td>
+<td>10</td>
+<td>93</td>
+<td>32</td>
+<td>0</td>
+<td>42</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">MOD</td>
+<td>9</td>
+<td>90</td>
+<td>32</td>
+<td>0</td>
+<td>37</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Compare the columns. Under fair share every site gets the same multiple of its normal use, a little more than four weeks’ worth. Now compare the fair share with the <em>true use</em> column. Every site would have received a bit more than it really used that week. In other words, the stock DC1 had was enough for everyone’s true need. FCFS gave Fresno about twice what it used, and left Sacramento, Bakersfield and Modesto with nothing. The extra boxes in Fresno went into closets “just in case”.</p>
+<p>Fair share is an <strong>allocation rule</strong>. Large ERPs support it under names like <em>allocation</em>, <em>rationing</em> or <em>fair share distribution</em>. It needs one extra piece of master data: a normal use per site and item. We can compute that from the <code>usage</code> history, or from past issues in a real ERP.</p>
+</section>
+<section id="rules-are-only-as-good-as-their-inputs" class="level2" data-number="16.12">
+<h2 data-number="16.12" class="anchored" data-anchor-id="rules-are-only-as-good-as-their-inputs"><span class="header-section-number">16.12</span> Rules are only as good as their inputs</h2>
+<p>Every formula in this chapter is correct. The order-up-to rule in the simulation is correct. DC1 still ran out of respirators, and then bought 40 weeks of them. The rules did not fail. Their inputs did.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Input</th>
+<th>What the rule assumed</th>
+<th>What really happened</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Demand <span class="math inline">\(d\)</span></td>
+<td>Requests are demand</td>
+<td>Requests were more than twice real use in March 2020</td>
+</tr>
+<tr class="even">
+<td>Variation <span class="math inline">\(\sigma_d\)</span></td>
+<td>The last 8 weeks are like the next weeks</td>
+<td>A calm winter, then a wave</td>
+</tr>
+<tr class="odd">
+<td>Lead time <span class="math inline">\(L\)</span></td>
+<td>The last deliveries tell us the next lead time</td>
+<td>Lead time tripled while old orders were still on the way</td>
+</tr>
+<tr class="even">
+<td>Supply</td>
+<td>The supplier ships what we order</td>
+<td>Bluewater shipped 30% on time at the worst point</td>
+</tr>
+</tbody>
+</table>
+<p>The fix for the first row is in our hands: forecast from what is used, not from what is asked. The fix for the third row is partly in our hands: watch open orders and supplier confirmations, not only past receipts. The waves themselves we cannot change, but we can try to see them coming. Chapter 23 builds a model that predicts item surges from early signals, and feeds the prediction into the same order-up-to formula. That is the second half of the first edition’s question.</p>
+<div class="callout callout-style-default callout-warning callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Safety stock from a calm year.</strong> A <span class="math inline">\(\sigma_d\)</span> from 2019 is about 12 boxes. That gives about 25 boxes of safety stock for N95s, less than one day of use in April 2020. Look at the worst periods in your history too, and protect a floor for critical items.</li>
+<li><strong>Ignoring lead time changes.</strong> Most ERPs keep one lead time per item and supplier in the master data, typed in years ago. Even a rule that learns from receipts is weeks late. Compare the planned lead time with the age of open purchase orders every week.</li>
+<li><strong>Treating requests as demand.</strong> MSR quantities are what people ask for, not what patients use. In a shortage people ask for more, ask twice and ask early. A forecast built on requests turns fear into purchase orders, and then into overstock.</li>
+<li><strong>Letting the batch job run unwatched.</strong> An automatic order that is ten times last month’s order should stop for a person to look at.</li>
+</ul>
+</div>
+</div>
+</section>
+<section id="summary" class="level2" data-number="16.13">
+<h2 data-number="16.13" class="anchored" data-anchor-id="summary"><span class="header-section-number">16.13</span> Summary</h2>
+<ul>
+<li><strong>Auto-replenishment</strong> lets the system decide when and how much to order for stocked items. In our data the requisitions have requester <code>AUTO_REPL</code>.</li>
+<li>Rules compare the <strong>inventory position</strong> (on hand plus on order) with a trigger. <strong>Continuous review</strong> orders at the <strong>reorder point</strong> <span class="math inline">\(ROP = dL + z\sigma_d\sqrt{L}\)</span>. <strong>Periodic review</strong> orders up to <span class="math inline">\(S = d(L+R) + z\sigma_d\sqrt{L+R}\)</span>.</li>
+<li><strong>Safety stock</strong> is the <span class="math inline">\(z\sigma_d\sqrt{\cdot}\)</span> part. The <strong>service level</strong> sets <span class="math inline">\(z\)</span> through <code>norm.ppf</code>: 1.28 for 90%, 1.65 for 95%, 2.33 for 99%.</li>
+<li>The <strong>EOQ</strong> <span class="math inline">\(\sqrt{2DK/H}\)</span> balances ordering and holding costs. For N95s it is a bit less than two weeks of use.</li>
+<li>The simulation’s DC1 rule is a weekly order-up-to rule with an 8-week average of requests and a learned lead time. In 2020 it ran out of N95s and then held about 40 weeks of stock: the <strong>bullwhip effect</strong>.</li>
+<li>In our own simulator, a forecast from true usage plus an order growth cap and a protected safety stock gave the best balance of fill rate, inventory and calm orders. No backward-looking rule kept up with the waves.</li>
+<li><strong>Fair share</strong> allocation gives each site stock in proportion to its normal use when supply is short, instead of first come, first served.</li>
+<li>Rules are only as good as their inputs. Chapter 23 adds prediction.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="16.14">
+<h2 data-number="16.14" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">16.14</span> Try it yourself</h2>
+<ol type="1">
+<li>Change <code>protected_weeks</code> for policy C to 2, 6 and 8. Make a small table of fill rate and average inventory value. Where would you stop, and why?</li>
+<li>Run the three policies for exam gloves (<code>ITM-20001</code>) instead of N95s. Gloves also come from Bluewater. Does the ranking of the policies change? (You need to rebuild <code>usage</code>, <code>asked</code>, <code>base</code> and <code>unit_cost</code>.)</li>
+<li>Give the simulator a perfect planner: replace the learned lead time with the true <code>lead_days[w]</code> of the current week. How much does fill rate improve for policy B? What happens to the bullwhip ratio?</li>
+<li>Use <code>fair_share</code> for the week of 23 March 2020. How many boxes would Bakersfield and Modesto have received, compared with what they got?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="16.15">
+<h2 data-number="16.15" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">16.15</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 40%">
+<col style="width: 60%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Auto-replenishment</td>
+<td>The system creates orders for stocked items by itself, from a rule</td>
+</tr>
+<tr class="even">
+<td>Stocked item</td>
+<td>An item kept on a shelf and refilled again and again</td>
+</tr>
+<tr class="odd">
+<td>On hand</td>
+<td>Units on the shelf now</td>
+</tr>
+<tr class="even">
+<td>On order</td>
+<td>Units ordered but not received yet</td>
+</tr>
+<tr class="odd">
+<td>Inventory position</td>
+<td>On hand plus on order, minus backorders</td>
+</tr>
+<tr class="even">
+<td>Continuous review</td>
+<td>Check the stock after every issue and order at the reorder point</td>
+</tr>
+<tr class="odd">
+<td>Periodic review</td>
+<td>Check the stock at fixed times, for example every Monday</td>
+</tr>
+<tr class="even">
+<td>Review period</td>
+<td>The time between two periodic reviews</td>
+</tr>
+<tr class="odd">
+<td>Reorder point</td>
+<td>The inventory position at which a new order goes out</td>
+</tr>
+<tr class="even">
+<td>Safety stock</td>
+<td>Extra stock that covers demand above the average during the lead time</td>
+</tr>
+<tr class="odd">
+<td>Service level</td>
+<td>The chance of not running out during one lead time</td>
+</tr>
+<tr class="even">
+<td>Safety factor z</td>
+<td>The number of standard deviations of safety stock, from the service level</td>
+</tr>
+<tr class="odd">
+<td>Order-up-to level</td>
+<td>The target position that a periodic review orders up to</td>
+</tr>
+<tr class="even">
+<td>Min-max</td>
+<td>Order up to the maximum when the position falls below the minimum</td>
+</tr>
+<tr class="odd">
+<td>Economic order quantity</td>
+<td>The order size with the lowest total of ordering and holding cost</td>
+</tr>
+<tr class="even">
+<td>Ordering cost</td>
+<td>The cost of placing and handling one order</td>
+</tr>
+<tr class="odd">
+<td>Holding cost</td>
+<td>The cost of keeping one unit in stock for one year</td>
+</tr>
+<tr class="even">
+<td>Bullwhip effect</td>
+<td>Small changes in use grow into large swings in orders up the supply chain</td>
+</tr>
+<tr class="odd">
+<td>Bullwhip ratio</td>
+<td>Variance of orders divided by variance of real use</td>
+</tr>
+<tr class="even">
+<td>Fill rate</td>
+<td>Share of demand issued from stock without waiting</td>
+</tr>
+<tr class="odd">
+<td>Fair share allocation</td>
+<td>Sharing short stock in proportion to each site’s normal use</td>
+</tr>
+<tr class="even">
+<td>First come, first served</td>
+<td>Filling requests in the order they arrive</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part3/ch15-inventory-par-carts.html" class="pagination-link" aria-label="Inventory, par levels and doctor carts">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part3/ch17-pandemic-sample-data.html" class="pagination-link" aria-label="Sample data for the pandemic years">
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

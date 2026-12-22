@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>13&nbsp; Payments and payment runs – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part2/ch14-aging-accruals-statements.html" rel="next">
+<link href="../part2/ch12-three-way-match.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html">Part 2: Buying and paying</a></li><li class="breadcrumb-item"><a href="../part2/ch13-payments.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#which-bills-must-we-pay-today" id="toc-which-bills-must-we-pay-today" class="nav-link active" data-scroll-target="#which-bills-must-we-pay-today"><span class="header-section-number">13.1</span> “Which bills must we pay today?”</a></li>
+  <li><a href="#how-a-hospital-pays-a-supplier" id="toc-how-a-hospital-pays-a-supplier" class="nav-link" data-scroll-target="#how-a-hospital-pays-a-supplier"><span class="header-section-number">13.2</span> How a hospital pays a supplier</a></li>
+  <li><a href="#payment-terms-and-the-payment-run" id="toc-payment-terms-and-the-payment-run" class="nav-link" data-scroll-target="#payment-terms-and-the-payment-run"><span class="header-section-number">13.3</span> Payment terms and the payment run</a></li>
+  <li><a href="#the-math-of-an-early-payment-discount" id="toc-the-math-of-an-early-payment-discount" class="nav-link" data-scroll-target="#the-math-of-an-early-payment-discount"><span class="header-section-number">13.4</span> The math of an early payment discount</a></li>
+  <li><a href="#six-weeks-of-purchases" id="toc-six-weeks-of-purchases" class="nav-link" data-scroll-target="#six-weeks-of-purchases"><span class="header-section-number">13.5</span> Six weeks of purchases</a></li>
+  <li><a href="#the-runs-before-17-april" id="toc-the-runs-before-17-april" class="nav-link" data-scroll-target="#the-runs-before-17-april"><span class="header-section-number">13.6</span> The runs before 17 April</a></li>
+  <li><a href="#a-supplier-on-hold" id="toc-a-supplier-on-hold" class="nav-link" data-scroll-target="#a-supplier-on-hold"><span class="header-section-number">13.7</span> A supplier on hold</a></li>
+  <li><a href="#the-payment-proposal-for-17-april" id="toc-the-payment-proposal-for-17-april" class="nav-link" data-scroll-target="#the-payment-proposal-for-17-april"><span class="header-section-number">13.8</span> The payment proposal for 17 April</a></li>
+  <li><a href="#the-cfo-decides" id="toc-the-cfo-decides" class="nav-link" data-scroll-target="#the-cfo-decides"><span class="header-section-number">13.9</span> The CFO decides</a>
+  <ul class="collapse">
+  <li><a href="#the-journal-lines-of-the-run" id="toc-the-journal-lines-of-the-run" class="nav-link" data-scroll-target="#the-journal-lines-of-the-run"><span class="header-section-number">13.9.1</span> The journal lines of the run</a></li>
+  <li><a href="#a-partial-payment-for-the-ventilators" id="toc-a-partial-payment-for-the-ventilators" class="nav-link" data-scroll-target="#a-partial-payment-for-the-ventilators"><span class="header-section-number">13.9.2</span> A partial payment for the ventilators</a></li>
+  <li><a href="#next-week-release-and-pay" id="toc-next-week-release-and-pay" class="nav-link" data-scroll-target="#next-week-release-and-pay"><span class="header-section-number">13.9.3</span> Next week: release and pay</a></li>
+  </ul></li>
+  <li><a href="#cash-requirements-forecast" id="toc-cash-requirements-forecast" class="nav-link" data-scroll-target="#cash-requirements-forecast"><span class="header-section-number">13.10</span> Cash requirements forecast</a></li>
+  <li><a href="#reconcile-after-the-runs" id="toc-reconcile-after-the-runs" class="nav-link" data-scroll-target="#reconcile-after-the-runs"><span class="header-section-number">13.11</span> Reconcile after the runs</a></li>
+  <li><a href="#controls-against-payment-fraud" id="toc-controls-against-payment-fraud" class="nav-link" data-scroll-target="#controls-against-payment-fraud"><span class="header-section-number">13.12</span> Controls against payment fraud</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">13.13</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">13.14</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">13.15</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html">Part 2: Buying and paying</a></li><li class="breadcrumb-item"><a href="../part2/ch13-payments.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch13" class="quarto-section-identifier"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>The four ways a hospital pays a supplier (ACH, check, wire and card), and what each one costs.</li>
+<li>Payment terms, due dates and the weekly payment run.</li>
+<li>The math of an early payment discount, and why paying early can beat cash in the bank.</li>
+<li>A payment proposal, a payment run, a partial payment and a supplier on hold, all posted to the ledger.</li>
+<li>A cash requirements forecast, and the controls that stop payment fraud.</li>
+</ul>
+<section id="which-bills-must-we-pay-today" class="level2" data-number="13.1">
+<h2 data-number="13.1" class="anchored" data-anchor-id="which-bills-must-we-pay-today"><span class="header-section-number">13.1</span> “Which bills must we pay today?”</h2>
+<p>It is Friday, 17 April 2020, at Cedar Valley Health. A treasury analyst opens the cash report before eight in the morning. The news is not good.</p>
+<p>About a month ago, hospitals across the country stopped planned surgeries. Beds had to stay free for COVID-19 patients. Planned surgery is one of the main sources of a hospital’s income, so money coming in fell fast.</p>
+<p>At the same time, money going out rose. Masks, gowns and gloves cost much more than a year ago. Suppliers asked for higher prices, and the supply chain team paid them, because nurses needed the protection. Cedar Valley also bought ten intensive care ventilators in March.</p>
+<p>At nine, the chief financial officer (<strong>CFO</strong>) calls. The question is short:</p>
+<blockquote class="blockquote">
+<p>“Which bills must we pay today, and which can wait?”</p>
+</blockquote>
+<p>The analyst cannot answer from the bank balance alone. The answer lives in accounts payable. It needs the list of posted vouchers, their due dates, their discounts, and any supplier that is blocked. The ERP job that builds this list and pays it is the <strong>payment run</strong>. In this chapter we build one, run it twice, and look at every journal line it posts.</p>
+</section>
+<section id="how-a-hospital-pays-a-supplier" class="level2" data-number="13.2">
+<h2 data-number="13.2" class="anchored" data-anchor-id="how-a-hospital-pays-a-supplier"><span class="header-section-number">13.2</span> How a hospital pays a supplier</h2>
+<p>A <strong>payment</strong> is the step that settles a debt. Cedar Valley owes a supplier money because a voucher was posted (<a href="ch11-supplier-invoices.html" class="quarto-xref"><span>Chapter 11</span></a>). The payment sends cash to the supplier and removes the debt from accounts payable.</p>
+<p>The cash can travel in four ways. Each <strong>payment method</strong> has its own cost, speed and fraud risk.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>What it is</th>
+<th>Typical cost to the payer</th>
+<th>Speed</th>
+<th>Fraud risk</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ACH</td>
+<td>An electronic transfer through the US Automated Clearing House network</td>
+<td>Well under a dollar to about $1.50</td>
+<td>1 to 2 business days (same day is possible)</td>
+<td>Medium: thieves try to change the supplier’s bank account</td>
+</tr>
+<tr class="even">
+<td>Check</td>
+<td>A paper order to the bank, printed and mailed</td>
+<td>Several dollars once you count paper, postage, printing and staff time</td>
+<td>5 to 10 days by mail, then the check must clear</td>
+<td>High: checks are stolen, copied and changed</td>
+</tr>
+<tr class="odd">
+<td>Wire</td>
+<td>A same-day bank-to-bank transfer</td>
+<td>About $15 to $50 per wire</td>
+<td>Same day</td>
+<td>High: a wire is final and very hard to recall</td>
+</tr>
+<tr class="even">
+<td>Card</td>
+<td>A purchasing card or a virtual card number for one payment</td>
+<td>Often free; many banks even pay the buyer a small rebate. The supplier pays a card fee</td>
+<td>Same day to a few days</td>
+<td>Low: card networks have dispute rules</td>
+</tr>
+</tbody>
+</table>
+<p>Most hospitals pay most suppliers by ACH. It is cheap, fast enough and easy to automate. Checks remain for small suppliers who never sent bank details. Wires are for urgent or very large payments. Cards suit small, frequent purchases, and some suppliers refuse them because of the fee.</p>
+<p>The cost numbers are typical ranges, not quotes. Your bank charges its own prices. The order between the methods is what matters: wires cost the most, ACH the least, and checks are the slowest and the easiest to steal.</p>
+</section>
+<section id="payment-terms-and-the-payment-run" class="level2" data-number="13.3">
+<h2 data-number="13.3" class="anchored" data-anchor-id="payment-terms-and-the-payment-run"><span class="header-section-number">13.3</span> Payment terms and the payment run</h2>
+<p>Every supplier has <strong>payment terms</strong>: the rule that says when an invoice is due. Cedar Valley’s suppliers use three kinds of terms.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Terms</th>
+<th>Meaning</th>
+<th>Supplier at Cedar Valley</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Net 30</td>
+<td>Pay the full amount within 30 days of the invoice date</td>
+<td>Sierra Paper, Bluewater PPE, Clearbrook</td>
+</tr>
+<tr class="even">
+<td>Net 45, net 60</td>
+<td>The same, with 45 or 60 days</td>
+<td>Valley Medical, Tri-County (45), Granite State (60)</td>
+</tr>
+<tr class="odd">
+<td>2/10 net 30</td>
+<td>Take 2% off if you pay within 10 days; otherwise pay in full by day 30</td>
+<td>Harborview Surgical</td>
+</tr>
+<tr class="even">
+<td>1/15 net 30</td>
+<td>Take 1% off if you pay within 15 days; otherwise pay in full by day 30</td>
+<td>Meridian Pharma</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>due date</strong> is the invoice date plus the net days. The <strong>discount date</strong> is the invoice date plus the discount days. Between the invoice date and the discount date is the <strong>discount window</strong>.</p>
+<p>Nobody pays invoices one at a time. Accounts payable collects them and pays them in a <strong>payment run</strong>: a batch job that runs on a fixed day. Cedar Valley runs it every Friday. Each run has two dates:</p>
+<ul>
+<li>The <strong>run date</strong> is the day the money leaves the bank.</li>
+<li>The <strong>pay-through date</strong> is the last due date this run must cover. Cedar Valley uses the day before the next run, so nothing falls between two runs. For the run on Friday 17 April, the pay-through date is Thursday 23 April.</li>
+</ul>
+<p>A voucher joins a run if it is due on or before the pay-through date, or if its discount window is still open on the run date. The first rule keeps the hospital from paying late. The second rule keeps it from losing a discount.</p>
+<p>The run first builds a <strong>payment proposal</strong>: the list of vouchers it plans to pay, with amounts and discounts. A person reviews the list, removes or changes lines, and approves it. Only then does the run pay. <a href="#fig-payment-run-flow" class="quarto-xref">Figure&nbsp;<span>13.1</span></a> shows the whole run.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-payment-run-flow" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-payment-run-flow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-payment-run-flow">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Posted vouchers in accounts payable"] --&gt; B{"Due by pay-through date or inside discount window?"}
+  B -- "No" --&gt; W["Wait for a later run"]
+  B -- "Yes" --&gt; C["Payment proposal"]
+  C --&gt; D{"Supplier on hold?"}
+  D -- "Yes" --&gt; H["Listed but blocked"]
+  D -- "No" --&gt; E["Treasury review: remove lines or pay part"]
+  E --&gt; F["Second person approves the payment file"]
+  F --&gt; G["Bank file sent: ACH, check list, wire"]
+  G --&gt; J["Journal: Dr AP 2000, Cr cash 1000, Cr discounts 6720"]
+  J --&gt; K["Voucher status paid or partially paid"]
+  K --&gt; R["Reconcile AP to the general ledger"]
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-payment-run-flow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;13.1: A weekly payment run. The system proposes, a person reviews, a second person approves the bank file, and each payment posts a journal entry.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="the-math-of-an-early-payment-discount" class="level2" data-number="13.4">
+<h2 data-number="13.4" class="anchored" data-anchor-id="the-math-of-an-early-payment-discount"><span class="header-section-number">13.4</span> The math of an early payment discount</h2>
+<p><a href="ch07-suppliers.html" class="quarto-xref"><span>Chapter 7</span></a> met the terms “2/10 net 30” when we set up suppliers. Here we look at the money side. Is a 2% discount worth paying 20 days early?</p>
+<p>Two percent sounds small. But you earn it for giving up your cash for only 20 days. To compare it with a bank’s interest rate, we turn it into a yearly rate, the same formula as in <a href="ch07-suppliers.html" class="quarto-xref"><span>Chapter 7</span></a>:</p>
+<p><span class="math display">\[
+r = \frac{d}{1 - d} \times \frac{365}{N - n}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(r\)</span> is the <strong>annualized return</strong>: the discount as a yearly interest rate.</li>
+<li><span class="math inline">\(d\)</span> is the discount as a fraction (2% is <span class="math inline">\(0.02\)</span>).</li>
+<li><span class="math inline">\(N\)</span> is the net days (30). This is the last day you may pay in full.</li>
+<li><span class="math inline">\(n\)</span> is the discount days (10). This is the last day you may take the discount.</li>
+<li><span class="math inline">\(N - n\)</span> is how many days earlier you pay to get the discount.</li>
+<li>We divide by <span class="math inline">\(1 - d\)</span> because you really pay <span class="math inline">\(98\)</span> to save <span class="math inline">\(2\)</span>, not <span class="math inline">\(100\)</span>.</li>
+</ul>
+<p>For 2/10 net 30, the result is about 37% a year. In April 2020, US banks paid almost no interest on cash. The central bank had cut its rate to near zero in March. Even a bank loan cost only a few percent. So a hospital that has the cash, or can borrow it cheaply, should take every 2/10 discount. Paying early is an investment that returns 37%.</p>
+<p>The same formula in Python, for both discount suppliers:</p>
+<div id="85539571" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> annualized_return(d, net_days, discount_days):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The early payment discount as a yearly rate."""</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> d) <span class="op">*</span> <span class="dv">365</span> <span class="op">/</span> (net_days <span class="op">-</span> discount_days)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> terms, d, net, disc <span class="kw">in</span> [(<span class="st">"2/10 net 30 (Harborview)"</span>, <span class="fl">0.02</span>, <span class="dv">30</span>, <span class="dv">10</span>),</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>                            (<span class="st">"1/15 net 30 (Meridian)"</span>, <span class="fl">0.01</span>, <span class="dv">30</span>, <span class="dv">15</span>)]:</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>terms<span class="sc">:26}</span><span class="ss"> </span><span class="sc">{</span>annualized_return(d, net, disc)<span class="sc">:6.1%}</span><span class="ss"> a year"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>2/10 net 30 (Harborview)    37.2% a year
+1/15 net 30 (Meridian)      24.6% a year</code></pre>
+</div>
+</div>
+<p>Meridian’s 1/15 net 30 is still worth about 24.6% a year. Both beat any savings account by far.</p>
+<p>There is one exception. When cash is so short that the hospital might miss payroll, the discount must wait. A 37% return means nothing if the nurses are not paid. That is why the CFO asks the question every week, and why a person reviews every proposal.</p>
+</section>
+<section id="six-weeks-of-purchases" class="level2" data-number="13.5">
+<h2 data-number="13.5" class="anchored" data-anchor-id="six-weeks-of-purchases"><span class="header-section-number">13.5</span> Six weeks of purchases</h2>
+<p>Now we need data. We start a fresh Cedar Valley Health with <code>new_cedar_valley()</code>. It gives a ledger with opening balances and loads every supplier and item.</p>
+<p>Real suppliers have bank details on file. Our sample suppliers have an empty <code>remit_to</code> field, so we give each one a masked account number first. We store only the last four digits, never the full number.</p>
+<div id="b31e9f07" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dataclasses</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date, timedelta</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p <span class="im">import</span> Receipt, SupplierInvoice</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> new_cedar_valley</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>gl, p2p <span class="op">=</span> new_cedar_valley()</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, (sid, s) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">sorted</span>(p2p.suppliers.items())):</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    p2p.add_supplier(dataclasses.replace(s, remit_to<span class="op">=</span><span class="ss">f"ACH ****</span><span class="sc">{</span><span class="dv">4811</span> <span class="op">+</span> <span class="dv">37</span> <span class="op">*</span> n<span class="sc">}</span><span class="ss">"</span>))</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>pd.DataFrame([{<span class="st">"supplier_id"</span>: s.supplier_id, <span class="st">"name"</span>: s.name, <span class="st">"net_days"</span>: s.payment_terms_days,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>               <span class="st">"discount"</span>: <span class="ss">f"</span><span class="sc">{</span>s<span class="sc">.</span>discount_pct<span class="sc">:.0%}</span><span class="ss">/</span><span class="sc">{</span>s<span class="sc">.</span>discount_days<span class="sc">}</span><span class="ss">"</span> <span class="cf">if</span> s.discount_pct <span class="cf">else</span> <span class="st">""</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>               <span class="st">"remit_to"</span>: s.remit_to} <span class="cf">for</span> s <span class="kw">in</span> p2p.suppliers.values()])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">net_days</th>
+<th data-quarto-table-cell-role="th">discount</th>
+<th data-quarto-table-cell-role="th">remit_to</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>30</td>
+<td></td>
+<td>ACH ****4811</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>45</td>
+<td></td>
+<td>ACH ****4848</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>30</td>
+<td>2%/10</td>
+<td>ACH ****4885</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>60</td>
+<td></td>
+<td>ACH ****4922</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>30</td>
+<td></td>
+<td>ACH ****4959</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>30</td>
+<td>1%/15</td>
+<td>ACH ****4996</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>SUP-0107</td>
+<td>Clearbrook Cleaning Products</td>
+<td>30</td>
+<td></td>
+<td>ACH ****5033</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">7</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>45</td>
+<td></td>
+<td>ACH ****5070</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Next, a small helper does one full purchase: a purchase order, a receipt two days before the invoice, and the supplier’s invoice. The invoice matches the PO, so it posts at once. <a href="ch09-purchase-orders.html" class="quarto-xref"><span>Chapter 9</span></a> to <a href="ch12-three-way-match.html" class="quarto-xref"><span>Chapter 12</span></a> explain each of these steps. Here we only need the posted vouchers.</p>
+<div id="3df671ea" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> buy(n, inv_date, supplier_id, dept, loc, lines):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""PO, receipt and posted voucher for one purchase. lines: (item_id, qty, price)."""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    po <span class="op">=</span> p2p.create_po(<span class="ss">f"PO-</span><span class="sc">{</span><span class="dv">100400</span> <span class="op">+</span> n<span class="sc">}</span><span class="ss">"</span>, inv_date <span class="op">-</span> timedelta(days<span class="op">=</span><span class="dv">10</span>), supplier_id,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>                       buyer<span class="op">=</span><span class="st">"buyer.supply"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> item_id, qty, price <span class="kw">in</span> lines:</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        po.add(item_id, qty, price, p2p.account_for(p2p.items[item_id]), dept, loc)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    rcv <span class="op">=</span> Receipt(<span class="ss">f"RCV-</span><span class="sc">{</span><span class="dv">50400</span> <span class="op">+</span> n<span class="sc">}</span><span class="ss">"</span>, inv_date <span class="op">-</span> timedelta(days<span class="op">=</span><span class="dv">2</span>), po)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    inv <span class="op">=</span> SupplierInvoice(<span class="ss">f"VCH-</span><span class="sc">{</span><span class="dv">20500</span> <span class="op">+</span> n<span class="sc">}</span><span class="ss">"</span>, <span class="ss">f"INV-</span><span class="sc">{</span>inv_date<span class="sc">:</span><span class="op">%</span>y<span class="op">%</span>m<span class="op">%</span>d<span class="sc">}</span><span class="ss">-</span><span class="sc">{</span>n<span class="sc">:02d}</span><span class="ss">"</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>                          inv_date, p2p.suppliers[supplier_id], po)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> line_no, (item_id, qty, price) <span class="kw">in</span> <span class="bu">enumerate</span>(lines, start<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        rcv.add(line_no, qty)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        inv.add(line_no, qty, price)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    p2p.receive(rcv)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> p2p.enter_invoice(inv)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Here are 21 purchases from 3 March to 15 April 2020. Look at the prices. N95 respirators have a standard cost of $24 a box, but Bluewater now charges $36. Isolation gowns went from $62 to $95 a case, and surgical masks from $6.50 to $14 a box. The ventilators are the big one: ten at $28,500, or $285,000 on one invoice.</p>
+<div id="1415d4f4" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>D <span class="op">=</span> date</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>PURCHASES <span class="op">=</span> [  <span class="co"># n, invoice date, supplier, department, location, lines</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">1</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">3</span>),  <span class="st">"SUP-0101"</span>, <span class="st">"D310"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-10001"</span>, <span class="dv">150</span>, <span class="fl">58.00</span>)]),</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">2</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">4</span>),  <span class="st">"SUP-0102"</span>, <span class="st">"D410"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-30004"</span>, <span class="dv">400</span>, <span class="fl">27.50</span>)]),</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">3</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">5</span>),  <span class="st">"SUP-0103"</span>, <span class="st">"D120"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-20003"</span>, <span class="dv">120</span>, <span class="fl">46.00</span>)]),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">4</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">6</span>),  <span class="st">"SUP-0108"</span>, <span class="st">"D130"</span>, <span class="st">"FRE"</span>, [(<span class="st">"ITM-50001"</span>, <span class="dv">10</span>, <span class="fl">28500.00</span>)]),</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">5</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">10</span>), <span class="st">"SUP-0105"</span>, <span class="st">"D410"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-20005"</span>, <span class="dv">500</span>, <span class="fl">36.00</span>)]),</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">6</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">11</span>), <span class="st">"SUP-0106"</span>, <span class="st">"D210"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-60002"</span>, <span class="dv">200</span>, <span class="fl">74.00</span>)]),</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">7</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">12</span>), <span class="st">"SUP-0107"</span>, <span class="st">"D310"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-10008"</span>, <span class="dv">1500</span>, <span class="fl">15.80</span>)]),</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">8</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">17</span>), <span class="st">"SUP-0104"</span>, <span class="st">"D130"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-40002"</span>, <span class="dv">300</span>, <span class="fl">118.00</span>)]),</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">9</span>,  D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">18</span>), <span class="st">"SUP-0105"</span>, <span class="st">"D410"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-20006"</span>, <span class="dv">400</span>, <span class="fl">95.00</span>)]),</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">10</span>, D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">19</span>), <span class="st">"SUP-0102"</span>, <span class="st">"D410"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-30003"</span>, <span class="dv">250</span>, <span class="fl">64.00</span>)]),</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">11</span>, D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">20</span>), <span class="st">"SUP-0103"</span>, <span class="st">"D130"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-30006"</span>, <span class="dv">150</span>, <span class="fl">96.00</span>)]),</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">12</span>, D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">24</span>), <span class="st">"SUP-0101"</span>, <span class="st">"D310"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-10002"</span>, <span class="dv">200</span>, <span class="fl">41.50</span>),</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>                                                     (<span class="st">"ITM-10001"</span>, <span class="dv">100</span>, <span class="fl">58.00</span>)]),</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">13</span>, D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">25</span>), <span class="st">"SUP-0105"</span>, <span class="st">"D410"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-20004"</span>, <span class="dv">3000</span>, <span class="fl">14.00</span>)]),</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">14</span>, D(<span class="dv">2020</span>, <span class="dv">3</span>, <span class="dv">26</span>), <span class="st">"SUP-0108"</span>, <span class="st">"D130"</span>, <span class="st">"SAC"</span>, [(<span class="st">"ITM-50003"</span>, <span class="dv">20</span>, <span class="fl">3200.00</span>)]),</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">15</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">1</span>),  <span class="st">"SUP-0106"</span>, <span class="st">"D210"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-60003"</span>, <span class="dv">300</span>, <span class="fl">33.00</span>)]),</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">16</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">2</span>),  <span class="st">"SUP-0104"</span>, <span class="st">"D130"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-40001"</span>, <span class="dv">400</span>, <span class="fl">52.00</span>)]),</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">17</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">13</span>), <span class="st">"SUP-0103"</span>, <span class="st">"D120"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-20007"</span>, <span class="dv">150</span>, <span class="fl">102.00</span>)]),</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">18</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">9</span>),  <span class="st">"SUP-0107"</span>, <span class="st">"D310"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-10005"</span>, <span class="dv">1200</span>, <span class="fl">21.50</span>)]),</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">19</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">13</span>), <span class="st">"SUP-0101"</span>, <span class="st">"D310"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-10001"</span>, <span class="dv">200</span>, <span class="fl">58.00</span>)]),</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">20</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">14</span>), <span class="st">"SUP-0106"</span>, <span class="st">"D210"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-60001"</span>, <span class="dv">400</span>, <span class="fl">21.00</span>)]),</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    (<span class="dv">21</span>, D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">15</span>), <span class="st">"SUP-0102"</span>, <span class="st">"D410"</span>, <span class="st">"DC1"</span>, [(<span class="st">"ITM-30001"</span>, <span class="dv">300</span>, <span class="fl">19.80</span>)]),</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(PURCHASES), <span class="st">"purchases worth"</span>,</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"$</span><span class="sc">{</span><span class="bu">sum</span>(q <span class="op">*</span> p <span class="cf">for</span> <span class="op">*</span>_, lines <span class="kw">in</span> PURCHASES <span class="cf">for</span> _, q, p <span class="kw">in</span> lines)<span class="sc">:,.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>21 purchases worth $688,360.00</code></pre>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its suppliers are not real. We wrote these 21 purchases by hand so they look like a real hospital group’s spring of 2020: supplies bought every week, protective equipment at two to three times its normal price, a few large equipment invoices, and suppliers with different terms. Real ERP data has the same shape: vouchers with invoice dates, terms, due dates and discounts. So everything you learn here works on real data too.</p>
+</div>
+</div>
+</section>
+<section id="the-runs-before-17-april" class="level2" data-number="13.6">
+<h2 data-number="13.6" class="anchored" data-anchor-id="the-runs-before-17-april"><span class="header-section-number">13.6</span> The runs before 17 April</h2>
+<p>The purchases did not arrive all at once. Each week, new invoices were posted, and each Friday a payment run paid what was due. We replay that history: for each Friday from 6 March to 10 April, we post the week’s invoices and run the package’s <code>payment_run</code>.</p>
+<div id="a3412f8b" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>history, done <span class="op">=</span> [], <span class="bu">set</span>()</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> run_date <span class="kw">in</span> pd.date_range(<span class="st">"2020-03-06"</span>, <span class="st">"2020-04-10"</span>, freq<span class="op">=</span><span class="st">"W-FRI"</span>).date:</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n, inv_date, sid, dept, loc, lines <span class="kw">in</span> PURCHASES:</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> inv_date <span class="op">&lt;=</span> run_date <span class="kw">and</span> n <span class="kw">not</span> <span class="kw">in</span> done:</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>            buy(n, inv_date, sid, dept, loc, lines)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>            done.add(n)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    paid <span class="op">=</span> p2p.payment_run(<span class="ss">f"RUN-</span><span class="sc">{</span>run_date<span class="sc">:</span><span class="op">%</span>m<span class="op">%</span>d<span class="sc">}</span><span class="ss">"</span>, run_date, run_date <span class="op">+</span> timedelta(days<span class="op">=</span><span class="dv">6</span>))</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    history.append({<span class="st">"run_id"</span>: <span class="ss">f"RUN-</span><span class="sc">{</span>run_date<span class="sc">:</span><span class="op">%</span>m<span class="op">%</span>d<span class="sc">}</span><span class="ss">"</span>, <span class="st">"run_date"</span>: run_date,</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"payments"</span>: <span class="bu">len</span>(paid), <span class="st">"cash_paid"</span>: <span class="bu">float</span>(<span class="bu">sum</span>(p.amount <span class="cf">for</span> p <span class="kw">in</span> paid)),</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"discount"</span>: <span class="bu">float</span>(<span class="bu">sum</span>(p.discount <span class="cf">for</span> p <span class="kw">in</span> paid))})</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(history)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="5">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">run_id</th>
+<th data-quarto-table-cell-role="th">run_date</th>
+<th data-quarto-table-cell-role="th">payments</th>
+<th data-quarto-table-cell-role="th">cash_paid</th>
+<th data-quarto-table-cell-role="th">discount</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>RUN-0306</td>
+<td>2020-03-06</td>
+<td>1</td>
+<td>5409.6</td>
+<td>110.4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>RUN-0313</td>
+<td>2020-03-13</td>
+<td>1</td>
+<td>14652.0</td>
+<td>148.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>RUN-0320</td>
+<td>2020-03-20</td>
+<td>1</td>
+<td>14112.0</td>
+<td>288.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>RUN-0327</td>
+<td>2020-03-27</td>
+<td>1</td>
+<td>8700.0</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>RUN-0403</td>
+<td>2020-04-03</td>
+<td>2</td>
+<td>27801.0</td>
+<td>99.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>RUN-0410</td>
+<td>2020-04-10</td>
+<td>1</td>
+<td>23700.0</td>
+<td>0.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Look at the <code>discount</code> column. The runs on 6, 13 and 20 March and on 3 April paid Harborview and Meridian invoices only days after the invoice date, weeks before the due date. The run on 6 March paid Harborview’s glove invoice one day after it arrived. That is the discount rule at work: the proposal picks up a voucher as soon as its discount window is open.</p>
+<p>The run on 27 March has no discount. It paid Sierra Paper’s first invoice, which was due on 2 April, the Thursday before the next run.</p>
+<p>Now we post the invoices that arrived between 11 and 16 April.</p>
+<div id="2d9e9759" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, inv_date, sid, dept, loc, lines <span class="kw">in</span> PURCHASES:</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> n <span class="kw">not</span> <span class="kw">in</span> done <span class="kw">and</span> inv_date <span class="op">&lt;=</span> D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">16</span>):</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>        buy(n, inv_date, sid, dept, loc, lines)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>        done.add(n)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(p2p.invoices), <span class="st">"vouchers posted,"</span>, <span class="bu">len</span>(p2p.payments), <span class="st">"payments so far"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>21 vouchers posted, 7 payments so far</code></pre>
+</div>
+</div>
+</section>
+<section id="a-supplier-on-hold" class="level2" data-number="13.7">
+<h2 data-number="13.7" class="anchored" data-anchor-id="a-supplier-on-hold"><span class="header-section-number">13.7</span> A supplier on hold</h2>
+<p>On Tuesday 14 April, an email arrives at the accounts payable desk. It looks like it comes from Bluewater PPE Imports. It says Bluewater has a new bank and asks Cedar Valley to send all future payments to a new account.</p>
+<p>This is one of the most common payment frauds. It even has a name: <strong>business email compromise</strong>. A thief takes over or copies a supplier’s email and asks for a bank change. The next payment goes to the thief. In spring 2020, US law enforcement warned of fraud around protective equipment, because hospitals were paying such suppliers large sums in a hurry.</p>
+<p>An accounts payable clerk enters the change. The package records who changed what, and because <code>remit_to</code> is a sensitive field, it puts the supplier <strong>on hold</strong>. A supplier on hold gets no payments until a different person releases it.</p>
+<div id="79f3f3e6" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>p2p.update_supplier(<span class="st">"SUP-0105"</span>, changed_by<span class="op">=</span><span class="st">"ap.clerk2"</span>, on<span class="op">=</span>D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">14</span>),</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>                    remit_to<span class="op">=</span><span class="st">"ACH ****7730"</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Bluewater status:"</span>, p2p.suppliers[<span class="st">"SUP-0105"</span>].status)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(p2p.supplier_log)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Bluewater status: on_hold</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="7">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">field</th>
+<th data-quarto-table-cell-role="th">old</th>
+<th data-quarto-table-cell-role="th">new</th>
+<th data-quarto-table-cell-role="th">changed_by</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>2020-04-14</td>
+<td>SUP-0105</td>
+<td>remit_to</td>
+<td>ACH ****4959</td>
+<td>ACH ****7730</td>
+<td>ap.clerk2</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The log shows the old account, the new account, the clerk and the date. An auditor can read this table years later and see exactly who changed the bank details, and when.</p>
+</section>
+<section id="the-payment-proposal-for-17-april" class="level2" data-number="13.8">
+<h2 data-number="13.8" class="anchored" data-anchor-id="the-payment-proposal-for-17-april"><span class="header-section-number">13.8</span> The payment proposal for 17 April</h2>
+<p>Back to Friday. The analyst asks the system for the proposal: run date 17 April, pay-through date 23 April.</p>
+<div id="a106276a" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>run_date, pay_through <span class="op">=</span> D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">17</span>), D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">23</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>proposal <span class="op">=</span> p2p.payment_proposal(run_date, pay_through)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>proposal</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="8">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">voucher_id</th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">supplier</th>
+<th data-quarto-table-cell-role="th">due_date</th>
+<th data-quarto-table-cell-role="th">open_amount</th>
+<th data-quarto-table-cell-role="th">discount</th>
+<th data-quarto-table-cell-role="th">pay_amount</th>
+<th data-quarto-table-cell-role="th">hold</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>VCH-20502</td>
+<td>SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>2020-04-18</td>
+<td>11000.0</td>
+<td>0.0</td>
+<td>11000.0</td>
+<td>False</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>VCH-20504</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>2020-04-20</td>
+<td>285000.0</td>
+<td>0.0</td>
+<td>285000.0</td>
+<td>False</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>VCH-20509</td>
+<td>SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>2020-04-17</td>
+<td>38000.0</td>
+<td>0.0</td>
+<td>38000.0</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>VCH-20512</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>2020-04-23</td>
+<td>14100.0</td>
+<td>0.0</td>
+<td>14100.0</td>
+<td>False</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>VCH-20517</td>
+<td>SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>2020-05-13</td>
+<td>15300.0</td>
+<td>306.0</td>
+<td>14994.0</td>
+<td>False</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>VCH-20520</td>
+<td>SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>2020-05-14</td>
+<td>8400.0</td>
+<td>84.0</td>
+<td>8316.0</td>
+<td>False</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Six vouchers made the list. Each is there for a reason:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Voucher</th>
+<th>Why it is in the run</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VCH-20502 Valley Medical</td>
+<td>Due 18 April (net 45). Must be paid today.</td>
+</tr>
+<tr class="even">
+<td>VCH-20504 Tri-County</td>
+<td>The ventilators, $285,000, due 20 April. Must be paid before the next run.</td>
+</tr>
+<tr class="odd">
+<td>VCH-20509 Bluewater</td>
+<td>Due 17 April, but the supplier is on hold (<code>hold</code> is <code>True</code>).</td>
+</tr>
+<tr class="even">
+<td>VCH-20512 Sierra Paper</td>
+<td>Due 23 April, the pay-through date.</td>
+</tr>
+<tr class="odd">
+<td>VCH-20517 Harborview</td>
+<td>Due 13 May, but its 2% discount window closes on 23 April.</td>
+</tr>
+<tr class="even">
+<td>VCH-20520 Meridian</td>
+<td>Due 14 May, but its 1% discount window closes on 29 April.</td>
+</tr>
+</tbody>
+</table>
+<p>The last two are not due for weeks. They are in the run only because of the discount. If the analyst waits, the discount is lost. The <code>discount</code> column shows how much each one saves.</p>
+<p>A quick summary helps the CFO decide:</p>
+<div id="af4e803c" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>summary <span class="op">=</span> proposal.assign(group<span class="op">=</span>proposal.hold.<span class="bu">map</span>({<span class="va">True</span>: <span class="st">"on hold"</span>, <span class="va">False</span>: <span class="st">"can pay"</span>}))</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(summary.groupby(<span class="st">"group"</span>)[[<span class="st">"open_amount"</span>, <span class="st">"discount"</span>, <span class="st">"pay_amount"</span>]].<span class="bu">sum</span>()</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>      .<span class="bu">map</span>(<span class="kw">lambda</span> v: <span class="ss">f"$</span><span class="sc">{</span>v<span class="sc">:,.2f}</span><span class="ss">"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>         open_amount discount   pay_amount
+group                                     
+can pay  $333,800.00  $390.00  $333,410.00
+on hold   $38,000.00    $0.00   $38,000.00</code></pre>
+</div>
+</div>
+<p>Without the hold, the run would pay about $371,000 today. Three quarters of that is the ventilator invoice.</p>
+</section>
+<section id="the-cfo-decides" class="level2" data-number="13.9">
+<h2 data-number="13.9" class="anchored" data-anchor-id="the-cfo-decides"><span class="header-section-number">13.9</span> The CFO decides</h2>
+<p>The analyst calls the CFO with the proposal. The decisions are:</p>
+<ol type="1">
+<li><strong>Pay everything that is due, except the ventilators.</strong> Small suppliers are suffering too, and late payment damages trust.</li>
+<li><strong>Take both discounts.</strong> They return 37% and 25% a year, and they cost only about $23,000 of cash today.</li>
+<li><strong>Pay half of the ventilator invoice today, by wire.</strong> Tri-County agrees to wait one more week for the rest.</li>
+<li><strong>Bluewater stays on hold</strong> until someone confirms the bank change.</li>
+</ol>
+<p>The package’s <code>payment_run</code> pays every line that is not on hold. A real run has one more step: a person removes lines from the proposal before the bank file is made. We write that step as a small function. It is the same loop as <code>payment_run</code>, but it pays only the approved rows.</p>
+<div id="a94df774" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pay_approved(run_id, run_date, approved, method<span class="op">=</span><span class="st">"ACH"</span>):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pay the rows of a reviewed proposal. Ids look like RUN-0417-001."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [p2p.pay(<span class="ss">f"</span><span class="sc">{</span>run_id<span class="sc">}</span><span class="ss">-</span><span class="sc">{</span>n<span class="sc">:03d}</span><span class="ss">"</span>, run_date, row.voucher_id, method)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> n, row <span class="kw">in</span> <span class="bu">enumerate</span>(approved.itertuples(), start<span class="op">=</span><span class="dv">1</span>)]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>approved <span class="op">=</span> proposal[<span class="op">~</span>proposal.hold <span class="op">&amp;</span> (proposal.voucher_id <span class="op">!=</span> <span class="st">"VCH-20504"</span>)]</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>run1 <span class="op">=</span> pay_approved(<span class="st">"RUN-0417"</span>, run_date, approved)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>pd.DataFrame([{<span class="st">"payment_id"</span>: p.payment_id, <span class="st">"voucher_id"</span>: p.invoice.voucher_id,</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>               <span class="st">"supplier"</span>: p.invoice.supplier.name, <span class="st">"method"</span>: p.method,</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>               <span class="st">"cash"</span>: <span class="bu">float</span>(p.amount), <span class="st">"discount"</span>: <span class="bu">float</span>(p.discount),</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>               <span class="st">"status"</span>: p.invoice.status} <span class="cf">for</span> p <span class="kw">in</span> run1])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="10">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">payment_id</th>
+<th data-quarto-table-cell-role="th">voucher_id</th>
+<th data-quarto-table-cell-role="th">supplier</th>
+<th data-quarto-table-cell-role="th">method</th>
+<th data-quarto-table-cell-role="th">cash</th>
+<th data-quarto-table-cell-role="th">discount</th>
+<th data-quarto-table-cell-role="th">status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>RUN-0417-001</td>
+<td>VCH-20502</td>
+<td>Valley Medical Distributors</td>
+<td>ACH</td>
+<td>11000.0</td>
+<td>0.0</td>
+<td>paid</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>RUN-0417-002</td>
+<td>VCH-20512</td>
+<td>Sierra Paper and Janitorial</td>
+<td>ACH</td>
+<td>14100.0</td>
+<td>0.0</td>
+<td>paid</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>RUN-0417-003</td>
+<td>VCH-20517</td>
+<td>Harborview Surgical Supply</td>
+<td>ACH</td>
+<td>14994.0</td>
+<td>306.0</td>
+<td>paid</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>RUN-0417-004</td>
+<td>VCH-20520</td>
+<td>Meridian Pharma Wholesale</td>
+<td>ACH</td>
+<td>8316.0</td>
+<td>84.0</td>
+<td>paid</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Four payments left the bank. Two of them carry a discount. Harborview’s invoice was $15,300, but Cedar Valley paid only $14,994. The other $306 is the discount.</p>
+<section id="the-journal-lines-of-the-run" class="level3" data-number="13.9.1">
+<h3 data-number="13.9.1" class="anchored" data-anchor-id="the-journal-lines-of-the-run"><span class="header-section-number">13.9.1</span> The journal lines of the run</h3>
+<p>Each payment posts one journal entry. The debit to accounts payable is the full invoice amount, because the whole debt is settled. The credit to cash is what really left the bank. The difference is credited to account 6720, Purchase Discounts Taken.</p>
+<div id="b77e943a" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> show_entries(entry_ids):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    lines <span class="op">=</span> gl.lines_frame()</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    cols <span class="op">=</span> [<span class="st">"entry_id"</span>, <span class="st">"date"</span>, <span class="st">"reference"</span>, <span class="st">"account"</span>, <span class="st">"account_name"</span>, <span class="st">"debit"</span>, <span class="st">"credit"</span>]</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lines[lines.entry_id.isin(entry_ids)][cols]</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>je <span class="op">=</span> show_entries([p.entry_id <span class="cf">for</span> p <span class="kw">in</span> run1])</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Debits:"</span>, <span class="ss">f"</span><span class="sc">{</span>je<span class="sc">.</span>debit<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.2f}</span><span class="ss">"</span>, <span class="st">"| Credits:"</span>, <span class="ss">f"</span><span class="sc">{</span>je<span class="sc">.</span>credit<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>je</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Debits: 48,800.00 | Credits: 48,800.00</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">debit</th>
+<th data-quarto-table-cell-role="th">credit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">108</td>
+<td>51</td>
+<td>2020-04-17</td>
+<td>VCH-20502</td>
+<td>2000</td>
+<td>Accounts Payable</td>
+<td>11000.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">109</td>
+<td>51</td>
+<td>2020-04-17</td>
+<td>VCH-20502</td>
+<td>1000</td>
+<td>Cash - Operating Bank</td>
+<td>0.0</td>
+<td>11000.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">110</td>
+<td>52</td>
+<td>2020-04-17</td>
+<td>VCH-20512</td>
+<td>2000</td>
+<td>Accounts Payable</td>
+<td>14100.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">111</td>
+<td>52</td>
+<td>2020-04-17</td>
+<td>VCH-20512</td>
+<td>1000</td>
+<td>Cash - Operating Bank</td>
+<td>0.0</td>
+<td>14100.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">112</td>
+<td>53</td>
+<td>2020-04-17</td>
+<td>VCH-20517</td>
+<td>2000</td>
+<td>Accounts Payable</td>
+<td>15300.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">113</td>
+<td>53</td>
+<td>2020-04-17</td>
+<td>VCH-20517</td>
+<td>1000</td>
+<td>Cash - Operating Bank</td>
+<td>0.0</td>
+<td>14994.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">114</td>
+<td>53</td>
+<td>2020-04-17</td>
+<td>VCH-20517</td>
+<td>6720</td>
+<td>Purchase Discounts Taken</td>
+<td>0.0</td>
+<td>306.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">115</td>
+<td>54</td>
+<td>2020-04-17</td>
+<td>VCH-20520</td>
+<td>2000</td>
+<td>Accounts Payable</td>
+<td>8400.0</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">116</td>
+<td>54</td>
+<td>2020-04-17</td>
+<td>VCH-20520</td>
+<td>1000</td>
+<td>Cash - Operating Bank</td>
+<td>0.0</td>
+<td>8316.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">117</td>
+<td>54</td>
+<td>2020-04-17</td>
+<td>VCH-20520</td>
+<td>6720</td>
+<td>Purchase Discounts Taken</td>
+<td>0.0</td>
+<td>84.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>For Harborview, the entry reads:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Account</th>
+<th>Debit</th>
+<th>Credit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2000 Accounts Payable</td>
+<td>15,300.00</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>1000 Cash - Operating Bank</td>
+<td></td>
+<td>14,994.00</td>
+</tr>
+<tr class="odd">
+<td>6720 Purchase Discounts Taken</td>
+<td></td>
+<td>306.00</td>
+</tr>
+</tbody>
+</table>
+<p>Account 6720 is an expense account with a credit balance. A credit to an expense account lowers total expense. So the discount makes the supplies cheaper, which is exactly what happened. Some companies credit the discount to the item’s cost instead. Both are correct. Cedar Valley keeps one account so the CFO can see the total discounts in one place.</p>
+</section>
+<section id="a-partial-payment-for-the-ventilators" class="level3" data-number="13.9.2">
+<h3 data-number="13.9.2" class="anchored" data-anchor-id="a-partial-payment-for-the-ventilators"><span class="header-section-number">13.9.2</span> A partial payment for the ventilators</h3>
+<p>Now the ventilators. A <strong>partial payment</strong> pays less than the open amount. The voucher stays open for the rest. We pass <code>amount=</code> to <code>pay</code> and use the wire method.</p>
+<div id="f4b13ca9" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>vent <span class="op">=</span> p2p.pay(<span class="st">"PAY-70401"</span>, run_date, <span class="st">"VCH-20504"</span>, method<span class="op">=</span><span class="st">"wire"</span>, amount<span class="op">=</span><span class="dv">142_500</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>inv <span class="op">=</span> p2p.invoices[<span class="st">"VCH-20504"</span>]</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Paid $</span><span class="sc">{</span>vent<span class="sc">.</span>amount<span class="sc">:,}</span><span class="ss"> by </span><span class="sc">{</span>vent<span class="sc">.</span>method<span class="sc">}</span><span class="ss">. Discount: $</span><span class="sc">{</span>vent<span class="sc">.</span>discount<span class="sc">}</span><span class="ss">."</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Voucher </span><span class="sc">{</span>inv<span class="sc">.</span>voucher_id<span class="sc">}</span><span class="ss">: status </span><span class="sc">{</span>inv<span class="sc">.</span>status<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"still open $</span><span class="sc">{</span>p2p<span class="sc">.</span>open_amount(inv)<span class="sc">:,}</span><span class="ss">"</span>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>show_entries([vent.entry_id])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Paid $142,500.00 by wire. Discount: $0.00.
+Voucher VCH-20504: status partially_paid, still open $142,500.00</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="12">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">entry_id</th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">reference</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">account_name</th>
+<th data-quarto-table-cell-role="th">debit</th>
+<th data-quarto-table-cell-role="th">credit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">118</td>
+<td>55</td>
+<td>2020-04-17</td>
+<td>VCH-20504</td>
+<td>2000</td>
+<td>Accounts Payable</td>
+<td>142500.0</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">119</td>
+<td>55</td>
+<td>2020-04-17</td>
+<td>VCH-20504</td>
+<td>1000</td>
+<td>Cash - Operating Bank</td>
+<td>0.0</td>
+<td>142500.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The status is now <code>partially_paid</code>. Accounts payable went down by $142,500, and $142,500 is still owed. A partial payment never takes a discount in our package. Most suppliers grant the discount only for full payment on time, and Tri-County offers no discount anyway.</p>
+</section>
+<section id="next-week-release-and-pay" class="level3" data-number="13.9.3">
+<h3 data-number="13.9.3" class="anchored" data-anchor-id="next-week-release-and-pay"><span class="header-section-number">13.9.3</span> Next week: release and pay</h3>
+<p>On Monday 20 April, the accounts payable manager checks the Bluewater change. The manager does not reply to the email, and does not call the phone number printed in it. The manager calls Bluewater’s sales office at the number already on file. Bluewater confirms the new bank. Now the manager releases the hold.</p>
+<div id="4d0da20c" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    p2p.release_supplier(<span class="st">"SUP-0105"</span>, released_by<span class="op">=</span><span class="st">"ap.clerk2"</span>, on<span class="op">=</span>D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">20</span>))</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">PermissionError</span> <span class="im">as</span> err:</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Refused:"</span>, err)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>p2p.release_supplier(<span class="st">"SUP-0105"</span>, released_by<span class="op">=</span><span class="st">"ap.manager"</span>, on<span class="op">=</span>D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">20</span>))</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Bluewater status:"</span>, p2p.suppliers[<span class="st">"SUP-0105"</span>].status,</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| remit to:"</span>, p2p.suppliers[<span class="st">"SUP-0105"</span>].remit_to)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Refused: The person who changed the supplier cannot release the hold.
+Bluewater status: active | remit to: ACH ****7730</code></pre>
+</div>
+</div>
+<p>The first try fails on purpose. The clerk who made the change cannot release it. This is <strong>segregation of duties</strong>: one person makes a change and a different person checks it.</p>
+<p>By Friday 24 April, the CFO is ready to pay the rest of the ventilator invoice. California also announced that week that hospitals could start planned surgeries again, so money coming in should recover. This time the CFO approves the proposal as it is, so the package’s <code>payment_run</code> can pay every line.</p>
+<div id="55cb7844" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>run_date2, pay_through2 <span class="op">=</span> D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">24</span>), D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">30</span>)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(p2p.payment_proposal(run_date2, pay_through2)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>      [[<span class="st">"voucher_id"</span>, <span class="st">"supplier"</span>, <span class="st">"due_date"</span>, <span class="st">"open_amount"</span>, <span class="st">"hold"</span>]].to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>run2 <span class="op">=</span> p2p.payment_run(<span class="st">"RUN-0424"</span>, run_date2, pay_through2)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>pd.DataFrame([{<span class="st">"payment_id"</span>: p.payment_id, <span class="st">"voucher_id"</span>: p.invoice.voucher_id,</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>               <span class="st">"supplier"</span>: p.invoice.supplier.name, <span class="st">"cash"</span>: <span class="bu">float</span>(p.amount),</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>               <span class="st">"status"</span>: p.invoice.status} <span class="cf">for</span> p <span class="kw">in</span> run2])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>voucher_id                        supplier   due_date  open_amount  hold
+ VCH-20504 Tri-County Biomedical Equipment 2020-04-20     142500.0 False
+ VCH-20509           Bluewater PPE Imports 2020-04-17      38000.0 False
+ VCH-20513           Bluewater PPE Imports 2020-04-24      42000.0 False</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="14">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">payment_id</th>
+<th data-quarto-table-cell-role="th">voucher_id</th>
+<th data-quarto-table-cell-role="th">supplier</th>
+<th data-quarto-table-cell-role="th">cash</th>
+<th data-quarto-table-cell-role="th">status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>RUN-0424-001</td>
+<td>VCH-20504</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>142500.0</td>
+<td>paid</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>RUN-0424-002</td>
+<td>VCH-20509</td>
+<td>Bluewater PPE Imports</td>
+<td>38000.0</td>
+<td>paid</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>RUN-0424-003</td>
+<td>VCH-20513</td>
+<td>Bluewater PPE Imports</td>
+<td>42000.0</td>
+<td>paid</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Three payments: the ventilator balance, and both Bluewater invoices. The older Bluewater voucher was due on 17 April, so it is paid a week late. That is the cost of the hold, and it is a small cost. If the bank change had been fraud, the hold would have saved $80,000.</p>
+</section>
+</section>
+<section id="cash-requirements-forecast" class="level2" data-number="13.10">
+<h2 data-number="13.10" class="anchored" data-anchor-id="cash-requirements-forecast"><span class="header-section-number">13.10</span> Cash requirements forecast</h2>
+<p>The CFO’s next question is about the coming weeks: how much cash do we need, and when? The report that answers it is the <strong>cash requirements forecast</strong>. It takes every open voucher and groups it by the payment run that must pay it.</p>
+<p>A voucher must be paid by the last Friday on or before its due date. We compute that Friday for each open voucher and add up the amounts.</p>
+<div id="dda922e2" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>as_of <span class="op">=</span> D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">24</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>open_items <span class="op">=</span> p2p.ap_open_items(as_of)</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>due <span class="op">=</span> pd.to_datetime(open_items.due_date)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>open_items[<span class="st">"pay_run"</span>] <span class="op">=</span> (due <span class="op">-</span> pd.to_timedelta((due.dt.day_of_week <span class="op">-</span> <span class="dv">4</span>) <span class="op">%</span> <span class="dv">7</span>, unit<span class="op">=</span><span class="st">"D"</span>)).dt.date</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>needed <span class="op">=</span> open_items.groupby(<span class="st">"pay_run"</span>).open_amount.<span class="bu">sum</span>()</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>open_items[[<span class="st">"voucher_id"</span>, <span class="st">"supplier"</span>, <span class="st">"due_date"</span>, <span class="st">"pay_run"</span>, <span class="st">"open_amount"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="15">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">voucher_id</th>
+<th data-quarto-table-cell-role="th">supplier</th>
+<th data-quarto-table-cell-role="th">due_date</th>
+<th data-quarto-table-cell-role="th">pay_run</th>
+<th data-quarto-table-cell-role="th">open_amount</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>VCH-20508</td>
+<td>Granite State Respiratory</td>
+<td>2020-05-16</td>
+<td>2020-05-15</td>
+<td>35400.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>VCH-20510</td>
+<td>Valley Medical Distributors</td>
+<td>2020-05-03</td>
+<td>2020-05-01</td>
+<td>16000.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>VCH-20514</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>2020-05-10</td>
+<td>2020-05-08</td>
+<td>64000.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>VCH-20516</td>
+<td>Granite State Respiratory</td>
+<td>2020-06-01</td>
+<td>2020-05-29</td>
+<td>20800.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>VCH-20518</td>
+<td>Clearbrook Cleaning Products</td>
+<td>2020-05-09</td>
+<td>2020-05-08</td>
+<td>25800.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>VCH-20519</td>
+<td>Sierra Paper and Janitorial</td>
+<td>2020-05-13</td>
+<td>2020-05-08</td>
+<td>11600.0</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>VCH-20521</td>
+<td>Valley Medical Distributors</td>
+<td>2020-05-30</td>
+<td>2020-05-29</td>
+<td>5940.0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Seven vouchers are still open, worth about $180,000. None of them is due before 1 May.</p>
+<p>The analyst also needs the other side: how much cash can go to suppliers each week. Our sample ledger holds only purchasing activity. It has no patient income and no payroll. So we use a simple treasury plan: $60,000 a week for these suppliers in early May, rising as planned surgeries return. A real forecast takes this line from the treasury team’s cash plan.</p>
+<div id="cell-fig-cash-requirements" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>weeks <span class="op">=</span> pd.date_range(<span class="st">"2020-05-01"</span>, <span class="st">"2020-06-05"</span>, freq<span class="op">=</span><span class="st">"W-FRI"</span>).date</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>need <span class="op">=</span> needed.reindex(weeks, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>available <span class="op">=</span> pd.Series([<span class="dv">60_000</span>, <span class="dv">60_000</span>, <span class="dv">80_000</span>, <span class="dv">90_000</span>, <span class="dv">100_000</span>, <span class="dv">100_000</span>], index<span class="op">=</span>weeks)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> [<span class="ss">f"</span><span class="sc">{</span>w<span class="sc">:</span><span class="op">%</span>d <span class="op">%</span>b<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> w <span class="kw">in</span> weeks]</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>colors <span class="op">=</span> [RED <span class="cf">if</span> n <span class="op">&gt;</span> a <span class="cf">else</span> BLUE <span class="cf">for</span> n, a <span class="kw">in</span> <span class="bu">zip</span>(need, available)]</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>ax.bar(labels, need.values, color<span class="op">=</span>colors, label<span class="op">=</span><span class="st">"Cash needed for open vouchers"</span>)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>ax.plot(labels, available.values, color<span class="op">=</span>TEAL, marker<span class="op">=</span><span class="st">"o"</span>, linewidth<span class="op">=</span><span class="dv">2</span>,</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>        label<span class="op">=</span><span class="st">"Cash available for suppliers"</span>)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>money_axis(ax)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Friday payment run"</span>)</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Amount"</span>)</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Cash requirements by payment run"</span>)</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"upper center"</span>, bbox_to_anchor<span class="op">=</span>(<span class="fl">0.5</span>, <span class="op">-</span><span class="fl">0.2</span>), ncol<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-cash-requirements" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cash-requirements-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch13-payments_files/figure-html/fig-cash-requirements-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cash-requirements-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;13.2: Cash requirements forecast on 24 April 2020. Bars show the open vouchers each Friday run must pay. The line shows the cash the treasury plan allows for suppliers. The run on 8 May needs more than the plan allows.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The chart tells the CFO two things at a glance. The run on 8 May needs about $101,000, far more than the $60,000 plan. Three invoices fall in that week: Tri-County’s infusion pumps, Clearbrook’s disinfectant and a Sierra Paper order. After that, the weeks are quiet.</p>
+<p>The analyst now has two weeks to act. Options include paying one of the invoices a week earlier, when there is spare cash, or asking a supplier for a few more days. Either way, nobody is surprised on 8 May. That is the point of the forecast.</p>
+</section>
+<section id="reconcile-after-the-runs" class="level2" data-number="13.11">
+<h2 data-number="13.11" class="anchored" data-anchor-id="reconcile-after-the-runs"><span class="header-section-number">13.11</span> Reconcile after the runs</h2>
+<p>Every payment lowered accounts payable in two places: the sub-ledger (the list of open vouchers) and the general ledger control account 2000. <a href="ch11-supplier-invoices.html" class="quarto-xref"><span>Chapter 11</span></a> explained why the two must agree. We check.</p>
+<div id="ad3d8dd2" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>p2p.reconcile(as_of)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">control</th>
+<th data-quarto-table-cell-role="th">account</th>
+<th data-quarto-table-cell-role="th">subledger</th>
+<th data-quarto-table-cell-role="th">gl</th>
+<th data-quarto-table-cell-role="th">difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Accounts payable</td>
+<td>2000</td>
+<td>179540.00</td>
+<td>179540.00</td>
+<td>0.00</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>GR/IR clearing</td>
+<td>2010</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>0.00</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Both differences are zero. The open vouchers add up to the balance of account 2000. GR/IR is also zero, because every receipt in this chapter has its invoice. The payments, the partial payment and the discounts all posted correctly.</p>
+<p>A last look at the cash side: how much left the bank in the two runs, and how much discount Cedar Valley earned.</p>
+<div id="737edc5b" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>april <span class="op">=</span> [p <span class="cf">for</span> p <span class="kw">in</span> p2p.payments.values() <span class="cf">if</span> p.payment_date <span class="op">&gt;=</span> D(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">17</span>)]</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Cash paid 17-24 April: $</span><span class="sc">{</span><span class="bu">sum</span>(p.amount <span class="cf">for</span> p <span class="kw">in</span> april)<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Discounts taken in all runs: $</span><span class="sc">{</span><span class="bu">sum</span>(p.discount <span class="cf">for</span> p <span class="kw">in</span> p2p.payments.values())<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Cash balance, GL 1000: $</span><span class="sc">{</span>gl<span class="sc">.</span>balance(<span class="st">'1000'</span>, as_of)<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Discounts, GL 6720: $</span><span class="sc">{</span><span class="op">-</span>gl<span class="sc">.</span>balance(<span class="st">'6720'</span>, as_of)<span class="sc">:,.2f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Cash paid 17-24 April: $413,410.00
+Discounts taken in all runs: $1,035.40
+Cash balance, GL 1000: $4,492,215.40
+Discounts, GL 6720: $1,035.40</code></pre>
+</div>
+</div>
+</section>
+<section id="controls-against-payment-fraud" class="level2" data-number="13.12">
+<h2 data-number="13.12" class="anchored" data-anchor-id="controls-against-payment-fraud"><span class="header-section-number">13.12</span> Controls against payment fraud</h2>
+<p>Payments are where money leaves the company, so they are where thieves aim. Three controls stop most attacks.</p>
+<p><strong>Call-back on bank changes.</strong> Every change to a supplier’s bank details puts the supplier on hold. A second person calls the supplier on a phone number that was on file before the change. Never use a number from the email or letter that asked for the change, because the thief wrote it. We saw this control in action with Bluewater.</p>
+<p><strong>Dual approval of payment files.</strong> The payment run creates a file for the bank. One person builds the file. A different person approves it, usually in the bank’s own website, with their own login. One person alone cannot send money. Many banks also let you set a limit per person, so a large file needs a senior approver.</p>
+<p><strong>Positive pay.</strong> With <strong>positive pay</strong>, the hospital sends its bank a list of every check it issued: check number, date, amount and payee. When a check comes back to the bank for payment, the bank compares it with the list. If the amount, number or payee does not match, the bank does not pay it and asks the hospital first. A stolen check with a changed amount is caught before the money is gone. Banks offer a similar service for ACH, which blocks debits that the company did not approve.</p>
+<p>These controls slow things down a little. That is the trade-off. A payment run that takes one more hour is much cheaper than one wire to a thief, because a wire is almost impossible to get back.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Bank files.</strong> A payment run ends with a file for the bank. In the US, ACH payments use the <strong>NACHA</strong> file format, named after the organization that runs the ACH rules. It is a fixed-width text file: a header, one batch per company, one entry line per payment, and control totals. Many banks now also accept ISO 20022 XML payment files (the <code>pain.001</code> message), which are common in Europe. Checks go out as a print file plus a positive pay file to the bank.</li>
+<li><strong>Named runs.</strong> Large ERPs give the payment run a screen of its own. PeopleSoft calls it Pay Cycle Manager. SAP calls it the payment program (transaction F110). Oracle calls it a payment process request. All of them follow the same steps as our code: select, propose, review, approve, pay, post.</li>
+<li><strong>Payment approvals.</strong> The approval of the proposal and the approval of the bank file are usually two different people, and both are logged. Auditors check that nobody can create a supplier, enter an invoice and approve a payment alone.</li>
+<li><strong>Voucher holds.</strong> Besides a supplier hold, ERPs let you hold a single voucher, for example during a dispute. We removed the ventilator line by hand; a real system would mark the voucher as “do not pay” so the next run skips it too.</li>
+</ul>
+</div>
+</div>
+</section>
+<section id="summary" class="level2" data-number="13.13">
+<h2 data-number="13.13" class="anchored" data-anchor-id="summary"><span class="header-section-number">13.13</span> Summary</h2>
+<ul>
+<li>A <strong>payment</strong> settles a posted voucher: Dr accounts payable, Cr cash, and Cr purchase discounts taken when a discount applies.</li>
+<li>The four payment methods differ in cost, speed and fraud risk. ACH is cheap and common, checks are slow and easy to steal, wires are fast and final, cards are cheap for the buyer.</li>
+<li><strong>Payment terms</strong> set the due date and the discount window. A <strong>payment run</strong> pays, in one batch, every voucher due by the pay-through date or still inside its discount window.</li>
+<li>A 2/10 net 30 discount is worth about 37% a year. Unless cash is critical, taking it beats keeping the cash in the bank.</li>
+<li>The <strong>payment proposal</strong> is reviewed by a person. Suppliers on hold are listed but not paid. A <strong>partial payment</strong> leaves the voucher <code>partially_paid</code>.</li>
+<li>A <strong>cash requirements forecast</strong> groups open vouchers by the run that must pay them, so treasury sees the tight weeks early.</li>
+<li>After every run, the AP sub-ledger must reconcile to account 2000.</li>
+<li>Call-back on bank changes, dual approval of payment files and positive pay stop most payment fraud.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="13.14">
+<h2 data-number="13.14" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">13.14</span> Try it yourself</h2>
+<ol type="1">
+<li>Compute the annualized return of “3/10 net 60” with <code>annualized_return</code>. Is it better or worse than 2/10 net 30? Why does a longer net period lower the return?</li>
+<li>Run <code>p2p.payment_proposal(D(2020, 5, 8), D(2020, 5, 14))</code>. Which vouchers appear? Compare the total with the bar for 8 May in
+<ol class="example" type="1">
+<li></li>
+</ol></li>
+<li>Start a fresh <code>new_cedar_valley()</code>, post the same purchases, and skip the review: let <code>payment_run</code> pay the 17 April proposal as it is. How much more cash leaves the bank that day?</li>
+<li>Change Sierra Paper’s <code>tax_id</code> with <code>update_supplier</code>, then try to pay its open voucher <code>VCH-20519</code> with <code>p2p.pay</code>. Read the error. Release the supplier as a different user and pay again. Which three fields put a supplier on hold?</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="13.15">
+<h2 data-number="13.15" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">13.15</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 40%">
+<col style="width: 60%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Payment</td>
+<td>The step that settles a voucher and sends cash to the supplier</td>
+</tr>
+<tr class="even">
+<td>Payment method</td>
+<td>How the cash travels: ACH, check, wire or card</td>
+</tr>
+<tr class="odd">
+<td>ACH</td>
+<td>The US Automated Clearing House: cheap electronic bank transfers in batches</td>
+</tr>
+<tr class="even">
+<td>Wire</td>
+<td>A same-day bank transfer that is final and hard to recall</td>
+</tr>
+<tr class="odd">
+<td>Payment terms</td>
+<td>The rule for when an invoice is due, like net 30 or 2/10 net 30</td>
+</tr>
+<tr class="even">
+<td>Discount window</td>
+<td>The days in which an early payment discount may be taken</td>
+</tr>
+<tr class="odd">
+<td>Annualized return</td>
+<td>A discount or gain expressed as a yearly interest rate</td>
+</tr>
+<tr class="even">
+<td>Payment run</td>
+<td>A batch job, often weekly, that pays all vouchers due</td>
+</tr>
+<tr class="odd">
+<td>Pay-through date</td>
+<td>The last due date a payment run covers</td>
+</tr>
+<tr class="even">
+<td>Payment proposal</td>
+<td>The list of vouchers a run plans to pay, reviewed before paying</td>
+</tr>
+<tr class="odd">
+<td>Partial payment</td>
+<td>A payment of less than the open amount; the voucher stays open</td>
+</tr>
+<tr class="even">
+<td>Supplier on hold</td>
+<td>A supplier that may not be paid until a second person releases it</td>
+</tr>
+<tr class="odd">
+<td>Cash requirements forecast</td>
+<td>Open vouchers grouped by the week they must be paid</td>
+</tr>
+<tr class="even">
+<td>Positive pay</td>
+<td>A bank service that pays only checks on the company’s issued list</td>
+</tr>
+<tr class="odd">
+<td>NACHA file</td>
+<td>The standard US file format for sending ACH payments to a bank</td>
+</tr>
+<tr class="even">
+<td>Business email compromise</td>
+<td>A fraud where a thief poses as a supplier by email, often to change bank details</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part2/ch12-three-way-match.html" class="pagination-link" aria-label="Three-way match and match exceptions">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part2/ch14-aging-accruals-statements.html" class="pagination-link" aria-label="Payables aging, accruals and statements">
+        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

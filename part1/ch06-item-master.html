@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>6&nbsp; The item master: UNSPSC, GTIN, GUDID and GMDN – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part2/ch07-suppliers.html" rel="next">
+<link href="../part1/ch05-data-model.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch06-item-master.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#three-gloves-that-were-one-glove" id="toc-three-gloves-that-were-one-glove" class="nav-link active" data-scroll-target="#three-gloves-that-were-one-glove"><span class="header-section-number">6.1</span> Three gloves that were one glove</a></li>
+  <li><a href="#what-is-an-item-master" id="toc-what-is-an-item-master" class="nav-link" data-scroll-target="#what-is-an-item-master"><span class="header-section-number">6.2</span> What is an item master?</a></li>
+  <li><a href="#unspsc-a-tree-of-all-products" id="toc-unspsc-a-tree-of-all-products" class="nav-link" data-scroll-target="#unspsc-a-tree-of-all-products"><span class="header-section-number">6.3</span> UNSPSC: a tree of all products</a></li>
+  <li><a href="#gtin-the-number-under-the-barcode" id="toc-gtin-the-number-under-the-barcode" class="nav-link" data-scroll-target="#gtin-the-number-under-the-barcode"><span class="header-section-number">6.4</span> GTIN: the number under the barcode</a>
+  <ul class="collapse">
+  <li><a href="#the-check-digit" id="toc-the-check-digit" class="nav-link" data-scroll-target="#the-check-digit"><span class="header-section-number">6.4.1</span> The check digit</a></li>
+  </ul></li>
+  <li><a href="#gudid-and-the-udi-an-id-card-for-each-medical-device" id="toc-gudid-and-the-udi-an-id-card-for-each-medical-device" class="nav-link" data-scroll-target="#gudid-and-the-udi-an-id-card-for-each-medical-device"><span class="header-section-number">6.5</span> GUDID and the UDI: an ID card for each medical device</a></li>
+  <li><a href="#gmdn-one-generic-name-for-each-kind-of-device" id="toc-gmdn-one-generic-name-for-each-kind-of-device" class="nav-link" data-scroll-target="#gmdn-one-generic-name-for-each-kind-of-device"><span class="header-section-number">6.6</span> GMDN: one generic name for each kind of device</a></li>
+  <li><a href="#bad-item-data-build-it-then-catch-it" id="toc-bad-item-data-build-it-then-catch-it" class="nav-link" data-scroll-target="#bad-item-data-build-it-then-catch-it"><span class="header-section-number">6.7</span> Bad item data: build it, then catch it</a>
+  <ul class="collapse">
+  <li><a href="#merging-duplicates-by-gtin" id="toc-merging-duplicates-by-gtin" class="nav-link" data-scroll-target="#merging-duplicates-by-gtin"><span class="header-section-number">6.7.1</span> Merging duplicates by GTIN</a></li>
+  </ul></li>
+  <li><a href="#essential-and-luxury-items" id="toc-essential-and-luxury-items" class="nav-link" data-scroll-target="#essential-and-luxury-items"><span class="header-section-number">6.8</span> Essential and luxury items</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">6.9</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">6.10</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">6.11</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part1/ch01-billion-dollar-toilet-paper.html">Part 1: The story and the process</a></li><li class="breadcrumb-item"><a href="../part1/ch06-item-master.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch06" class="quarto-section-identifier"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>What an item master is, and what each of its columns means.</li>
+<li>How UNSPSC sorts every product into a tree with four levels.</li>
+<li>What a barcode number (GTIN) is, and how its check digit catches typing mistakes.</li>
+<li>What GUDID, UDI and GMDN are, and which of our items are medical devices.</li>
+<li>How to find and fix bad item data with pandas, and why one item must have one number.</li>
+</ul>
+<section id="three-gloves-that-were-one-glove" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="three-gloves-that-were-one-glove"><span class="header-section-number">6.1</span> Three gloves that were one glove</h2>
+<p>Picture a hospital network like Cedar Valley Health in March 2020. The emergency department, the intensive care unit and the clinics all use the same box of nitrile exam gloves. It is the same glove from the same factory, with the same barcode on the box.</p>
+<p>But in the ERP, the glove has three item numbers:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Item number</th>
+<th>Description</th>
+<th>Who set it up</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ITM-20001</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+<td>Supply chain team</td>
+</tr>
+<tr class="even">
+<td>ITM-29001</td>
+<td>NITRILE GLV EXAM MED BX100</td>
+<td>A clinic, years ago</td>
+</tr>
+<tr class="odd">
+<td>ITM-29002</td>
+<td>Glove, exam, nitrile, M (ER)</td>
+<td>The emergency department</td>
+</tr>
+</tbody>
+</table>
+<p>Each storeroom orders under its own number. On a normal week, nobody notices. Then the first COVID wave arrives. Glove use goes up three or four times. The buyer looks at a report of the top items by demand. Each of the three glove numbers shows a small rise, so none of them reaches the top of the list. The real demand, the sum of all three, is hidden.</p>
+<p>The supplier sees the same problem from the other side. Three item numbers mean three small orders, not one large order. When the supplier has to choose which customers get the few boxes left, small orders often lose.</p>
+<p>Nothing was wrong with the ordering process. Purchase orders went out, goods came in, invoices were paid. The problem sat one level lower, in the <strong>item master</strong>: the list of everything the hospital buys. If the item master is wrong, every report built on it is wrong too.</p>
+<p>This chapter is about that list. We look at the columns of an item master. Then we look at four public standards that hospitals use to name and number what they buy: UNSPSC, GTIN, GUDID and GMDN. At the end we build a messy item master on purpose and write checks that find each problem, including our three gloves.</p>
+</section>
+<section id="what-is-an-item-master" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="what-is-an-item-master"><span class="header-section-number">6.2</span> What is an item master?</h2>
+<p>The <strong>item master</strong> is a table with one row for each thing a company buys or keeps in stock. Each row is an <strong>item</strong>. Every other procure to pay document points to it. A requisition line says “10 of item ITM-20001”. So does a purchase order line, a receipt line and an invoice line. Item details live in one place, so they stay the same everywhere.</p>
+<p>In <a href="ch05-data-model.html" class="quarto-xref"><span>Chapter 5</span></a> we drew the item table in the data model. Now we look inside it. Let us load the item master of Cedar Valley Health.</p>
+<div id="0fb4b22b" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p <span class="im">import</span> unspsc_levels, gtin_check_digit, is_valid_gtin</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> items_frame, unspsc_codes, weekly_usage_and_orders</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY, money_axis</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> items_frame()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(items), <span class="st">"items"</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>items[[<span class="st">"item_id"</span>, <span class="st">"description"</span>, <span class="st">"uom"</span>, <span class="st">"standard_cost"</span>, <span class="st">"stocked"</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>       <span class="st">"essential"</span>, <span class="st">"critical"</span>, <span class="st">"supplier_id"</span>, <span class="st">"account"</span>]].iloc[[<span class="dv">0</span>, <span class="dv">9</span>, <span class="dv">13</span>, <span class="dv">25</span>, <span class="dv">31</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>33 items</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">uom</th>
+<th data-quarto-table-cell-role="th">standard_cost</th>
+<th data-quarto-table-cell-role="th">stocked</th>
+<th data-quarto-table-cell-role="th">essential</th>
+<th data-quarto-table-cell-role="th">critical</th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">account</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-10001</td>
+<td>Toilet tissue, 2-ply, 96 rolls</td>
+<td>CS</td>
+<td>58.0</td>
+<td>True</td>
+<td>True</td>
+<td>False</td>
+<td>SUP-0101</td>
+<td></td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">9</td>
+<td>ITM-20001</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+<td>BX</td>
+<td>8.9</td>
+<td>True</td>
+<td>True</td>
+<td>False</td>
+<td>SUP-0105</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">13</td>
+<td>ITM-20005</td>
+<td>N95 respirators, 20</td>
+<td>BX</td>
+<td>24.0</td>
+<td>True</td>
+<td>True</td>
+<td>True</td>
+<td>SUP-0105</td>
+<td></td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">25</td>
+<td>ITM-50001</td>
+<td>Ventilator, intensive care</td>
+<td>EA</td>
+<td>28500.0</td>
+<td>False</td>
+<td>True</td>
+<td>True</td>
+<td>SUP-0108</td>
+<td>1500</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">31</td>
+<td>ITM-60002</td>
+<td>Heparin 5000 units/mL vials, 25</td>
+<td>BX</td>
+<td>74.0</td>
+<td>True</td>
+<td>True</td>
+<td>True</td>
+<td>SUP-0106</td>
+<td>1230</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its suppliers are not real. We generate the item master with Python so it looks like the supply list of a real hospital group: paper and cleaning goods, protective equipment, syringes and IV sets, respiratory supplies, a few pieces of equipment and a few drugs. The UNSPSC codes and titles are real, from the public code list. The GTINs are made up and use an internal-use prefix, so they never match a real product. Real item masters have the same columns, so everything you learn here works on real data too.</p>
+</div>
+</div>
+<p>Here is what each column means.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 47%">
+<col style="width: 52%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>item_id</code></td>
+<td>Our own item number, like <code>ITM-20001</code>. It never changes.</td>
+</tr>
+<tr class="even">
+<td><code>description</code></td>
+<td>A short name that people read on screens and reports.</td>
+</tr>
+<tr class="odd">
+<td><code>uom</code></td>
+<td><strong>Unit of measure</strong>: how we count the item. <code>EA</code> each, <code>BX</code> box, <code>CS</code> case, <code>BT</code> bottle.</td>
+</tr>
+<tr class="even">
+<td><code>standard_cost</code></td>
+<td>The price we expect to pay for one unit. We compare invoices with it.</td>
+</tr>
+<tr class="odd">
+<td><code>stocked</code></td>
+<td><code>True</code> if we keep it on a storeroom shelf. <code>False</code> if we buy it only when someone asks.</td>
+</tr>
+<tr class="even">
+<td><code>essential</code></td>
+<td><code>True</code> if the hospital needs it every day to keep patients and staff safe.</td>
+</tr>
+<tr class="odd">
+<td><code>critical</code></td>
+<td><code>True</code> if running out stops patient care, like ventilators or oxygen masks.</td>
+</tr>
+<tr class="even">
+<td><code>supplier_id</code></td>
+<td>The <strong>preferred supplier</strong>: the supplier we normally buy this item from.</td>
+</tr>
+<tr class="odd">
+<td><code>account</code></td>
+<td>The general ledger account to charge. Blank means “use the normal rule”.</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>account</code> column needs a short note. In book 1 we built a <strong>chart of accounts</strong>, the list of buckets that hold money in the general ledger. When we receive an item, the money must go to one of those buckets. The normal rule is simple. A stocked item goes to 1220 Inventory - Supplies, because it sits on a shelf until a nurse uses it. A non-stocked item goes straight to 6750 Supplies Expense. Equipment is different. A ventilator lasts many years, so it is an <strong>asset</strong>, something the hospital owns. That is why the five equipment items name account 1500 Medical Equipment. Medicines are stocked too, but hospitals keep them in their own inventory account, so the three pharmacy items name 1230 Inventory - Pharmacy.</p>
+<p>A second column, <code>expense_account</code>, says which expense account an item is charged to when a department uses it: 6750 for medical and surgical supplies, 6760 for medicines and 6770 for housekeeping and paper. We use it in chapter 8, when items leave the storeroom.</p>
+<p>Two columns we did not list are <code>unspsc</code> and <code>gtin</code>. They hold codes from public standards. They are the main topic of this chapter.</p>
+</section>
+<section id="unspsc-a-tree-of-all-products" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="unspsc-a-tree-of-all-products"><span class="header-section-number">6.3</span> UNSPSC: a tree of all products</h2>
+<p>Every company groups its items. One hospital says “PPE”, another says “Protective wear”, a third says “Infection control”. These are our own words, so we cannot compare our spend with another hospital or with a national report.</p>
+<p>The <strong>United Nations Standard Products and Services Code</strong> (UNSPSC) solves this. It is a free, public list of codes for products and services, owned by the United Nations Development Programme (UNDP). Every code has 8 digits, in four pairs. Each pair is one level of a tree.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Digits</th>
+<th>Level</th>
+<th>Example</th>
+<th>Title</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1-2</td>
+<td><strong>Segment</strong></td>
+<td>14000000</td>
+<td>Paper Materials and Products</td>
+</tr>
+<tr class="even">
+<td>3-4</td>
+<td><strong>Family</strong></td>
+<td>14110000</td>
+<td>Paper products</td>
+</tr>
+<tr class="odd">
+<td>5-6</td>
+<td><strong>Class</strong></td>
+<td>14111700</td>
+<td>Personal paper products</td>
+</tr>
+<tr class="even">
+<td>7-8</td>
+<td><strong>Commodity</strong></td>
+<td>14111704</td>
+<td>Toilet tissue</td>
+</tr>
+</tbody>
+</table>
+<p>A code for a higher level keeps its own digits and fills the rest with zeros. So the class of 14111704 is 14111700, and its segment is 14000000. The commodity is the most exact level. It is the code we put on an item.</p>
+<p>The function <code>unspsc_levels()</code> from <code>erp_p2p</code> does this split for us.</p>
+<div id="6623ab75" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>unspsc_levels(<span class="st">"14111704"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'segment': '14000000',
+ 'family': '14110000',
+ 'class': '14111700',
+ 'commodity': '14111704'}</code></pre>
+</div>
+</div>
+<p>The <code>erp_p2p</code> package also ships the real UNSPSC titles for every code our items use, at all four levels. The function <code>unspsc_codes()</code> returns them as a table with the columns <code>code</code>, <code>title</code> and <code>level</code>.</p>
+<div id="f3eed8a2" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>codes <span class="op">=</span> unspsc_codes()</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(codes), <span class="st">"codes"</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(codes[<span class="st">"level"</span>].value_counts().to_dict())</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>codes.head(<span class="dv">6</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>74 codes
+{'commodity': 32, 'class': 22, 'family': 14, 'segment': 6}</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="3">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">code</th>
+<th data-quarto-table-cell-role="th">title</th>
+<th data-quarto-table-cell-role="th">level</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>14000000</td>
+<td>Paper Materials and Products</td>
+<td>segment</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>14110000</td>
+<td>Paper products</td>
+<td>family</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>14111700</td>
+<td>Personal paper products</td>
+<td>class</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>14111701</td>
+<td>Facial tissues</td>
+<td>commodity</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>14111703</td>
+<td>Paper towels</td>
+<td>commodity</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>14111704</td>
+<td>Toilet tissue</td>
+<td>commodity</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The full public list has tens of thousands of codes. You can download it as a spreadsheet from the United Nations Global Marketplace at ungm.org. For this book we only need the small part that our items use, so the package keeps that part inside.</p>
+<p>Here is part of the tree for our items. We show only two branches: paper in segment 14 and gloves in segment 42.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  S14["14000000 Paper Materials and Products"] --&gt; F1411["14110000 Paper products"]
+  F1411 --&gt; C141117["14111700 Personal paper products"]
+  C141117 --&gt; K04["14111704 Toilet tissue"]
+  C141117 --&gt; K03["14111703 Paper towels"]
+  C141117 --&gt; K01["14111701 Facial tissues"]
+  S42["42000000 Medical Equipment and Accessories and Supplies"] --&gt; F4213["42130000 Medical apparel and textiles"]
+  F4213 --&gt; C421322["42132200 Medical gloves and accessories"]
+  C421322 --&gt; K203["42132203 Medical exam or non surgical procedure gloves"]
+  C421322 --&gt; K205["42132205 Surgical gloves"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Now let us put the four titles next to each item. We split each code with <code>unspsc_levels()</code>, then look up the title of each level in the code table. A Python dict from code to title makes the lookup easy.</p>
+<div id="5943a3f8" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>title <span class="op">=</span> <span class="bu">dict</span>(<span class="bu">zip</span>(codes[<span class="st">"code"</span>], codes[<span class="st">"title"</span>]))</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add_unspsc_titles(df):</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> df.copy()</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> level <span class="kw">in</span> [<span class="st">"segment"</span>, <span class="st">"family"</span>, <span class="st">"class"</span>, <span class="st">"commodity"</span>]:</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        level_code <span class="op">=</span> out[<span class="st">"unspsc"</span>].<span class="bu">map</span>(<span class="kw">lambda</span> c: unspsc_levels(c)[level])</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        out[level] <span class="op">=</span> level_code.<span class="bu">map</span>(title)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>tree <span class="op">=</span> add_unspsc_titles(items)</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>tree[[<span class="st">"item_id"</span>, <span class="st">"description"</span>, <span class="st">"segment"</span>, <span class="st">"family"</span>, <span class="st">"class"</span>, <span class="st">"commodity"</span>]].iloc[[<span class="dv">0</span>, <span class="dv">9</span>, <span class="dv">11</span>, <span class="dv">13</span>, <span class="dv">26</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">segment</th>
+<th data-quarto-table-cell-role="th">family</th>
+<th data-quarto-table-cell-role="th">class</th>
+<th data-quarto-table-cell-role="th">commodity</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-10001</td>
+<td>Toilet tissue, 2-ply, 96 rolls</td>
+<td>Paper Materials and Products</td>
+<td>Paper products</td>
+<td>Personal paper products</td>
+<td>Toilet tissue</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">9</td>
+<td>ITM-20001</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+<td>Medical Equipment and Accessories and Supplies</td>
+<td>Medical apparel and textiles</td>
+<td>Medical gloves and accessories</td>
+<td>Medical exam or non surgical procedure gloves</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">11</td>
+<td>ITM-20003</td>
+<td>Surgical gloves, sterile, size 7, 50 pairs</td>
+<td>Medical Equipment and Accessories and Supplies</td>
+<td>Medical apparel and textiles</td>
+<td>Medical gloves and accessories</td>
+<td>Surgical gloves</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">13</td>
+<td>ITM-20005</td>
+<td>N95 respirators, 20</td>
+<td>Defense and Law Enforcement and Security and S...</td>
+<td>Personal safety and protection</td>
+<td>Respiratory protection</td>
+<td>Respirators</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">26</td>
+<td>ITM-50002</td>
+<td>Ventilator, transport</td>
+<td>Medical Equipment and Accessories and Supplies</td>
+<td>Respiratory and anesthesia and resuscitation p...</td>
+<td>Positive mechanical pressure ventilators and a...</td>
+<td>Transport ventilators</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Look at row ITM-20005, the N95 respirator. Its segment is “Defense and Law Enforcement and Security and Safety Equipment and Supplies”, not the medical segment 42. UNSPSC files a respirator under personal safety, because factories and building sites use them too. Our own category says “PPE”. This is normal. UNSPSC answers “what kind of product is this?”. Our category answers “which team manages it?”. A good item master keeps both.</p>
+<p>With the segment on every row, we can count items and add up standard cost by segment.</p>
+<div id="cell-fig-unspsc-segments" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>by_segment <span class="op">=</span> (tree.groupby(<span class="st">"segment"</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>                  .agg(items<span class="op">=</span>(<span class="st">"item_id"</span>, <span class="st">"count"</span>), standard_cost<span class="op">=</span>(<span class="st">"standard_cost"</span>, <span class="st">"sum"</span>))</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>                  .sort_values(<span class="st">"items"</span>))</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>fig, (ax1, ax2) <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">4</span>), sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>ax1.barh(by_segment.index, by_segment[<span class="st">"items"</span>], color<span class="op">=</span>BLUE)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>ax1.set_title(<span class="st">"Number of items"</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>ax1.set_xlabel(<span class="st">"Items"</span>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>ax2.barh(by_segment.index, by_segment[<span class="st">"standard_cost"</span>], color<span class="op">=</span>TEAL)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>ax2.set_title(<span class="st">"Sum of standard cost"</span>)</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>ax2.set_xlabel(<span class="st">"Standard cost (USD)"</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>money_axis(ax2, axis<span class="op">=</span><span class="st">"x"</span>)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>ax1.set_yticks(<span class="bu">range</span>(<span class="bu">len</span>(by_segment)))</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>ax1.set_yticklabels([s[:<span class="dv">38</span>] <span class="cf">for</span> s <span class="kw">in</span> by_segment.index])</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-unspsc-segments" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-unspsc-segments-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch06-item-master_files/figure-html/fig-unspsc-segments-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-unspsc-segments-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.1: Items and total standard cost by UNSPSC segment. Segment 42 has most items and, because of the ventilators, almost all the cost.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Segment 42, medical equipment and supplies, has most of our items. Its total standard cost is large because two ventilators and an infusion pump sit in it. Remember that this is the sum of unit costs, not spend. A box of gloves costs $8.90, but the hospital buys thousands of boxes. In chapter 19 we will add up real spend by segment, and the picture will change.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="Why a public code helps in a shortage">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Why a public code helps in a shortage
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>In a shortage, governments and group buyers ask hospitals: “How many gloves and gowns do you use each week?” A hospital that coded its items with UNSPSC can answer with one filter on class 42132200. A hospital that only has its own categories must search descriptions by hand.</p>
+</div>
+</div>
+</section>
+<section id="gtin-the-number-under-the-barcode" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="gtin-the-number-under-the-barcode"><span class="header-section-number">6.4</span> GTIN: the number under the barcode</h2>
+<p>UNSPSC tells us the <em>kind</em> of product. It does not tell us <em>which</em> product. Two brands of exam gloves share the same UNSPSC code. For the exact product we need another number.</p>
+<p>A <strong>GTIN</strong> (Global Trade Item Number) is the number printed under a barcode. GS1, a global standards body, gives each manufacturer a block of numbers. The manufacturer gives one GTIN to each product and each pack size. A box of 100 gloves and a case of 10 boxes have different GTINs.</p>
+<p>GTINs come in four lengths.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Digits</th>
+<th>Where you see it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GTIN-8</td>
+<td>8</td>
+<td>Very small packs</td>
+</tr>
+<tr class="even">
+<td>GTIN-12</td>
+<td>12</td>
+<td>UPC barcodes in North America</td>
+</tr>
+<tr class="odd">
+<td>GTIN-13</td>
+<td>13</td>
+<td>EAN barcodes in most other countries</td>
+</tr>
+<tr class="even">
+<td>GTIN-14</td>
+<td>14</td>
+<td>Cases and cartons in a warehouse</td>
+</tr>
+</tbody>
+</table>
+<p>A database usually stores every GTIN as 14 digits. A shorter GTIN gets zeros on the left. This makes all GTINs the same length, so they are easy to compare. Our sample data does the same.</p>
+<section id="the-check-digit" class="level3" data-number="6.4.1">
+<h3 data-number="6.4.1" class="anchored" data-anchor-id="the-check-digit"><span class="header-section-number">6.4.1</span> The check digit</h3>
+<p>People type GTINs by hand when a barcode is torn. Scanners misread them too. So the last digit of every GTIN is a <strong>check digit</strong>. It is computed from the other digits. If one digit is wrong, the check digit almost always stops matching, and the system knows.</p>
+<p>Here is the rule. Take all digits except the last one. We call this the <strong>body</strong>. Start from the right end of the body. Multiply the first digit by 3, the next by 1, the next by 3, and so on. Add up the results. The check digit is the number you add to that sum to reach the next multiple of 10.</p>
+<p>In a formula, number the digits of the body from the right, starting at 1:</p>
+<p><span class="math display">\[
+S = \sum_{i=1}^{n} w_i \, d_i,
+\qquad
+w_i =
+\begin{cases}
+3 &amp; \text{if } i \text{ is odd} \\
+1 &amp; \text{if } i \text{ is even}
+\end{cases}
+\]</span></p>
+<p><span class="math display">\[
+c = (10 - S \bmod 10) \bmod 10
+\]</span></p>
+<ul>
+<li><span class="math inline">\(d_i\)</span> is the digit in position <span class="math inline">\(i\)</span> of the body, counted from the right.</li>
+<li><span class="math inline">\(n\)</span> is the number of digits in the body (13 for a GTIN-14).</li>
+<li><span class="math inline">\(w_i\)</span> is the weight of position <span class="math inline">\(i\)</span>: 3 for positions 1, 3, 5, and 1 for positions 2, 4, 6.</li>
+<li><span class="math inline">\(S\)</span> is the weighted sum of all digits.</li>
+<li><span class="math inline">\(S \bmod 10\)</span> is the remainder when we divide <span class="math inline">\(S\)</span> by 10, which is the last digit of <span class="math inline">\(S\)</span>.</li>
+<li><span class="math inline">\(c\)</span> is the check digit. The outer <span class="math inline">\(\bmod 10\)</span> turns a result of 10 into 0.</li>
+</ul>
+<p>Because the weights start from the right, the same rule works for all four lengths. Zeros added on the left do not change the sum.</p>
+<p>Let us compute it by hand for the exam glove, ITM-20001. Its GTIN is <code>02000000010106</code>. The body is the first 13 digits, and the check digit should be 6.</p>
+<div id="e74aa510" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>gtin <span class="op">=</span> items.loc[items[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-20001"</span>, <span class="st">"gtin"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>body, given <span class="op">=</span> gtin[:<span class="op">-</span><span class="dv">1</span>], <span class="bu">int</span>(gtin[<span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, ch <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">reversed</span>(body), start<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> <span class="dv">3</span> <span class="cf">if</span> i <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">1</span> <span class="cf">else</span> <span class="dv">1</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    rows.append({<span class="st">"position"</span>: i, <span class="st">"digit"</span>: <span class="bu">int</span>(ch), <span class="st">"weight"</span>: w, <span class="st">"product"</span>: <span class="bu">int</span>(ch) <span class="op">*</span> w})</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>steps <span class="op">=</span> pd.DataFrame(rows)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>S <span class="op">=</span> steps[<span class="st">"product"</span>].<span class="bu">sum</span>()</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>c <span class="op">=</span> (<span class="dv">10</span> <span class="op">-</span> S <span class="op">%</span> <span class="dv">10</span>) <span class="op">%</span> <span class="dv">10</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"GTIN </span><span class="sc">{</span>gtin<span class="sc">}</span><span class="ss">: S = </span><span class="sc">{</span>S<span class="sc">}</span><span class="ss">, check digit = </span><span class="sc">{</span>c<span class="sc">}</span><span class="ss">, printed digit = </span><span class="sc">{</span>given<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>steps[steps[<span class="st">"digit"</span>] <span class="op">&gt;</span> <span class="dv">0</span>]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>GTIN 02000000010106: S = 4, check digit = 6, printed digit = 6</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="6">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">position</th>
+<th data-quarto-table-cell-role="th">digit</th>
+<th data-quarto-table-cell-role="th">weight</th>
+<th data-quarto-table-cell-role="th">product</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">1</td>
+<td>2</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>4</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">11</td>
+<td>12</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Most digits of this sample number are zero, so only three positions add anything: 1 + 1 + 2 = 4. The next multiple of 10 is 10, so the check digit is 10 - 4 = 6. It matches the last digit of the GTIN.</p>
+<p>The <code>erp_p2p</code> package has the same rule in <code>gtin_check_digit()</code>, and <code>is_valid_gtin()</code> checks the length and the check digit of a whole GTIN.</p>
+<div id="ec6384d6" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(gtin_check_digit(body))</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(is_valid_gtin(gtin))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(is_valid_gtin(<span class="st">"02000000010107"</span>))   <span class="co"># last digit changed by one</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(items[<span class="st">"gtin"</span>].<span class="bu">map</span>(is_valid_gtin).<span class="bu">all</span>())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>6
+True
+False
+True</code></pre>
+</div>
+</div>
+<p>All 33 GTINs in our item master pass. The changed number fails.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Why our GTINs never match a real product">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Why our GTINs never match a real product
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Every sample GTIN starts with <code>02</code>. Drop the zero that pads it to 14 digits and you get a 13-digit number that starts with <code>2</code>. GS1 keeps numbers that start with <code>2</code> for <strong>restricted circulation</strong>: numbers used only inside one store, one company or one region, for example for goods weighed at the counter. No product in world trade carries such a number. So you can scan any real box in your kitchen, and it will never match Cedar Valley Health’s data.</p>
+</div>
+</div>
+</section>
+</section>
+<section id="gudid-and-the-udi-an-id-card-for-each-medical-device" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="gudid-and-the-udi-an-id-card-for-each-medical-device"><span class="header-section-number">6.5</span> GUDID and the UDI: an ID card for each medical device</h2>
+<p>Hospitals buy many <strong>medical devices</strong>. A medical device is a product used to diagnose or treat patients that is not a drug. Ventilators and infusion pumps are devices. So are syringes, IV sets, exam gloves and surgical masks.</p>
+<p>When a device has a fault, the manufacturer must find every hospital that has it, a process called a <strong>recall</strong>. For this, the United States Food and Drug Administration (FDA) requires most devices to carry a <strong>Unique Device Identifier</strong> (UDI) on the label and the package.</p>
+<p>A UDI has two parts:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 39%">
+<col style="width: 44%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>What it holds</th>
+<th>Does it change?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Device identifier</strong> (DI)</td>
+<td>Which model and pack size this is. Often a GTIN.</td>
+<td>No.&nbsp;Same for every unit of this model.</td>
+</tr>
+<tr class="even">
+<td><strong>Production identifier</strong> (PI)</td>
+<td>The lot or batch, the serial number, the expiry date, the date made.</td>
+<td>Yes. Different for each lot or unit.</td>
+</tr>
+</tbody>
+</table>
+<p>The DI is like an item number that the whole world shares. The PI tells you which batch a unit came from. In a recall, the manufacturer says “lots 4471 to 4480 are affected”. A hospital that recorded the PI on its receipts can find those units at once.</p>
+<p>The FDA keeps the DIs in the <strong>Global Unique Device Identification Database</strong> (GUDID). The manufacturer sends one record for each DI: brand name, company, model, size, whether it contains latex, whether it is sterile, and more. The public can search GUDID through AccessGUDID, a site run by the National Library of Medicine at accessgudid.nlm.nih.gov. The site also offers the full database as large text files. The first edition of this book downloaded those files. Here we only need the idea, so we do not download anything.</p>
+<p>Many devices use GS1 barcodes for the UDI. Then each part has a short code in brackets, called an <strong>application identifier</strong>: <code>(01)</code> for the GTIN, <code>(17)</code> for the expiry date as YYMMDD, <code>(11)</code> for the date made, <code>(10)</code> for the lot and <code>(21)</code> for the serial number. Here is a made-up UDI for one of our intensive care ventilators, and a small function that splits it.</p>
+<div id="57893d41" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> parse_udi(udi):</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    names <span class="op">=</span> {<span class="st">"01"</span>: <span class="st">"di_gtin"</span>, <span class="st">"17"</span>: <span class="st">"expiry"</span>, <span class="st">"10"</span>: <span class="st">"lot"</span>, <span class="st">"21"</span>: <span class="st">"serial"</span>, <span class="st">"11"</span>: <span class="st">"made"</span>}</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> re.findall(<span class="vs">r"\((\d\d)\)([^(]+)"</span>, udi)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {names.get(ai, ai): value <span class="cf">for</span> ai, value <span class="kw">in</span> parts}</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>vent_gtin <span class="op">=</span> items.loc[items[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-50001"</span>, <span class="st">"gtin"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>udi <span class="op">=</span> <span class="ss">f"(01)</span><span class="sc">{</span>vent_gtin<span class="sc">}</span><span class="ss">(11)240115(21)SN-000128"</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(udi)</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>parse_udi(udi)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>(01)02000000010267(11)240115(21)SN-000128</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="8">
+<pre><code>{'di_gtin': '02000000010267', 'made': '240115', 'serial': 'SN-000128'}</code></pre>
+</div>
+</div>
+<p>Which of our 33 items are medical devices? A first guess is “everything in UNSPSC segment 42, plus the N95 respirator”. That guess is close but not exact. The IV bag of saline sits in segment 42, but the saline inside is a drug. Drugs have their own number, the National Drug Code, not a UDI. So we take it out.</p>
+<div id="51240064" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>seg <span class="op">=</span> items[<span class="st">"unspsc"</span>].<span class="bu">str</span>[:<span class="dv">2</span>]</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> (seg <span class="op">==</span> <span class="st">"42"</span>) <span class="op">|</span> (items[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-20005"</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>device <span class="op">&amp;=</span> items[<span class="st">"item_id"</span>] <span class="op">!=</span> <span class="st">"ITM-30004"</span>          <span class="co"># saline is a drug</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>items[<span class="st">"is_device"</span>] <span class="op">=</span> device</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>items.groupby(<span class="st">"category"</span>)[<span class="st">"is_device"</span>].agg([<span class="st">"sum"</span>, <span class="st">"count"</span>]).rename(</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    columns<span class="op">=</span>{<span class="st">"sum"</span>: <span class="st">"devices"</span>, <span class="st">"count"</span>: <span class="st">"items"</span>})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="9">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">devices</th>
+<th data-quarto-table-cell-role="th">items</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">category</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Cleaning and Disinfecting</td>
+<td>0</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Equipment</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Medical-Surgical</td>
+<td>5</td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">PPE</td>
+<td>8</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Paper and Janitorial</td>
+<td>0</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Pharmacy</td>
+<td>0</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Respiratory</td>
+<td>2</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>All equipment, respiratory and PPE items are devices, and five of the six medical-surgical items. Paper, cleaning goods and pharmacy items are not. In a real ERP, the safer test is to look up each item’s GTIN in GUDID. If the manufacturer has a GUDID record for it, it is a device.</p>
+</section>
+<section id="gmdn-one-generic-name-for-each-kind-of-device" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="gmdn-one-generic-name-for-each-kind-of-device"><span class="header-section-number">6.6</span> GMDN: one generic name for each kind of device</h2>
+<p>Brand names are a problem for reports. One maker calls its pump “FlowMax 3”, another calls its pump “InfuSure”. Both are general use infusion pumps.</p>
+<p>The <strong>Global Medical Device Nomenclature</strong> (GMDN) gives every kind of device a generic name, a definition and a five-digit code. It also puts the names in groups, so you can ask for “all infusion pumps” or “all examination gloves”. The GMDN Agency, a non-profit organization, keeps the list. Each GUDID record carries the GMDN name of its device.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 17%">
+<col style="width: 37%">
+<col style="width: 44%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Question it answers</th>
+<th>Example level of detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>UNSPSC</td>
+<td>What kind of product is it, for buying and spend?</td>
+<td>Exam gloves, any brand</td>
+</tr>
+<tr class="even">
+<td>GMDN</td>
+<td>What kind of medical device is it, for clinical use?</td>
+<td>Nitrile exam glove, powder-free, any brand</td>
+</tr>
+<tr class="odd">
+<td>GTIN / DI</td>
+<td>Which exact product and pack size?</td>
+<td>One maker’s box of 100, size M</td>
+</tr>
+<tr class="even">
+<td>PI</td>
+<td>Which batch or unit?</td>
+<td>Lot 4471, expires June 2027</td>
+</tr>
+</tbody>
+</table>
+<p>You need an account with the GMDN Agency to use the full list, so we do not load it in this book. When you look up a device in AccessGUDID, you see its GMDN name there, which is enough for most work.</p>
+</section>
+<section id="bad-item-data-build-it-then-catch-it" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="bad-item-data-build-it-then-catch-it"><span class="header-section-number">6.7</span> Bad item data: build it, then catch it</h2>
+<p>Our sample item master is clean. Real ones are not. Item masters grow for twenty years. Many people add items, under time pressure, with no checks. Let us make a messy copy with four common problems:</p>
+<ol type="1">
+<li>The glove from our story, added twice more under new item numbers, with different descriptions but the same GTIN.</li>
+<li>A UNSPSC code with only 7 digits, because a spreadsheet dropped a digit.</li>
+<li>A GTIN with a wrong check digit, from a typing mistake.</li>
+<li>A missing unit of measure.</li>
+</ol>
+<div id="668ad1e8" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>messy <span class="op">=</span> items_frame()</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>glove <span class="op">=</span> messy[messy[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-20001"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>dupes <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    {<span class="op">**</span>glove, <span class="st">"item_id"</span>: <span class="st">"ITM-29001"</span>, <span class="st">"description"</span>: <span class="st">"NITRILE GLV EXAM MED BX100"</span>},</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    {<span class="op">**</span>glove, <span class="st">"item_id"</span>: <span class="st">"ITM-29002"</span>, <span class="st">"description"</span>: <span class="st">"Glove, exam, nitrile, M (ER)"</span>},</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>messy <span class="op">=</span> pd.concat([messy, dupes], ignore_index<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>messy.loc[messy[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-10004"</span>, <span class="st">"unspsc"</span>] <span class="op">=</span> <span class="st">"4712170"</span>         <span class="co"># 7 digits</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>messy.loc[messy[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-30005"</span>, <span class="st">"gtin"</span>] <span class="op">=</span> <span class="st">"02000000010220"</span>    <span class="co"># last digit 9 -&gt; 0</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>messy.loc[messy[<span class="st">"item_id"</span>] <span class="op">==</span> <span class="st">"ITM-40001"</span>, <span class="st">"uom"</span>] <span class="op">=</span> <span class="va">None</span>                 <span class="co"># no unit</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(messy), <span class="st">"rows"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>35 rows</code></pre>
+</div>
+</div>
+<p>Notice that we cannot even build an <code>Item</code> object from the bad UNSPSC code. The <code>Item</code> class calls <code>unspsc_levels()</code> when it is created, and that function raises an error for a code that does not have 8 digits. That is good design: the package refuses bad data at the door. But a loaded spreadsheet or an old database table has no such door, so we need checks that run on a whole table.</p>
+<p>Each check returns the rows that fail it, with a short reason. We put all the results into one <strong>exception report</strong>: a list of problems for a person to fix.</p>
+<div id="b242d35f" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>VALID_UOM <span class="op">=</span> {<span class="st">"EA"</span>, <span class="st">"BX"</span>, <span class="st">"CS"</span>, <span class="st">"BT"</span>, <span class="st">"PK"</span>}</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>known_codes <span class="op">=</span> <span class="bu">set</span>(codes[<span class="st">"code"</span>])</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check_item_master(df):</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    checks <span class="op">=</span> {</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">"UNSPSC is not 8 digits"</span>: <span class="op">~</span>df[<span class="st">"unspsc"</span>].<span class="bu">str</span>.fullmatch(<span class="vs">r"\d</span><span class="sc">{8}</span><span class="vs">"</span>),</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"UNSPSC not in code list"</span>: <span class="op">~</span>df[<span class="st">"unspsc"</span>].isin(known_codes),</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"GTIN check digit is wrong"</span>: <span class="op">~</span>df[<span class="st">"gtin"</span>].<span class="bu">map</span>(is_valid_gtin),</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"unit of measure missing or unknown"</span>: <span class="op">~</span>df[<span class="st">"uom"</span>].isin(VALID_UOM),</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"GTIN used by another item"</span>: df[<span class="st">"gtin"</span>].duplicated(keep<span class="op">=</span><span class="va">False</span>),</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    found <span class="op">=</span> [df.loc[bad, [<span class="st">"item_id"</span>, <span class="st">"description"</span>]].assign(problem<span class="op">=</span>reason)</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>             <span class="cf">for</span> reason, bad <span class="kw">in</span> checks.items()]</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.concat(found, ignore_index<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>issues <span class="op">=</span> check_item_master(messy)</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>issues</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">description</th>
+<th data-quarto-table-cell-role="th">problem</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>ITM-10004</td>
+<td>Trash bags, 40 gallon, 250 count</td>
+<td>UNSPSC is not 8 digits</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>ITM-10004</td>
+<td>Trash bags, 40 gallon, 250 count</td>
+<td>UNSPSC not in code list</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>ITM-30005</td>
+<td>Alcohol prep pads, 200</td>
+<td>GTIN check digit is wrong</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>ITM-40001</td>
+<td>Oxygen masks, adult, 50</td>
+<td>unit of measure missing or unknown</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>ITM-20001</td>
+<td>Exam gloves, nitrile, medium, 100</td>
+<td>GTIN used by another item</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>ITM-29001</td>
+<td>NITRILE GLV EXAM MED BX100</td>
+<td>GTIN used by another item</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>ITM-29002</td>
+<td>Glove, exam, nitrile, M (ER)</td>
+<td>GTIN used by another item</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Every problem we planted shows up. The 7-digit code fails two checks: it has the wrong length, and it is not in the code list. The glove shows three times, once for each item number that shares the GTIN. On our clean item master the same function finds nothing:</p>
+<div id="68662a52" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(check_item_master(items_frame()))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="12">
+<pre><code>0</code></pre>
+</div>
+</div>
+<section id="merging-duplicates-by-gtin" class="level3" data-number="6.7.1">
+<h3 data-number="6.7.1" class="anchored" data-anchor-id="merging-duplicates-by-gtin"><span class="header-section-number">6.7.1</span> Merging duplicates by GTIN</h3>
+<p>Three of the problems need a person to look up the right value. The duplicate gloves we can fix with code, because the GTIN tells us they are the same product.</p>
+<p>The usual way is to pick one <strong>surviving item</strong>, keep it, and turn the others into pointers to it. We keep the lowest item number as the survivor, because it is usually the oldest and has the longest history. We do not delete the other numbers. Old purchase orders and receipts still point to them. Instead we build a <strong>cross-reference</strong>: a small table from each old number to the surviving number.</p>
+<div id="afd96179" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>messy[<span class="st">"survivor"</span>] <span class="op">=</span> messy.groupby(<span class="st">"gtin"</span>)[<span class="st">"item_id"</span>].transform(<span class="st">"min"</span>)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>xref <span class="op">=</span> messy.loc[messy[<span class="st">"item_id"</span>] <span class="op">!=</span> messy[<span class="st">"survivor"</span>], [<span class="st">"item_id"</span>, <span class="st">"survivor"</span>, <span class="st">"description"</span>]]</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>xref</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">item_id</th>
+<th data-quarto-table-cell-role="th">survivor</th>
+<th data-quarto-table-cell-role="th">description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">33</td>
+<td>ITM-29001</td>
+<td>ITM-20001</td>
+<td>NITRILE GLV EXAM MED BX100</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">34</td>
+<td>ITM-29002</td>
+<td>ITM-20001</td>
+<td>Glove, exam, nitrile, M (ER)</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Now we can see why this matters. We take the weekly glove use for spring 2020 from the sample data. Then we split it across the three item numbers, the way three storerooms would have ordered. Each number alone looks modest. Mapped to the survivor, the real surge appears.</p>
+<div id="cell-fig-glove-merge" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>usage <span class="op">=</span> weekly_usage_and_orders(<span class="st">"ITM-20001"</span>, base_per_week<span class="op">=</span><span class="dv">900</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>usage <span class="op">=</span> usage[(usage[<span class="st">"week"</span>] <span class="op">&gt;=</span> <span class="st">"2020-01-06"</span>) <span class="op">&amp;</span> (usage[<span class="st">"week"</span>] <span class="op">&lt;=</span> <span class="st">"2020-06-29"</span>)]</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>shares <span class="op">=</span> {<span class="st">"ITM-20001"</span>: <span class="fl">0.40</span>, <span class="st">"ITM-29001"</span>: <span class="fl">0.25</span>, <span class="st">"ITM-29002"</span>: <span class="fl">0.35</span>}</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>split <span class="op">=</span> pd.concat([usage.assign(item_id<span class="op">=</span>k, used<span class="op">=</span>(usage[<span class="st">"used"</span>] <span class="op">*</span> s).<span class="bu">round</span>())</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>                   <span class="cf">for</span> k, s <span class="kw">in</span> shares.items()])</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>split[<span class="st">"survivor"</span>] <span class="op">=</span> split[<span class="st">"item_id"</span>].<span class="bu">map</span>(messy.set_index(<span class="st">"item_id"</span>)[<span class="st">"survivor"</span>])</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>merged <span class="op">=</span> split.groupby(<span class="st">"week"</span>)[<span class="st">"used"</span>].<span class="bu">sum</span>()</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots()</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (k, g), color <span class="kw">in</span> <span class="bu">zip</span>(split.groupby(<span class="st">"item_id"</span>), [BLUE, TEAL, AMBER]):</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>    ax.plot(g[<span class="st">"week"</span>], g[<span class="st">"used"</span>], color<span class="op">=</span>color, label<span class="op">=</span>k)</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>ax.plot(merged.index, merged.values, color<span class="op">=</span>NAVY, linewidth<span class="op">=</span><span class="fl">2.5</span>, label<span class="op">=</span><span class="st">"Merged by GTIN"</span>)</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Exam glove use, spring 2020"</span>)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Boxes used per week"</span>)</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>ax.legend()</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-glove-merge" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-glove-merge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch06-item-master_files/figure-html/fig-glove-merge-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-glove-merge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.2: Weekly use of one exam glove, recorded under three item numbers. Each number alone hides the surge. Merged by GTIN, the real demand is clear.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The three thin lines stay low. The thick line, the sum, climbs to about four times its January level. This is the number the buyer needed to see in March, and the number the supplier needed in one order.</p>
+<p>After the merge, we stop new orders on the old numbers. In a large ERP you set the old item to <strong>inactive</strong> and keep the cross-reference so reports can roll its history up to the survivor. Our <code>Item</code> class has an <code>active</code> flag for this.</p>
+<div class="callout callout-style-default callout-warning callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Merging by description.</strong> “NITRILE GLV EXAM MED” and “Exam gloves, nitrile, medium” look different to a computer. Use the GTIN when you have it. Text matching is a last resort, and a person must review it.</li>
+<li><strong>Merging different pack sizes.</strong> A box of 100 and a case of 1,000 have different GTINs for a reason. They are not duplicates. Convert units first if you want to add them up.</li>
+<li><strong>Deleting old item numbers.</strong> Old documents point to them. Mark them inactive and keep a cross-reference.</li>
+<li><strong>Storing GTINs and UNSPSC codes as numbers.</strong> A spreadsheet drops the leading zero, and <code>02000000010106</code> becomes <code>2000000010106</code>. Always read them as text, for example with <code>dtype=str</code> in pandas.</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section id="essential-and-luxury-items" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="essential-and-luxury-items"><span class="header-section-number">6.8</span> Essential and luxury items</h2>
+<p>The first edition of this book had a small file called <code>itemmaster.csv</code>. It listed household items like toilet paper, buckets and mops. Each row had a category and two flags: <strong>essential</strong> and <strong>luxury</strong>. The idea was simple. In a crisis, not every item matters equally. A buyer with little time and little money should look at essentials first.</p>
+<p>Our item master keeps that idea with two flags. <code>essential</code> means the hospital needs the item every day. <code>critical</code> is stronger: running out stops patient care. Every critical item is also essential. Let us count them by category.</p>
+<div id="b954b461" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>flags <span class="op">=</span> (items.groupby(<span class="st">"category"</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>              .agg(items<span class="op">=</span>(<span class="st">"item_id"</span>, <span class="st">"count"</span>),</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>                   essential<span class="op">=</span>(<span class="st">"essential"</span>, <span class="st">"sum"</span>),</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>                   critical<span class="op">=</span>(<span class="st">"critical"</span>, <span class="st">"sum"</span>))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>              .sort_values(<span class="st">"items"</span>, ascending<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>flags.loc[<span class="st">"Total"</span>] <span class="op">=</span> flags.<span class="bu">sum</span>()</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>flags</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="15">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">items</th>
+<th data-quarto-table-cell-role="th">essential</th>
+<th data-quarto-table-cell-role="th">critical</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">category</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">PPE</td>
+<td>8</td>
+<td>7</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Medical-Surgical</td>
+<td>6</td>
+<td>6</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Cleaning and Disinfecting</td>
+<td>5</td>
+<td>5</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Equipment</td>
+<td>5</td>
+<td>3</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Paper and Janitorial</td>
+<td>4</td>
+<td>3</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Pharmacy</td>
+<td>3</td>
+<td>3</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Respiratory</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Total</td>
+<td>33</td>
+<td>29</td>
+<td>12</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-essential-critical" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> flags.drop(<span class="st">"Total"</span>)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>other <span class="op">=</span> f[<span class="st">"items"</span>] <span class="op">-</span> f[<span class="st">"essential"</span>]</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>ess_only <span class="op">=</span> f[<span class="st">"essential"</span>] <span class="op">-</span> f[<span class="st">"critical"</span>]</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots()</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>ax.barh(f.index, f[<span class="st">"critical"</span>], color<span class="op">=</span>RED, label<span class="op">=</span><span class="st">"Critical"</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>ax.barh(f.index, ess_only, left<span class="op">=</span>f[<span class="st">"critical"</span>], color<span class="op">=</span>BLUE, label<span class="op">=</span><span class="st">"Essential, not critical"</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>ax.barh(f.index, other, left<span class="op">=</span>f[<span class="st">"essential"</span>], color<span class="op">=</span>GREY, label<span class="op">=</span><span class="st">"Other"</span>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Essential and critical items by category"</span>)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Number of items"</span>)</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>ax.invert_yaxis()</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-essential-critical" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-essential-critical-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch06-item-master_files/figure-html/fig-essential-critical-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-essential-critical-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.3: Items by category, split into critical, essential but not critical, and other items.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Most of our items are essential. That is normal for a hospital: it does not buy many luxuries. The critical items are the short list that a supply chain team should watch every day in a surge: masks, N95s, isolation gowns, IV supplies, oxygen masks, ventilator filters, ventilators, infusion pumps and two drugs. In chapter 15 we give these items par levels, and in chapter 23 we try to predict their surges.</p>
+<p>Toilet paper is essential but not critical. A hospital can run for a day without it. Yet in March 2020 it was the item people fought over in shops. Its UNSPSC code and its flags did not change. What changed was how people ordered it. We will see that in the data in later chapters.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>In SAP the item master is called the <strong>material master</strong>. Oracle and PeopleSoft call it the item master. Large ERPs split it into many screens: purchasing data, storeroom data, costing data, one set for each hospital. The columns in this chapter appear in all of them under slightly different names. Many hospital groups also pay a data service to clean their item master and fill in UNSPSC, GTIN and GMDN fields, because one clean item master is worth more than any report built on a messy one.</p>
+</div>
+</div>
+</section>
+<section id="summary" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="summary"><span class="header-section-number">6.9</span> Summary</h2>
+<ul>
+<li>The <strong>item master</strong> has one row per item. Every requisition, purchase order, receipt and invoice line points to it.</li>
+<li>Its main columns are item number, description, unit of measure, standard cost, stocked, essential, critical, preferred supplier and account.</li>
+<li><strong>UNSPSC</strong> is a public 8-digit code with four levels: segment, family, class and commodity. <code>unspsc_levels()</code> splits a code, and <code>unspsc_codes()</code> gives the real titles.</li>
+<li>A <strong>GTIN</strong> is the number under a barcode, with 8, 12, 13 or 14 digits. Its last digit is a check digit: weights 3 and 1 from the right, then <span class="math inline">\(c = (10 - S \bmod 10) \bmod 10\)</span>.</li>
+<li>A <strong>UDI</strong> identifies a medical device: a device identifier (often a GTIN) plus a production identifier (lot, serial, expiry). The FDA keeps device identifiers in <strong>GUDID</strong>.</li>
+<li><strong>GMDN</strong> gives each kind of device a generic name and group.</li>
+<li>Bad item data hides demand. Simple pandas checks find bad codes, wrong check digits, missing units and duplicate GTINs. Merge duplicates to one surviving item and keep a cross-reference.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="6.10">
+<h2 data-number="6.10" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">6.10</span> Try it yourself</h2>
+<ol type="1">
+<li>Use <code>unspsc_levels()</code> and <code>unspsc_codes()</code> to print the full path, from segment to commodity, for the heparin item ITM-60002.</li>
+<li>Write a function <code>make_gtin(body)</code> that adds the right check digit to a 13-digit body. Test it on every GTIN in <code>items_frame()</code>.</li>
+<li>Change one digit in the middle of a sample GTIN. Does <code>is_valid_gtin()</code> catch it? Now swap two neighbouring digits in the body instead. Does it still catch it? Try a few swaps and explain what you see.</li>
+<li>Add a fifth check to <code>check_item_master()</code>: “standard cost is zero or negative”. Plant one bad row in the messy copy and make sure your check finds it.</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="6.11">
+<h2 data-number="6.11" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">6.11</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 40%">
+<col style="width: 60%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Item master</td>
+<td>The table with one row for each item a company buys or stocks</td>
+</tr>
+<tr class="even">
+<td>Unit of measure (UOM)</td>
+<td>How an item is counted: each, box, case, bottle</td>
+</tr>
+<tr class="odd">
+<td>Standard cost</td>
+<td>The expected price of one unit of an item</td>
+</tr>
+<tr class="even">
+<td>Preferred supplier</td>
+<td>The supplier we normally buy an item from</td>
+</tr>
+<tr class="odd">
+<td>UNSPSC</td>
+<td>Public 8-digit product code with four levels</td>
+</tr>
+<tr class="even">
+<td>Segment, family, class, commodity</td>
+<td>The four levels of UNSPSC, from broadest to most exact</td>
+</tr>
+<tr class="odd">
+<td>GTIN</td>
+<td>Global Trade Item Number, the number under a barcode</td>
+</tr>
+<tr class="even">
+<td>Check digit</td>
+<td>The last digit of a GTIN, computed from the others to catch mistakes</td>
+</tr>
+<tr class="odd">
+<td>Restricted circulation number</td>
+<td>A GTIN for use inside one store, company or region only</td>
+</tr>
+<tr class="even">
+<td>Medical device</td>
+<td>A product used to diagnose or treat patients that is not a drug</td>
+</tr>
+<tr class="odd">
+<td>UDI</td>
+<td>Unique Device Identifier: device identifier plus production identifier</td>
+</tr>
+<tr class="even">
+<td>Device identifier (DI)</td>
+<td>The fixed part of a UDI, naming the model and pack size</td>
+</tr>
+<tr class="odd">
+<td>Production identifier (PI)</td>
+<td>The changing part of a UDI: lot, serial number, expiry</td>
+</tr>
+<tr class="even">
+<td>GUDID</td>
+<td>The FDA’s database of device identifiers</td>
+</tr>
+<tr class="odd">
+<td>GMDN</td>
+<td>Generic names and groups for medical devices</td>
+</tr>
+<tr class="even">
+<td>Exception report</td>
+<td>A list of problems in data for a person to fix</td>
+</tr>
+<tr class="odd">
+<td>Surviving item</td>
+<td>The one item number we keep when we merge duplicates</td>
+</tr>
+<tr class="even">
+<td>Cross-reference</td>
+<td>A table from old item numbers to the surviving item</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part1/ch05-data-model.html" class="pagination-link" aria-label="The procure to pay data model">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part2/ch07-suppliers.html" class="pagination-link" aria-label="Suppliers">
+        <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,2253 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>7&nbsp; Suppliers – Procure to Pay from Scratch</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../part2/ch08-requisitions-msr-approvals.html" rel="next">
+<link href="../part1/ch06-item-master.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7542c3b3bfb46e5d3b7604853742ac02.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-3c9056c517c4797fee26dff0750767ba.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html">Part 2: Buying and paying</a></li><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Procure to Pay from Scratch</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/AmitXShukla/P2P" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 1: The story and the process</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch01-billion-dollar-toilet-paper.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">The billion dollar toilet paper</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch02-first-graph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">How did we get here: a first graph</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch03-procure-to-pay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">What is procure to pay</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch04-setting-up.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Setting up Python and the two packages</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch05-data-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The procure to pay data model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part1/ch06-item-master.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 2: Buying and paying</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch07-suppliers.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch08-requisitions-msr-approvals.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch09-purchase-orders.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Purchase orders</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch10-receipts-grir.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Goods receipts and GR/IR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch11-supplier-invoices.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Supplier invoices (vouchers)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch12-three-way-match.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Three-way match and match exceptions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch13-payments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Payments and payment runs</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part2/ch14-aging-accruals-statements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Payables aging, accruals and statements</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 3: Inventory and supply</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch15-inventory-par-carts.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Inventory, par levels and doctor carts</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch16-auto-replenishment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Auto-replenishment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part3/ch17-pandemic-sample-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Sample data for the pandemic years</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 4: Analytics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch18-postgres-sixteen-questions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Postgres and sixteen business questions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch19-spend-analytics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Spend analytics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch20-delays-backlogs-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Delays, backlogs and the procurement pipeline</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch21-networks-neo4j.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Supplier and item networks in Neo4j</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part4/ch22-buyer-dashboards.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Dashboards for buyers</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part 5: Machine learning for procure to pay</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch23-predicting-item-surges.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Predicting item surges</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch24-items-bought-together.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Items bought together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch25-predicting-late-deliveries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Predicting late deliveries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch26-forecasting-requests-by-region.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Forecasting material requests by region</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch27-predicting-lead-times.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Predicting lead times</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch28-forecasting-expenses-budget.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Forecasting expenses and budget variance</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch29-duplicate-invoices-ocr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Duplicate invoices and invoice OCR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../part5/ch30-rest-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">A REST API for procure to pay</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendix-julia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">The same module in Julia</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#spring-2020-the-inbox-fills-up" id="toc-spring-2020-the-inbox-fills-up" class="nav-link active" data-scroll-target="#spring-2020-the-inbox-fills-up"><span class="header-section-number">7.1</span> Spring 2020: the inbox fills up</a></li>
+  <li><a href="#the-supplier-master" id="toc-the-supplier-master" class="nav-link" data-scroll-target="#the-supplier-master"><span class="header-section-number">7.2</span> The supplier master</a></li>
+  <li><a href="#onboarding-how-a-company-becomes-a-supplier" id="toc-onboarding-how-a-company-becomes-a-supplier" class="nav-link" data-scroll-target="#onboarding-how-a-company-becomes-a-supplier"><span class="header-section-number">7.3</span> Onboarding: how a company becomes a supplier</a></li>
+  <li><a href="#supplier-status" id="toc-supplier-status" class="nav-link" data-scroll-target="#supplier-status"><span class="header-section-number">7.4</span> Supplier status</a></li>
+  <li><a href="#preferred-supplier-per-item" id="toc-preferred-supplier-per-item" class="nav-link" data-scroll-target="#preferred-supplier-per-item"><span class="header-section-number">7.5</span> Preferred supplier per item</a></li>
+  <li><a href="#single-source-risk" id="toc-single-source-risk" class="nav-link" data-scroll-target="#single-source-risk"><span class="header-section-number">7.6</span> Single-source risk</a></li>
+  <li><a href="#payment-terms" id="toc-payment-terms" class="nav-link" data-scroll-target="#payment-terms"><span class="header-section-number">7.7</span> Payment terms</a></li>
+  <li><a href="#supplier-change-control" id="toc-supplier-change-control" class="nav-link" data-scroll-target="#supplier-change-control"><span class="header-section-number">7.8</span> Supplier change control</a>
+  <ul class="collapse">
+  <li><a href="#call-back-verification" id="toc-call-back-verification" class="nav-link" data-scroll-target="#call-back-verification"><span class="header-section-number">7.8.1</span> Call-back verification</a></li>
+  </ul></li>
+  <li><a href="#duplicate-suppliers" id="toc-duplicate-suppliers" class="nav-link" data-scroll-target="#duplicate-suppliers"><span class="header-section-number">7.9</span> Duplicate suppliers</a>
+  <ul class="collapse">
+  <li><a href="#check-1-the-same-tax-id" id="toc-check-1-the-same-tax-id" class="nav-link" data-scroll-target="#check-1-the-same-tax-id"><span class="header-section-number">7.9.1</span> Check 1: the same tax id</a></li>
+  <li><a href="#check-2-names-that-look-alike" id="toc-check-2-names-that-look-alike" class="nav-link" data-scroll-target="#check-2-names-that-look-alike"><span class="header-section-number">7.9.2</span> Check 2: names that look alike</a></li>
+  </ul></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">7.10</span> Summary</a></li>
+  <li><a href="#try-it-yourself" id="toc-try-it-yourself" class="nav-link" data-scroll-target="#try-it-yourself"><span class="header-section-number">7.11</span> Try it yourself</a></li>
+  <li><a href="#words-to-remember" id="toc-words-to-remember" class="nav-link" data-scroll-target="#words-to-remember"><span class="header-section-number">7.12</span> Words to remember</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html">Part 2: Buying and paying</a></li><li class="breadcrumb-item"><a href="../part2/ch07-suppliers.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ch07" class="quarto-section-identifier"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Suppliers</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>In this chapter</strong></p>
+<ul>
+<li>What the supplier master is, and what each of its fields means.</li>
+<li>How a hospital onboards and vets a new supplier, and what the approved supplier list is.</li>
+<li>How to measure single-source risk and share of spend by supplier.</li>
+<li>What payment terms like “2/10 net 30” mean, and the real cost of not taking an early payment discount.</li>
+<li>How supplier change control and call-back checks stop payments from going to the wrong bank, and how to find duplicate suppliers.</li>
+</ul>
+<section id="spring-2020-the-inbox-fills-up" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="spring-2020-the-inbox-fills-up"><span class="header-section-number">7.1</span> Spring 2020: the inbox fills up</h2>
+<p>It is the first week of April 2020 at Cedar Valley Health. The first COVID wave is close to its peak. The hospitals use N95 respirators faster than ever. The usual supplier, Bluewater PPE Imports, can ship only part of each order.</p>
+<p>The supply chain inbox fills up. Dozens of companies that nobody has heard of send offers. “We have 500,000 N95 masks in a warehouse. Ready to ship today.” The price is often five times the normal price. A box of 20 N95 respirators normally costs Cedar Valley Health $24. The offers ask $120 or more. Some of them ask for full payment up front, by wire transfer, before anything ships.</p>
+<p>In the same week, one more email arrives. It comes from Bluewater PPE Imports, a supplier Cedar Valley Health has paid for years. It says: “We have moved to a new bank. Please send all future payments to the new account below.” The logo is right. The signature looks right.</p>
+<p>The team now has two kinds of questions:</p>
+<ol type="1">
+<li>Which of these new companies are real? Should we buy from any of them?</li>
+<li>Is the Bluewater email real? Should we change where the money goes?</li>
+</ol>
+<p>Both questions are about the same thing: <strong>who is allowed to be our supplier, and what do we know about them?</strong> The answer lives in one table, the supplier master. In this chapter we build it, check it and protect it.</p>
+</section>
+<section id="the-supplier-master" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="the-supplier-master"><span class="header-section-number">7.2</span> The supplier master</h2>
+<p>A <strong>supplier</strong> (also called a <strong>vendor</strong>) is a company we buy goods or services from. The <strong>supplier master</strong> is the table with one row for each supplier. Like the item master in <a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a>, it is master data: it changes rarely, and every purchase order, invoice and payment points to it.</p>
+<p>We start with a fresh Cedar Valley Health. <code>new_cedar_valley()</code> gives us a ledger with opening balances and a procure to pay module with all items and suppliers loaded.</p>
+<div id="dfb5fa9f" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dataclasses</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> itertools</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> decimal <span class="im">import</span> Decimal</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> difflib <span class="im">import</span> SequenceMatcher</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p <span class="im">import</span> Supplier</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.charts <span class="im">import</span> use_book_style, BLUE, TEAL, NAVY, AMBER, RED, GREY</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> erp_p2p.sample_data <span class="im">import</span> new_cedar_valley, items_frame, preferred_supplier</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>use_book_style()</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>gl, p2p <span class="op">=</span> new_cedar_valley()</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>[f.name <span class="cf">for</span> f <span class="kw">in</span> dataclasses.fields(Supplier)]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>['supplier_id',
+ 'name',
+ 'payment_terms_days',
+ 'discount_pct',
+ 'discount_days',
+ 'city',
+ 'state',
+ 'tax_id',
+ 'status',
+ 'remit_to',
+ 'category']</code></pre>
+</div>
+</div>
+<p>A supplier in our package is a small frozen dataclass. Frozen means you cannot change a field in place. To change a supplier, you make a new copy. This will matter later, when we track every change. Here is what each field holds:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 28%">
+<col style="width: 36%">
+<col style="width: 36%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>supplier_id</code></td>
+<td>Our own number for the supplier</td>
+<td>SUP-0105</td>
+</tr>
+<tr class="even">
+<td><code>name</code></td>
+<td>The legal name of the company</td>
+<td>Bluewater PPE Imports</td>
+</tr>
+<tr class="odd">
+<td><code>payment_terms_days</code></td>
+<td>Days after the invoice date until payment is due</td>
+<td>30</td>
+</tr>
+<tr class="even">
+<td><code>discount_pct</code></td>
+<td>Early payment discount, as a fraction</td>
+<td>0.02 for 2%</td>
+</tr>
+<tr class="odd">
+<td><code>discount_days</code></td>
+<td>Days inside which the discount applies</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td><code>city</code>, <code>state</code></td>
+<td>Where the supplier is based</td>
+<td>Oakland, CA</td>
+</tr>
+<tr class="odd">
+<td><code>tax_id</code></td>
+<td>The supplier’s tax number</td>
+<td>88-4410276</td>
+</tr>
+<tr class="even">
+<td><code>status</code></td>
+<td><code>active</code>, <code>on_hold</code> or <code>inactive</code></td>
+<td>active</td>
+</tr>
+<tr class="odd">
+<td><code>remit_to</code></td>
+<td>Where payments go, masked</td>
+<td>ACH ****4821</td>
+</tr>
+<tr class="even">
+<td><code>category</code></td>
+<td>What we mostly buy from them</td>
+<td>PPE</td>
+</tr>
+</tbody>
+</table>
+<p>A few words need a short explanation.</p>
+<ul>
+<li>The <strong>tax id</strong> is the number a government gives a business for taxes. In the United States it is the Employer Identification Number (EIN), written like 94-7710231. Two rows with the same tax id are almost always the same company. We use this later to find duplicates.</li>
+<li><strong>Remit to</strong> is the payment address. Today it is usually a bank account for an <strong>ACH</strong> payment (an electronic bank transfer in the United States). An ERP stores the full account number in a protected table. Screens and reports show only the last four digits, like <code>ACH ****4821</code>. We store only the masked form in this book.</li>
+<li>The <strong>status</strong> says whether we may use the supplier. Only an active supplier gets new orders and payments.</li>
+</ul>
+<p>The sample suppliers come with blank <code>remit_to</code> and <code>category</code> fields. We fill them in now, as if onboarding had already captured them. The category is the most common item category the supplier ships. The last four digits are made up.</p>
+<div id="f6ea799c" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>REMIT_LAST4 <span class="op">=</span> {<span class="st">"SUP-0101"</span>: <span class="st">"3307"</span>, <span class="st">"SUP-0102"</span>: <span class="st">"9184"</span>, <span class="st">"SUP-0103"</span>: <span class="st">"5521"</span>,</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>               <span class="st">"SUP-0104"</span>: <span class="st">"0466"</span>, <span class="st">"SUP-0105"</span>: <span class="st">"4821"</span>, <span class="st">"SUP-0106"</span>: <span class="st">"7012"</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>               <span class="st">"SUP-0107"</span>: <span class="st">"2950"</span>, <span class="st">"SUP-0108"</span>: <span class="st">"6638"</span>}</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>main_category <span class="op">=</span> (items_frame().groupby(<span class="st">"supplier_id"</span>)[<span class="st">"category"</span>]</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>                 .agg(<span class="kw">lambda</span> c: c.mode()[<span class="dv">0</span>]))</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sid, s <span class="kw">in</span> <span class="bu">list</span>(p2p.suppliers.items()):</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    p2p.add_supplier(dataclasses.replace(</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        s, remit_to<span class="op">=</span><span class="ss">f"ACH ****</span><span class="sc">{</span>REMIT_LAST4[sid]<span class="sc">}</span><span class="ss">"</span>, category<span class="op">=</span>main_category[sid]))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Now a small helper turns the supplier master into a pandas table. It also writes the payment terms the way buyers say them, like “2/10 net 30”. We explain that code later in this chapter.</p>
+<div id="67802279" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> terms_text(s: Supplier) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.discount_pct <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span>s<span class="sc">.</span>discount_pct <span class="op">*</span> <span class="dv">100</span><span class="sc">:.0f}</span><span class="ss">/</span><span class="sc">{</span>s<span class="sc">.</span>discount_days<span class="sc">}</span><span class="ss"> net </span><span class="sc">{</span>s<span class="sc">.</span>payment_terms_days<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"net </span><span class="sc">{</span>s<span class="sc">.</span>payment_terms_days<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> supplier_master(p2p) <span class="op">-&gt;</span> pd.DataFrame:</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame([{</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"supplier_id"</span>: s.supplier_id, <span class="st">"name"</span>: s.name, <span class="st">"terms"</span>: terms_text(s),</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"state"</span>: s.state, <span class="st">"tax_id"</span>: s.tax_id, <span class="st">"status"</span>: s.status,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"remit_to"</span>: s.remit_to, <span class="st">"category"</span>: s.category,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    } <span class="cf">for</span> s <span class="kw">in</span> p2p.suppliers.values()])</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>supplier_master(p2p)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="3">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">terms</th>
+<th data-quarto-table-cell-role="th">state</th>
+<th data-quarto-table-cell-role="th">tax_id</th>
+<th data-quarto-table-cell-role="th">status</th>
+<th data-quarto-table-cell-role="th">remit_to</th>
+<th data-quarto-table-cell-role="th">category</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>net 30</td>
+<td>CA</td>
+<td>94-7710231</td>
+<td>active</td>
+<td>ACH ****3307</td>
+<td>Paper and Janitorial</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>net 45</td>
+<td>CA</td>
+<td>77-1029384</td>
+<td>active</td>
+<td>ACH ****9184</td>
+<td>Medical-Surgical</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>SUP-0103</td>
+<td>Harborview Surgical Supply</td>
+<td>2/10 net 30</td>
+<td>CA</td>
+<td>95-3384721</td>
+<td>active</td>
+<td>ACH ****5521</td>
+<td>PPE</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>net 60</td>
+<td>NH</td>
+<td>02-6619045</td>
+<td>active</td>
+<td>ACH ****0466</td>
+<td>Respiratory</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>SUP-0105</td>
+<td>Bluewater PPE Imports</td>
+<td>net 30</td>
+<td>CA</td>
+<td>88-4410276</td>
+<td>active</td>
+<td>ACH ****4821</td>
+<td>PPE</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>SUP-0106</td>
+<td>Meridian Pharma Wholesale</td>
+<td>1/15 net 30</td>
+<td>NV</td>
+<td>88-0917735</td>
+<td>active</td>
+<td>ACH ****7012</td>
+<td>Pharmacy</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>SUP-0107</td>
+<td>Clearbrook Cleaning Products</td>
+<td>net 30</td>
+<td>OR</td>
+<td>93-5520918</td>
+<td>active</td>
+<td>ACH ****2950</td>
+<td>Cleaning and Disinfecting</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">7</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>net 45</td>
+<td>AZ</td>
+<td>86-2205561</td>
+<td>active</td>
+<td>ACH ****6638</td>
+<td>Equipment</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled" title="This is sample data">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+This is sample data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Cedar Valley Health and its eight suppliers are not real. The names, tax ids and bank digits are made up. They follow the shape of a real hospital’s supplier master: a mix of local distributors and out-of-state specialists, most on net 30 terms, a few with early payment discounts, and each with a main product category. Real supplier data has the same fields, so everything you learn here works on real data too.</p>
+</div>
+</div>
+</section>
+<section id="onboarding-how-a-company-becomes-a-supplier" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="onboarding-how-a-company-becomes-a-supplier"><span class="header-section-number">7.3</span> Onboarding: how a company becomes a supplier</h2>
+<p>A buyer cannot simply type a new company into the supplier master. In a well-run hospital, every new supplier goes through <strong>onboarding</strong>: a fixed set of steps to collect documents and check the company before the first order. Checking a company is called <strong>vetting</strong>.</p>
+<p>The steps are similar in most organizations:</p>
+<ol type="1">
+<li><strong>A request.</strong> A buyer or department asks to add the supplier and says why. “Our usual N95 supplier is short. This company can ship 2,000 boxes.”</li>
+<li><strong>A tax form.</strong> In the United States the supplier sends <strong>form W-9</strong>. It gives the legal name, the address and the tax id. The team checks that the name and tax id match the government’s records.</li>
+<li><strong>A bank letter.</strong> The supplier’s bank confirms the account, on the bank’s letterhead. Some organizations ask for a voided check instead.</li>
+<li><strong>Screening.</strong> The team checks the company against <strong>sanctions lists</strong> and <strong>debarment lists</strong>. A sanctions list names people and companies that nobody in a country may do business with. In the United States, the Treasury’s OFAC list is the best known. A debarment list (or exclusion list) names companies that may not be paid with government money. For a hospital this matters a lot, because Medicare and Medicaid pay a large part of its bills. The SAM.gov exclusions and the HHS OIG exclusion list are two examples.</li>
+<li><strong>Insurance.</strong> The supplier sends a <strong>certificate of insurance</strong>. It shows the supplier carries liability insurance, so a faulty product does not become only the hospital’s problem.</li>
+<li><strong>Review and approval.</strong> A person who is not the buyer reviews the file and approves or rejects it.</li>
+<li><strong>Set up.</strong> The supplier gets a supplier id and an <code>active</code> status. It joins the <strong>approved supplier list</strong>: the list of suppliers that buyers may place orders with.</li>
+</ol>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Buyer requests a new supplier"] --&gt; B["Collect tax form W-9"]
+  B --&gt; C["Collect bank letter"]
+  C --&gt; D["Screen sanctions and debarment lists"]
+  D --&gt; E["Collect certificate of insurance"]
+  E --&gt; F{"Review by supplier master team"}
+  F -- "all checks pass" --&gt; G["Create supplier, status active"]
+  G --&gt; H["Add to approved supplier list"]
+  F -- "a check fails" --&gt; R["Reject or ask for missing documents"]
+  R --&gt; B
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Back to our story. Five companies sent N95 offers this week. The team put each one into an onboarding file. We record which documents arrived and screen the tax ids against a made-up exclusion list.</p>
+<div id="a8515f7e" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>EXCLUDED_TAX_IDS <span class="op">=</span> {<span class="st">"39-5550142"</span>}     <span class="co"># a made-up debarment list</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>applicants <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Apex Global Mask Supply"</span>,   <span class="st">""</span>,           <span class="va">False</span>, <span class="va">False</span>, <span class="va">False</span>, <span class="va">True</span>),</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Summit Shield Medical LLC"</span>, <span class="st">"39-5550142"</span>, <span class="va">True</span>,  <span class="va">True</span>,  <span class="va">True</span>,  <span class="va">False</span>),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Pacific Respirator Direct"</span>, <span class="st">"84-2209917"</span>, <span class="va">True</span>,  <span class="va">False</span>, <span class="va">False</span>, <span class="va">True</span>),</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"Golden Gate Safety Trading"</span>, <span class="st">"61-7730284"</span>, <span class="va">True</span>, <span class="va">True</span>,  <span class="va">False</span>, <span class="va">True</span>),</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"San Joaquin Textile Works"</span>, <span class="st">"77-6612053"</span>, <span class="va">True</span>,  <span class="va">True</span>,  <span class="va">True</span>,  <span class="va">False</span>),</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>], columns<span class="op">=</span>[<span class="st">"applicant"</span>, <span class="st">"tax_id"</span>, <span class="st">"w9"</span>, <span class="st">"bank_letter"</span>, <span class="st">"insurance"</span>, <span class="st">"wants_prepay"</span>])</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vet(row) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    problems <span class="op">=</span> []</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> row.w9 <span class="kw">or</span> <span class="kw">not</span> row.tax_id: problems.append(<span class="st">"no W-9"</span>)</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> row.tax_id <span class="kw">in</span> EXCLUDED_TAX_IDS: problems.append(<span class="st">"on exclusion list"</span>)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> row.bank_letter: problems.append(<span class="st">"no bank letter"</span>)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> row.insurance: problems.append(<span class="st">"no insurance"</span>)</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> row.wants_prepay: problems.append(<span class="st">"asks for payment up front"</span>)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"; "</span>.join(problems) <span class="kw">or</span> <span class="st">"ready for review"</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>applicants[<span class="st">"result"</span>] <span class="op">=</span> applicants.<span class="bu">apply</span>(vet, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>applicants[[<span class="st">"applicant"</span>, <span class="st">"result"</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">applicant</th>
+<th data-quarto-table-cell-role="th">result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>Apex Global Mask Supply</td>
+<td>no W-9; no bank letter; no insurance; asks for...</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>Summit Shield Medical LLC</td>
+<td>on exclusion list</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>Pacific Respirator Direct</td>
+<td>no bank letter; no insurance; asks for payment...</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>Golden Gate Safety Trading</td>
+<td>no insurance; asks for payment up front</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>San Joaquin Textile Works</td>
+<td>ready for review</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Only one applicant is ready for review: San Joaquin Textile Works, a local company that asks for normal terms. Summit Shield Medical has every document, but its tax id is on the exclusion list, so the answer is no. The others have missing documents.</p>
+<p>The check “asks for payment up front” is not a rule in every company. Paying in advance is sometimes normal, for example for custom equipment. But in spring 2020 many hospitals and governments paid in advance for masks that never arrived. A request for full prepayment from an unknown company is a reason to stop and look harder.</p>
+<p>Vetting is slow on purpose. In a shortage, people want to skip it. That is exactly when it matters most.</p>
+</section>
+<section id="supplier-status" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="supplier-status"><span class="header-section-number">7.4</span> Supplier status</h2>
+<p>Every supplier is in one of three states. The state decides what the ERP allows.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 17%">
+<col style="width: 24%">
+<col style="width: 22%">
+<col style="width: 35%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Status</th>
+<th>New orders</th>
+<th>Payments</th>
+<th>Typical reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>active</code></td>
+<td>yes</td>
+<td>yes</td>
+<td>Normal</td>
+</tr>
+<tr class="even">
+<td><code>on_hold</code></td>
+<td>no</td>
+<td>no</td>
+<td>A sensitive change waits for review, or a dispute</td>
+</tr>
+<tr class="odd">
+<td><code>inactive</code></td>
+<td>no</td>
+<td>no</td>
+<td>We stopped buying from the supplier</td>
+</tr>
+</tbody>
+</table>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">stateDiagram-v2
+  [*] --&gt; active : onboarding approved
+  active --&gt; on_hold : bank, tax id or name changed
+  on_hold --&gt; active : second person releases
+  active --&gt; inactive : no longer used
+  on_hold --&gt; inactive : change rejected
+  inactive --&gt; active : onboarded again
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>We never delete a supplier. Old purchase orders, invoices and payments point to it, and auditors may ask about them years later. A supplier we no longer use becomes <code>inactive</code>. In <a href="ch13-payments.html" class="quarto-xref"><span>Chapter 13</span></a> you will see that a payment to a supplier that is not active is blocked.</p>
+</section>
+<section id="preferred-supplier-per-item" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="preferred-supplier-per-item"><span class="header-section-number">7.5</span> Preferred supplier per item</h2>
+<p>The item master in <a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a> has a <strong>preferred supplier</strong> for each item: the supplier we normally buy that item from. When a requisition becomes a purchase order (<a href="ch09-purchase-orders.html" class="quarto-xref"><span>Chapter 9</span></a>), the buyer starts with this supplier. <code>preferred_supplier()</code> returns the mapping as a dictionary, and <code>items_frame()</code> carries it as the <code>supplier_id</code> column.</p>
+<div id="4d42d017" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>pref <span class="op">=</span> preferred_supplier()</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> items_frame()</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pref[<span class="st">"ITM-20005"</span>], pref[<span class="st">"ITM-10001"</span>], pref[<span class="st">"ITM-60002"</span>])</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>per_supplier <span class="op">=</span> (items.groupby(<span class="st">"supplier_id"</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>                .agg(items<span class="op">=</span>(<span class="st">"item_id"</span>, <span class="st">"count"</span>), critical<span class="op">=</span>(<span class="st">"critical"</span>, <span class="st">"sum"</span>))</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>                .join(supplier_master(p2p).set_index(<span class="st">"supplier_id"</span>)[<span class="st">"name"</span>]))</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>per_supplier.sort_values(<span class="st">"items"</span>, ascending<span class="op">=</span><span class="va">False</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SUP-0105 SUP-0101 SUP-0106</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="5">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">items</th>
+<th data-quarto-table-cell-role="th">critical</th>
+<th data-quarto-table-cell-role="th">name</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0102</td>
+<td>7</td>
+<td>2</td>
+<td>Valley Medical Distributors</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0107</td>
+<td>6</td>
+<td>0</td>
+<td>Clearbrook Cleaning Products</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0105</td>
+<td>5</td>
+<td>3</td>
+<td>Bluewater PPE Imports</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0108</td>
+<td>4</td>
+<td>3</td>
+<td>Tri-County Biomedical Equipment</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0101</td>
+<td>3</td>
+<td>0</td>
+<td>Sierra Paper and Janitorial</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0103</td>
+<td>3</td>
+<td>0</td>
+<td>Harborview Surgical Supply</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">SUP-0106</td>
+<td>3</td>
+<td>2</td>
+<td>Meridian Pharma Wholesale</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">SUP-0104</td>
+<td>2</td>
+<td>2</td>
+<td>Granite State Respiratory</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>N95 respirators (ITM-20005) come from Bluewater PPE Imports, toilet tissue from Sierra Paper and Janitorial, and heparin from Meridian Pharma Wholesale. Every item in our sample has exactly one preferred supplier, and no second one. That is common in practice. It is also a risk.</p>
+</section>
+<section id="single-source-risk" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="single-source-risk"><span class="header-section-number">7.6</span> Single-source risk</h2>
+<p>An item is <strong>single sourced</strong> when only one supplier can provide it. If that supplier stops shipping, the item runs out. In <a href="../part1/ch02-first-graph.html" class="quarto-xref"><span>Chapter 2</span></a> we drew suppliers, items and sites as a graph. We counted the critical items that depend on each supplier, which we called the supplier’s <strong>critical degree</strong>. Now we add money to that picture.</p>
+<p>The <strong>share of spend</strong> of a supplier is the part of our total purchases that goes to that supplier:</p>
+<p><span class="math display">\[
+\text{share}_s = \frac{\sum_{i \in I_s} c_i \, q_i}{\sum_{i} c_i \, q_i}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(s\)</span> is a supplier.</li>
+<li><span class="math inline">\(I_s\)</span> is the set of items whose preferred supplier is <span class="math inline">\(s\)</span>.</li>
+<li><span class="math inline">\(c_i\)</span> is the standard cost of item <span class="math inline">\(i\)</span> (the <code>standard_cost</code> column).</li>
+<li><span class="math inline">\(q_i\)</span> is how many units of item <span class="math inline">\(i\)</span> we buy in a year.</li>
+<li>The top sum is the supplier’s annual spend. The bottom sum is the annual spend over all items.</li>
+</ul>
+<p>Our item master has no annual quantity, so we make one up. The numbers roughly fit a group with two hospitals and two clinics: tens of thousands of glove boxes, a few ventilators.</p>
+<div id="36851052" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>ANNUAL_QTY <span class="op">=</span> {</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-10001"</span>: <span class="dv">2400</span>, <span class="st">"ITM-10002"</span>: <span class="dv">3000</span>, <span class="st">"ITM-10003"</span>: <span class="dv">1200</span>, <span class="st">"ITM-10004"</span>: <span class="dv">1800</span>,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-10005"</span>: <span class="dv">6000</span>, <span class="st">"ITM-10006"</span>: <span class="dv">3000</span>, <span class="st">"ITM-10007"</span>: <span class="dv">20000</span>, <span class="st">"ITM-10008"</span>: <span class="dv">9000</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-10009"</span>: <span class="dv">7000</span>, <span class="st">"ITM-20001"</span>: <span class="dv">30000</span>, <span class="st">"ITM-20002"</span>: <span class="dv">25000</span>, <span class="st">"ITM-20003"</span>: <span class="dv">2500</span>,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-20004"</span>: <span class="dv">20000</span>, <span class="st">"ITM-20005"</span>: <span class="dv">4000</span>, <span class="st">"ITM-20006"</span>: <span class="dv">2400</span>, <span class="st">"ITM-20007"</span>: <span class="dv">1500</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-20008"</span>: <span class="dv">900</span>, <span class="st">"ITM-30001"</span>: <span class="dv">4000</span>, <span class="st">"ITM-30002"</span>: <span class="dv">3500</span>, <span class="st">"ITM-30003"</span>: <span class="dv">2500</span>,</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-30004"</span>: <span class="dv">6000</span>, <span class="st">"ITM-30005"</span>: <span class="dv">5000</span>, <span class="st">"ITM-30006"</span>: <span class="dv">1200</span>, <span class="st">"ITM-40001"</span>: <span class="dv">800</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-40002"</span>: <span class="dv">600</span>, <span class="st">"ITM-50001"</span>: <span class="dv">2</span>, <span class="st">"ITM-50002"</span>: <span class="dv">2</span>, <span class="st">"ITM-50003"</span>: <span class="dv">20</span>,</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-50004"</span>: <span class="dv">30</span>, <span class="st">"ITM-50005"</span>: <span class="dv">25</span>, <span class="st">"ITM-60001"</span>: <span class="dv">1500</span>, <span class="st">"ITM-60002"</span>: <span class="dv">2400</span>,</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ITM-60003"</span>: <span class="dv">1800</span>,</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>items[<span class="st">"annual_qty"</span>] <span class="op">=</span> items[<span class="st">"item_id"</span>].<span class="bu">map</span>(ANNUAL_QTY)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>items[<span class="st">"annual_spend"</span>] <span class="op">=</span> items[<span class="st">"standard_cost"</span>] <span class="op">*</span> items[<span class="st">"annual_qty"</span>]</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Total annual spend on these 33 items: $</span><span class="sc">{</span>items[<span class="st">'annual_spend'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,.0f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Total annual spend on these 33 items: $3,168,400</code></pre>
+</div>
+</div>
+<p>Now one <code>groupby</code> gives the critical degree and the share of spend for each supplier, side by side.</p>
+<div id="d830cfa4" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>risk <span class="op">=</span> (items.groupby(<span class="st">"supplier_id"</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>        .agg(critical_items<span class="op">=</span>(<span class="st">"critical"</span>, <span class="st">"sum"</span>), annual_spend<span class="op">=</span>(<span class="st">"annual_spend"</span>, <span class="st">"sum"</span>))</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        .join(supplier_master(p2p).set_index(<span class="st">"supplier_id"</span>)[[<span class="st">"name"</span>, <span class="st">"state"</span>]]))</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>risk[<span class="st">"share_of_spend"</span>] <span class="op">=</span> risk[<span class="st">"annual_spend"</span>] <span class="op">/</span> risk[<span class="st">"annual_spend"</span>].<span class="bu">sum</span>()</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>risk <span class="op">=</span> risk.sort_values(<span class="st">"share_of_spend"</span>, ascending<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>risk.style.<span class="bu">format</span>({<span class="st">"annual_spend"</span>: <span class="st">"$</span><span class="sc">{:,.0f}</span><span class="st">"</span>, <span class="st">"share_of_spend"</span>: <span class="st">"</span><span class="sc">{:.1%}</span><span class="st">"</span>})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="7">
+<style type="text/css">
+</style>
+
+<table id="T_d9cf1" class="caption-top table table-sm table-striped small" data-quarto-postprocess="true">
+<thead>
+<tr class="header">
+<th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
+<th id="T_d9cf1_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">critical_items</th>
+<th id="T_d9cf1_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">annual_spend</th>
+<th id="T_d9cf1_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">name</th>
+<th id="T_d9cf1_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">state</th>
+<th id="T_d9cf1_level0_col4" class="col_heading level0 col4" data-quarto-table-cell-role="th">share_of_spend</th>
+</tr>
+<tr class="even">
+<th class="index_name level0" data-quarto-table-cell-role="th">supplier_id</th>
+<th class="blank col0" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col1" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col2" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col3" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col4" data-quarto-table-cell-role="th">&nbsp;</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td id="T_d9cf1_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">SUP-0105</td>
+<td id="T_d9cf1_row0_col0" class="data row0 col0">3</td>
+<td id="T_d9cf1_row0_col1" class="data row0 col1">$864,300</td>
+<td id="T_d9cf1_row0_col2" class="data row0 col2">Bluewater PPE Imports</td>
+<td id="T_d9cf1_row0_col3" class="data row0 col3">CA</td>
+<td id="T_d9cf1_row0_col4" class="data row0 col4">27.3%</td>
+</tr>
+<tr class="even">
+<td id="T_d9cf1_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">SUP-0102</td>
+<td id="T_d9cf1_row1_col0" class="data row1 col0">2</td>
+<td id="T_d9cf1_row1_col1" class="data row1 col1">$545,750</td>
+<td id="T_d9cf1_row1_col2" class="data row1 col2">Valley Medical Distributors</td>
+<td id="T_d9cf1_row1_col3" class="data row1 col3">CA</td>
+<td id="T_d9cf1_row1_col4" class="data row1 col4">17.2%</td>
+</tr>
+<tr class="odd">
+<td id="T_d9cf1_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">SUP-0107</td>
+<td id="T_d9cf1_row2_col0" class="data row2 col0">0</td>
+<td id="T_d9cf1_row2_col1" class="data row2 col1">$540,950</td>
+<td id="T_d9cf1_row2_col2" class="data row2 col2">Clearbrook Cleaning Products</td>
+<td id="T_d9cf1_row2_col3" class="data row2 col3">OR</td>
+<td id="T_d9cf1_row2_col4" class="data row2 col4">17.1%</td>
+</tr>
+<tr class="even">
+<td id="T_d9cf1_level0_row3" class="row_heading level0 row3" data-quarto-table-cell-role="th">SUP-0103</td>
+<td id="T_d9cf1_row3_col0" class="data row3 col0">0</td>
+<td id="T_d9cf1_row3_col1" class="data row3 col1">$362,200</td>
+<td id="T_d9cf1_row3_col2" class="data row3 col2">Harborview Surgical Supply</td>
+<td id="T_d9cf1_row3_col3" class="data row3 col3">CA</td>
+<td id="T_d9cf1_row3_col4" class="data row3 col4">11.4%</td>
+</tr>
+<tr class="odd">
+<td id="T_d9cf1_level0_row4" class="row_heading level0 row4" data-quarto-table-cell-role="th">SUP-0101</td>
+<td id="T_d9cf1_row4_col0" class="data row4 col0">0</td>
+<td id="T_d9cf1_row4_col1" class="data row4 col1">$310,500</td>
+<td id="T_d9cf1_row4_col2" class="data row4 col2">Sierra Paper and Janitorial</td>
+<td id="T_d9cf1_row4_col3" class="data row4 col3">CA</td>
+<td id="T_d9cf1_row4_col4" class="data row4 col4">9.8%</td>
+</tr>
+<tr class="even">
+<td id="T_d9cf1_level0_row5" class="row_heading level0 row5" data-quarto-table-cell-role="th">SUP-0106</td>
+<td id="T_d9cf1_row5_col0" class="data row5 col0">2</td>
+<td id="T_d9cf1_row5_col1" class="data row5 col1">$268,500</td>
+<td id="T_d9cf1_row5_col2" class="data row5 col2">Meridian Pharma Wholesale</td>
+<td id="T_d9cf1_row5_col3" class="data row5 col3">NV</td>
+<td id="T_d9cf1_row5_col4" class="data row5 col4">8.5%</td>
+</tr>
+<tr class="odd">
+<td id="T_d9cf1_level0_row6" class="row_heading level0 row6" data-quarto-table-cell-role="th">SUP-0108</td>
+<td id="T_d9cf1_row6_col0" class="data row6 col0">3</td>
+<td id="T_d9cf1_row6_col1" class="data row6 col1">$163,800</td>
+<td id="T_d9cf1_row6_col2" class="data row6 col2">Tri-County Biomedical Equipment</td>
+<td id="T_d9cf1_row6_col3" class="data row6 col3">AZ</td>
+<td id="T_d9cf1_row6_col4" class="data row6 col4">5.2%</td>
+</tr>
+<tr class="even">
+<td id="T_d9cf1_level0_row7" class="row_heading level0 row7" data-quarto-table-cell-role="th">SUP-0104</td>
+<td id="T_d9cf1_row7_col0" class="data row7 col0">2</td>
+<td id="T_d9cf1_row7_col1" class="data row7 col1">$112,400</td>
+<td id="T_d9cf1_row7_col2" class="data row7 col2">Granite State Respiratory</td>
+<td id="T_d9cf1_row7_col3" class="data row7 col3">NH</td>
+<td id="T_d9cf1_row7_col4" class="data row7 col4">3.5%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Bluewater PPE Imports gets about 27% of the spend, and three critical items depend on it. It is both the biggest supplier and one of the riskiest. That is why its bank change email matters so much.</p>
+<p>The table shows a second lesson. Granite State Respiratory gets only about 3.5% of the spend. A spend report would put it near the bottom. Yet two critical items, oxygen masks and ventilator filters, depend on it, and it is on the other side of the country. Tri-County Biomedical Equipment is similar: small spend, three critical items. Spend tells you where the money goes. It does not tell you where the danger is. You need both.</p>
+<div id="cell-fig-ch07-spend-risk" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>plot <span class="op">=</span> risk.iloc[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>colors <span class="op">=</span> [RED <span class="cf">if</span> c <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> TEAL <span class="cf">for</span> c <span class="kw">in</span> plot[<span class="st">"critical_items"</span>]]</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">4.5</span>))</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>ax.barh(plot[<span class="st">"name"</span>], plot[<span class="st">"share_of_spend"</span>] <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span>colors)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> y, (share, crit) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">zip</span>(plot[<span class="st">"share_of_spend"</span>], plot[<span class="st">"critical_items"</span>])):</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> crit:</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        ax.text(share <span class="op">*</span> <span class="dv">100</span> <span class="op">+</span> <span class="fl">0.5</span>, y, <span class="ss">f"</span><span class="sc">{</span>crit<span class="sc">}</span><span class="ss"> critical"</span>, va<span class="op">=</span><span class="st">"center"</span>, color<span class="op">=</span>NAVY, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Share of annual spend (%)"</span>)</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Spend and critical items by supplier"</span>)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>ax.set_xlim(<span class="dv">0</span>, <span class="dv">33</span>)</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>ax.grid(axis<span class="op">=</span><span class="st">"y"</span>, visible<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="fig-ch07-spend-risk" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ch07-spend-risk-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="ch07-suppliers_files/figure-html/fig-ch07-spend-risk-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ch07-spend-risk-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.1: Share of annual spend by supplier. Red bars mark suppliers that ship critical items; the number is how many. Small suppliers can carry big risk.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>What can a hospital do about single-source risk? The common answers are:</p>
+<ul>
+<li><strong>Qualify a second supplier</strong> for each critical item, and give it a small share of orders every year, so the relationship is ready when needed.</li>
+<li><strong>Hold more safety stock</strong> of critical items. Chapter 15 covers par levels.</li>
+<li><strong>Join a group purchasing contract</strong> that lists more than one maker.</li>
+<li><strong>Watch the supplier.</strong> Late deliveries and partial shipments are early signs of trouble. Chapter 25 predicts late deliveries.</li>
+</ul>
+</section>
+<section id="payment-terms" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="payment-terms"><span class="header-section-number">7.7</span> Payment terms</h2>
+<p><strong>Payment terms</strong> say when the supplier expects to be paid. They are agreed when the supplier is onboarded and stored in the supplier master. The invoice inherits them.</p>
+<ul>
+<li><strong>Net 30</strong> means: pay the full amount within 30 days of the invoice date.</li>
+<li><strong>2/10 net 30</strong> means: take 2% off if you pay within 10 days. Otherwise pay the full amount within 30 days.</li>
+</ul>
+<p>The 2% is an <strong>early payment discount</strong> (also called a <strong>cash discount</strong>). The supplier gives up 2% to get its cash 20 days sooner. Two of our suppliers offer one: Harborview Surgical Supply (2/10 net 30) and Meridian Pharma Wholesale (1/15 net 30).</p>
+<p>Two percent sounds small. Is it worth paying early? To compare it with an interest rate, we turn it into a yearly rate. If we skip the discount, we keep our cash for <span class="math inline">\(N - D\)</span> extra days, and that costs us the discount. This is like borrowing money from the supplier. The yearly cost of that loan is:</p>
+<p><span class="math display">\[
+r = \frac{d}{1 - d} \times \frac{365}{N - D}
+\]</span></p>
+<ul>
+<li><span class="math inline">\(r\)</span> is the annual cost of <strong>not</strong> taking the discount, as a fraction.</li>
+<li><span class="math inline">\(d\)</span> is the discount rate, like 0.02 for 2%.</li>
+<li><span class="math inline">\(N\)</span> is the net days: the last day to pay the full amount, like 30.</li>
+<li><span class="math inline">\(D\)</span> is the discount days: the last day to pay with the discount, like 10.</li>
+<li><span class="math inline">\(\frac{d}{1-d}\)</span> is what you pay for the “loan”. If you skip the discount, you pay the full price instead of <span class="math inline">\(1 - d\)</span> of it. So you pay <span class="math inline">\(d\)</span> extra on every <span class="math inline">\(1 - d\)</span> you keep.</li>
+<li><span class="math inline">\(\frac{365}{N-D}\)</span> is how many such periods fit into a year.</li>
+</ul>
+<p>Here is the same formula in Python, applied to our two suppliers.</p>
+<div id="b95c5096" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cost_of_skipping_discount(d: <span class="bu">float</span>, net_days: <span class="bu">int</span>, discount_days: <span class="bu">int</span>) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> d) <span class="op">*</span> <span class="dv">365</span> <span class="op">/</span> (net_days <span class="op">-</span> discount_days)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sid <span class="kw">in</span> [<span class="st">"SUP-0103"</span>, <span class="st">"SUP-0106"</span>]:</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> p2p.suppliers[sid]</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> <span class="bu">float</span>(s.discount_pct)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    rows.append({<span class="st">"supplier"</span>: s.name, <span class="st">"terms"</span>: terms_text(s),</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"annual_cost"</span>: cost_of_skipping_discount(d, s.payment_terms_days, s.discount_days)})</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(rows).style.<span class="bu">format</span>({<span class="st">"annual_cost"</span>: <span class="st">"</span><span class="sc">{:.1%}</span><span class="st">"</span>})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="9">
+<style type="text/css">
+</style>
+
+<table id="T_6af81" class="caption-top table table-sm table-striped small" data-quarto-postprocess="true">
+<thead>
+<tr class="header">
+<th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
+<th id="T_6af81_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">supplier</th>
+<th id="T_6af81_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">terms</th>
+<th id="T_6af81_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">annual_cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td id="T_6af81_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">0</td>
+<td id="T_6af81_row0_col0" class="data row0 col0">Harborview Surgical Supply</td>
+<td id="T_6af81_row0_col1" class="data row0 col1">2/10 net 30</td>
+<td id="T_6af81_row0_col2" class="data row0 col2">37.2%</td>
+</tr>
+<tr class="even">
+<td id="T_6af81_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">1</td>
+<td id="T_6af81_row1_col0" class="data row1 col0">Meridian Pharma Wholesale</td>
+<td id="T_6af81_row1_col1" class="data row1 col1">1/15 net 30</td>
+<td id="T_6af81_row1_col2" class="data row1 col2">24.6%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Skipping Harborview’s discount costs about 37% a year. Skipping Meridian’s costs about 25% a year. Even a hospital that has to borrow money from a bank at, say, 6% a year should take both discounts. Borrowing at 6% to avoid paying 25% or 37% is a good trade.</p>
+<p>In dollars: on a $50,000 invoice from Harborview, paying on day 10 instead of day 30 saves $1,000. Over a year of invoices this adds up. The payment run in <a href="ch13-payments.html" class="quarto-xref"><span>Chapter 13</span></a> pays discount invoices first for exactly this reason. In our package the discount is booked to account 6720 Purchase Discounts Taken, which lowers expense.</p>
+</section>
+<section id="supplier-change-control" class="level2" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="supplier-change-control"><span class="header-section-number">7.8</span> Supplier change control</h2>
+<p>Now back to the Bluewater email. Suppose it is not real. A criminal took over, or copied, the email account of a supplier contact. The criminal asks the customer to send payments to a new bank account. The next payment of, say, $200,000 goes to the criminal. When the real supplier asks why it was not paid, the money is gone. This fraud is called <strong>business email compromise</strong>, and it is one of the most costly frauds that businesses face.</p>
+<p>The defense is not a smarter clerk. It is a process called <strong>supplier change control</strong>. It has three parts:</p>
+<ol type="1">
+<li><strong>Every change is logged.</strong> Who changed which field, from what, to what, and when.</li>
+<li><strong>A sensitive change puts the supplier on hold.</strong> The bank account, the tax id and the legal name are sensitive. While the supplier is on hold, no payment goes out.</li>
+<li><strong>A second person releases the hold</strong>, after checking the change. The person who made the change cannot release it. This is called <strong>segregation of duties</strong>: one task is split between two people, so one person alone cannot commit or hide a fraud.</li>
+</ol>
+<p>Our package does all three. <code>update_supplier()</code> logs every change. If the change touches <code>remit_to</code>, <code>tax_id</code> or <code>name</code>, it sets the status to <code>on_hold</code>. <code>release_supplier()</code> refuses a release by the person who made the change.</p>
+<p>On 2 April 2020, the supplier master clerk, user <code>dkim</code>, enters the new bank details from the email.</p>
+<div id="5e6afd2e" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> p2p.suppliers[<span class="st">"SUP-0105"</span>]</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>after <span class="op">=</span> p2p.update_supplier(<span class="st">"SUP-0105"</span>, changed_by<span class="op">=</span><span class="st">"dkim"</span>, on<span class="op">=</span>date(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">2</span>),</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>                            remit_to<span class="op">=</span><span class="st">"ACH ****7730"</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>before<span class="sc">.</span>name<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>before<span class="sc">.</span>remit_to<span class="sc">}</span><span class="ss"> -&gt; </span><span class="sc">{</span>after<span class="sc">.</span>remit_to<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Status:"</span>, after.status)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Bluewater PPE Imports: ACH ****4821 -&gt; ACH ****7730
+Status: on_hold</code></pre>
+</div>
+</div>
+<p>The new account is stored, but Bluewater is now on hold. No payment can go to either account until someone checks. The log shows what happened.</p>
+<div id="ed0b7ba9" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(p2p.supplier_log)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">field</th>
+<th data-quarto-table-cell-role="th">old</th>
+<th data-quarto-table-cell-role="th">new</th>
+<th data-quarto-table-cell-role="th">changed_by</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>2020-04-02</td>
+<td>SUP-0105</td>
+<td>remit_to</td>
+<td>ACH ****4821</td>
+<td>ACH ****7730</td>
+<td>dkim</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The clerk is busy and wants to clear the hold. The system says no.</p>
+<div id="5574040d" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    p2p.release_supplier(<span class="st">"SUP-0105"</span>, released_by<span class="op">=</span><span class="st">"dkim"</span>, on<span class="op">=</span>date(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">2</span>))</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">PermissionError</span> <span class="im">as</span> e:</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"PermissionError:"</span>, e)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>PermissionError: The person who changed the supplier cannot release the hold.</code></pre>
+</div>
+</div>
+<section id="call-back-verification" class="level3" data-number="7.8.1">
+<h3 data-number="7.8.1" class="anchored" data-anchor-id="call-back-verification"><span class="header-section-number">7.8.1</span> Call-back verification</h3>
+<p>The second person, the supplier master lead, user <code>agarcia</code>, now checks the change. The most important check is a <strong>call-back</strong>:</p>
+<ul>
+<li>Call the supplier at the phone number <strong>already on file</strong> in the supplier master, or in the signed contract.</li>
+<li><strong>Never</strong> use a phone number, link or contact name from the email that asked for the change. If the email is fake, that number reaches the criminal, who will happily confirm the new bank.</li>
+<li>Ask a known contact to confirm the change and the last four digits of the new account.</li>
+<li>Write down who you spoke to, when, and what they said.</li>
+</ul>
+<p>Many organizations also ask for a new bank letter and wait a few days before the first payment to a new account.</p>
+<p>In our story the call-back works. The known contact at Bluewater confirms the bank change and the digits 7730. The lead releases the hold.</p>
+<div id="93992962" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>released <span class="op">=</span> p2p.release_supplier(<span class="st">"SUP-0105"</span>, released_by<span class="op">=</span><span class="st">"agarcia"</span>, on<span class="op">=</span>date(<span class="dv">2020</span>, <span class="dv">4</span>, <span class="dv">3</span>))</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Status:"</span>, released.status)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(p2p.supplier_log)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Status: active</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">date</th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">field</th>
+<th data-quarto-table-cell-role="th">old</th>
+<th data-quarto-table-cell-role="th">new</th>
+<th data-quarto-table-cell-role="th">changed_by</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>2020-04-02</td>
+<td>SUP-0105</td>
+<td>remit_to</td>
+<td>ACH ****4821</td>
+<td>ACH ****7730</td>
+<td>dkim</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>2020-04-03</td>
+<td>SUP-0105</td>
+<td>status</td>
+<td>on_hold</td>
+<td>active</td>
+<td>agarcia</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The log now tells the full story: <code>dkim</code> changed the bank on 2 April, and <code>agarcia</code> released it on 3 April. An auditor can read it in a few seconds. If the call-back had failed, the lead would set the old bank back and leave the supplier on hold or make it inactive.</p>
+</section>
+</section>
+<section id="duplicate-suppliers" class="level2" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="duplicate-suppliers"><span class="header-section-number">7.9</span> Duplicate suppliers</h2>
+<p>Over the years, the same company can enter the supplier master twice. One buyer types “Sierra Paper and Janitorial”. Another, years later, types “Sierra Paper &amp; Janitorial Inc.” from a letterhead. Now there are two supplier ids for one company.</p>
+<p>Duplicates cause real problems:</p>
+<ul>
+<li>The same invoice can be paid twice, once under each supplier id. The duplicate invoice check in <a href="ch11-supplier-invoices.html" class="quarto-xref"><span>Chapter 11</span></a> compares invoices of one supplier, so it misses this.</li>
+<li>Spend reports split one supplier into two, so its real share looks smaller.</li>
+<li>A bank change made on one copy is not made on the other.</li>
+</ul>
+<p>We build a messy copy of the supplier master with three new rows. One is a second Sierra Paper with the same tax id. One has a typo in the name and no tax id. One is a real, different company with a similar name.</p>
+<div id="3338f8d3" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>messy <span class="op">=</span> supplier_master(p2p)[[<span class="st">"supplier_id"</span>, <span class="st">"name"</span>, <span class="st">"state"</span>, <span class="st">"tax_id"</span>]]</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>extra <span class="op">=</span> pd.DataFrame([</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"SUP-0109"</span>, <span class="st">"Sierra Paper &amp; Janitorial Inc."</span>, <span class="st">"CA"</span>, <span class="st">"94-7710231"</span>),</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"SUP-0110"</span>, <span class="st">"Valley Medical Distrbutors"</span>,     <span class="st">"CA"</span>, <span class="st">""</span>),</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"SUP-0111"</span>, <span class="st">"Granite Bay Respiratory Care"</span>,   <span class="st">"CA"</span>, <span class="st">"68-3301947"</span>),</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>], columns<span class="op">=</span>messy.columns)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>messy <span class="op">=</span> pd.concat([messy, extra], ignore_index<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>messy.tail(<span class="dv">4</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="14">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">state</th>
+<th data-quarto-table-cell-role="th">tax_id</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">7</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>AZ</td>
+<td>86-2205561</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">8</td>
+<td>SUP-0109</td>
+<td>Sierra Paper &amp; Janitorial Inc.</td>
+<td>CA</td>
+<td>94-7710231</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">9</td>
+<td>SUP-0110</td>
+<td>Valley Medical Distrbutors</td>
+<td>CA</td>
+<td></td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">10</td>
+<td>SUP-0111</td>
+<td>Granite Bay Respiratory Care</td>
+<td>CA</td>
+<td>68-3301947</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<section id="check-1-the-same-tax-id" class="level3" data-number="7.9.1">
+<h3 data-number="7.9.1" class="anchored" data-anchor-id="check-1-the-same-tax-id"><span class="header-section-number">7.9.1</span> Check 1: the same tax id</h3>
+<p>The easy check first. Group by tax id and keep groups with more than one supplier. We skip blank tax ids, because a blank matches every other blank.</p>
+<div id="87bda3f3" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>has_tax <span class="op">=</span> messy[messy[<span class="st">"tax_id"</span>] <span class="op">!=</span> <span class="st">""</span>]</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>same_tax <span class="op">=</span> has_tax[has_tax.duplicated(<span class="st">"tax_id"</span>, keep<span class="op">=</span><span class="va">False</span>)].sort_values(<span class="st">"tax_id"</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>same_tax</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="15">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">supplier_id</th>
+<th data-quarto-table-cell-role="th">name</th>
+<th data-quarto-table-cell-role="th">state</th>
+<th data-quarto-table-cell-role="th">tax_id</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>CA</td>
+<td>94-7710231</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">8</td>
+<td>SUP-0109</td>
+<td>Sierra Paper &amp; Janitorial Inc.</td>
+<td>CA</td>
+<td>94-7710231</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>This finds the two Sierra Paper rows. It cannot find the typo, because that row has no tax id.</p>
+</section>
+<section id="check-2-names-that-look-alike" class="level3" data-number="7.9.2">
+<h3 data-number="7.9.2" class="anchored" data-anchor-id="check-2-names-that-look-alike"><span class="header-section-number">7.9.2</span> Check 2: names that look alike</h3>
+<p>For names we need a <strong>fuzzy match</strong>: a score for how similar two strings are, instead of a plain yes or no. Python’s standard library has one in <code>difflib.SequenceMatcher</code>. Its <code>ratio()</code> returns a number from 0 (nothing in common) to 1 (identical).</p>
+<p>Before we compare, we <strong>normalize</strong> each name: lower case, “&amp;” becomes “and”, punctuation goes, and legal endings like “Inc” and “LLC” go. Without this step, “Inc.” alone lowers the score.</p>
+<div id="c244a78c" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>LEGAL_ENDINGS <span class="op">=</span> {<span class="st">"inc"</span>, <span class="st">"llc"</span>, <span class="st">"co"</span>, <span class="st">"corp"</span>, <span class="st">"ltd"</span>, <span class="st">"company"</span>}</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> normalize(name: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    name <span class="op">=</span> name.lower().replace(<span class="st">"&amp;"</span>, <span class="st">" and "</span>)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    name <span class="op">=</span> re.sub(<span class="vs">r"[^a-z0-9 ]"</span>, <span class="st">" "</span>, name)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">" "</span>.join(w <span class="cf">for</span> w <span class="kw">in</span> name.split() <span class="cf">if</span> w <span class="kw">not</span> <span class="kw">in</span> LEGAL_ENDINGS)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>a, b <span class="op">=</span> <span class="st">"Sierra Paper and Janitorial"</span>, <span class="st">"Sierra Paper &amp; Janitorial Inc."</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">round</span>(SequenceMatcher(<span class="va">None</span>, a, b).ratio(), <span class="dv">3</span>),</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>      <span class="bu">round</span>(SequenceMatcher(<span class="va">None</span>, normalize(a), normalize(b)).ratio(), <span class="dv">3</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>0.842 1.0</code></pre>
+</div>
+</div>
+<p>The raw score is about 0.84. After normalizing, the names are identical and the score is 1.0. Now we compare every pair of suppliers. With <span class="math inline">\(n\)</span> suppliers there are <span class="math inline">\(n(n-1)/2\)</span> pairs: 55 pairs for our 11 rows. That is fine for a few thousand suppliers. A very large supplier master compares only names that share a first word or a city.</p>
+<div id="4ed687d0" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>pairs <span class="op">=</span> []</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (_, x), (_, y) <span class="kw">in</span> itertools.combinations(messy.iterrows(), <span class="dv">2</span>):</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    score <span class="op">=</span> SequenceMatcher(<span class="va">None</span>, normalize(x[<span class="st">"name"</span>]), normalize(y[<span class="st">"name"</span>])).ratio()</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    tax_match <span class="op">=</span> x[<span class="st">"tax_id"</span>] <span class="op">!=</span> <span class="st">""</span> <span class="kw">and</span> x[<span class="st">"tax_id"</span>] <span class="op">==</span> y[<span class="st">"tax_id"</span>]</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    pairs.append({<span class="st">"id_1"</span>: x[<span class="st">"supplier_id"</span>], <span class="st">"name_1"</span>: x[<span class="st">"name"</span>],</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>                  <span class="st">"id_2"</span>: y[<span class="st">"supplier_id"</span>], <span class="st">"name_2"</span>: y[<span class="st">"name"</span>],</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>                  <span class="st">"name_score"</span>: <span class="bu">round</span>(score, <span class="dv">3</span>), <span class="st">"same_tax_id"</span>: tax_match})</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>pairs <span class="op">=</span> pd.DataFrame(pairs).sort_values(<span class="st">"name_score"</span>, ascending<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>pairs[<span class="st">"flag"</span>] <span class="op">=</span> (pairs[<span class="st">"name_score"</span>] <span class="op">&gt;=</span> <span class="fl">0.85</span>) <span class="op">|</span> pairs[<span class="st">"same_tax_id"</span>]</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>pairs.head(<span class="dv">4</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="17">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">id_1</th>
+<th data-quarto-table-cell-role="th">name_1</th>
+<th data-quarto-table-cell-role="th">id_2</th>
+<th data-quarto-table-cell-role="th">name_2</th>
+<th data-quarto-table-cell-role="th">name_score</th>
+<th data-quarto-table-cell-role="th">same_tax_id</th>
+<th data-quarto-table-cell-role="th">flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">7</td>
+<td>SUP-0101</td>
+<td>Sierra Paper and Janitorial</td>
+<td>SUP-0109</td>
+<td>Sierra Paper &amp; Janitorial Inc.</td>
+<td>1.000</td>
+<td>True</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">17</td>
+<td>SUP-0102</td>
+<td>Valley Medical Distributors</td>
+<td>SUP-0110</td>
+<td>Valley Medical Distrbutors</td>
+<td>0.981</td>
+<td>False</td>
+<td>True</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">33</td>
+<td>SUP-0104</td>
+<td>Granite State Respiratory</td>
+<td>SUP-0111</td>
+<td>Granite Bay Respiratory Care</td>
+<td>0.792</td>
+<td>False</td>
+<td>False</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">50</td>
+<td>SUP-0108</td>
+<td>Tri-County Biomedical Equipment</td>
+<td>SUP-0110</td>
+<td>Valley Medical Distrbutors</td>
+<td>0.421</td>
+<td>False</td>
+<td>False</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The table shows the four most similar pairs.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 28%">
+<col style="width: 33%">
+<col style="width: 23%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pair</th>
+<th>Name score</th>
+<th>Same tax id</th>
+<th>Flagged</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sierra Paper and Janitorial / Sierra Paper &amp; Janitorial Inc.</td>
+<td>1.00</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td>Valley Medical Distributors / Valley Medical Distrbutors</td>
+<td>0.98</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td>Granite State Respiratory / Granite Bay Respiratory Care</td>
+<td>0.79</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>Tri-County Biomedical Equipment / Valley Medical Distrbutors</td>
+<td>0.42</td>
+<td>no</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>The two checks work together. The tax id check finds Sierra Paper with certainty. The name check also finds the typo, which the tax id check missed. Granite Bay Respiratory Care scores 0.79, under our limit of 0.85, and has a different tax id. It is a different company, and the check correctly leaves it alone.</p>
+<p>The limit of 0.85 is a choice, not a law. A lower limit finds more duplicates but also flags more different companies. A flag is a question for a person, not an answer. The supplier master team looks at each flagged pair, picks one <strong>surviving supplier</strong>, makes the other inactive, and moves open orders to the survivor. It is the same idea as merging duplicate items in <a href="../part1/ch06-item-master.html" class="quarto-xref"><span>Chapter 6</span></a>.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="In the real world">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+In the real world
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>In large ERPs the supplier master has its own module and its own team. PeopleSoft calls it the vendor table, Oracle calls it supplier management, and SAP keeps suppliers as business partners. In most hospitals a small central team owns it, often inside finance or accounts payable. Buyers can request a new supplier, but they cannot create or change one. This is the same segregation of duties we built above: the person who picks a supplier for an order should not also control where that supplier is paid.</p>
+<p>Real systems also store more than our ten fields: several addresses (order from, ship from, remit to), contacts, diversity and small business status, contract links, and a separate approval workflow for every bank change. Many organizations use outside services to screen sanctions lists every night, not only at onboarding, because lists change.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning callout-titled" title="Common mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Common mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Calling back the phone number in the email that asked for the bank change.</li>
+<li>Letting the person who entered a change also approve it.</li>
+<li>Deleting old suppliers instead of making them inactive.</li>
+<li>Checking duplicates only by exact name, or only by tax id.</li>
+<li>Skipping vetting “just this once” because of a shortage.</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section id="summary" class="level2" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="summary"><span class="header-section-number">7.10</span> Summary</h2>
+<ul>
+<li>The <strong>supplier master</strong> has one row per supplier. Its fields include id, name, payment terms, discount, city and state, tax id, status, remit to and category.</li>
+<li><strong>Onboarding</strong> collects a tax form, a bank letter and an insurance certificate, and screens the company against sanctions and debarment lists. Approved suppliers join the <strong>approved supplier list</strong>.</li>
+<li>A supplier is <code>active</code>, <code>on_hold</code> or <code>inactive</code>. Only active suppliers get orders and payments. Suppliers are never deleted.</li>
+<li>Each item has one <strong>preferred supplier</strong>. When it is the only possible source, the item is <strong>single sourced</strong>.</li>
+<li>Critical degree and <strong>share of spend</strong> answer different questions. A small supplier can carry big risk.</li>
+<li>Payment terms like <strong>2/10 net 30</strong> offer an early payment discount. The annual cost of skipping it is <span class="math inline">\(r = \frac{d}{1-d} \times \frac{365}{N-D}\)</span>: about 37% for Harborview and 25% for Meridian.</li>
+<li><strong>Supplier change control</strong> logs every change, puts the supplier on hold after a bank, tax id or name change, and needs a second person to release it after a <strong>call-back</strong> to the number on file.</li>
+<li>Find <strong>duplicate suppliers</strong> by the same tax id and by fuzzy name match on normalized names.</li>
+</ul>
+</section>
+<section id="try-it-yourself" class="level2" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="try-it-yourself"><span class="header-section-number">7.11</span> Try it yourself</h2>
+<ol type="1">
+<li>Add a sixth applicant to the onboarding table, with all documents and a tax id on the exclusion list. Check that <code>vet()</code> rejects it. Then add a new check: “tax id already in the supplier master” (a hint that the company is already a supplier under another name).</li>
+<li>Compute the annual cost of skipping the discount for “3/10 net 60” and for “1/10 net 90”. Which one is cheaper to skip? Explain why the net days matter so much.</li>
+<li>Use <code>p2p.update_supplier()</code> to change the city of Clearbrook Cleaning Products. Does the supplier go on hold? Now change its tax id. What happens, and why are the two cases different?</li>
+<li>Lower the fuzzy match limit to 0.75 and run the duplicate check again. Which new pair gets flagged? Would you merge it? Change <code>normalize()</code> to also remove the words “supply” and “products” and see how the scores move.</li>
+</ol>
+</section>
+<section id="words-to-remember" class="level2" data-number="7.12">
+<h2 data-number="7.12" class="anchored" data-anchor-id="words-to-remember"><span class="header-section-number">7.12</span> Words to remember</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 40%">
+<col style="width: 60%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Supplier (vendor)</td>
+<td>A company we buy goods or services from</td>
+</tr>
+<tr class="even">
+<td>Supplier master</td>
+<td>The table with one row for each supplier</td>
+</tr>
+<tr class="odd">
+<td>Tax id</td>
+<td>The number a government gives a business for taxes (EIN in the US)</td>
+</tr>
+<tr class="even">
+<td>Remit to</td>
+<td>Where payments to a supplier go, usually a bank account</td>
+</tr>
+<tr class="odd">
+<td>ACH</td>
+<td>An electronic bank transfer in the United States</td>
+</tr>
+<tr class="even">
+<td>Onboarding</td>
+<td>The fixed steps to add a new supplier</td>
+</tr>
+<tr class="odd">
+<td>Vetting</td>
+<td>Checking that a company is real, allowed and reliable</td>
+</tr>
+<tr class="even">
+<td>Form W-9</td>
+<td>The US tax form that gives a supplier’s legal name and tax id</td>
+</tr>
+<tr class="odd">
+<td>Sanctions list</td>
+<td>A list of people and companies nobody may do business with</td>
+</tr>
+<tr class="even">
+<td>Debarment (exclusion) list</td>
+<td>A list of companies that may not be paid with government money</td>
+</tr>
+<tr class="odd">
+<td>Certificate of insurance</td>
+<td>A document that shows a supplier carries insurance</td>
+</tr>
+<tr class="even">
+<td>Approved supplier list</td>
+<td>The suppliers that buyers may place orders with</td>
+</tr>
+<tr class="odd">
+<td>Preferred supplier</td>
+<td>The supplier we normally buy an item from</td>
+</tr>
+<tr class="even">
+<td>Single sourced</td>
+<td>An item that only one supplier can provide</td>
+</tr>
+<tr class="odd">
+<td>Share of spend</td>
+<td>The part of total purchases that goes to one supplier</td>
+</tr>
+<tr class="even">
+<td>Payment terms</td>
+<td>When a supplier expects to be paid, like net 30</td>
+</tr>
+<tr class="odd">
+<td>Early payment discount</td>
+<td>A small discount for paying before a set day, like 2/10 net 30</td>
+</tr>
+<tr class="even">
+<td>Supplier change control</td>
+<td>Logging and checking every change to supplier data</td>
+</tr>
+<tr class="odd">
+<td>Segregation of duties</td>
+<td>Splitting a task between two people so one cannot act alone</td>
+</tr>
+<tr class="even">
+<td>Call-back verification</td>
+<td>Calling the supplier at the number on file to confirm a change</td>
+</tr>
+<tr class="odd">
+<td>Business email compromise</td>
+<td>A fraud where a fake or stolen email asks for payment to a new account</td>
+</tr>
+<tr class="even">
+<td>Fuzzy match</td>
+<td>A score for how similar two strings are</td>
+</tr>
+<tr class="odd">
+<td>Surviving supplier</td>
+<td>The supplier id we keep when we merge duplicates</td>
+</tr>
+</tbody>
+</table>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/amitxshukla\.github\.io\/P2P\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../part1/ch06-item-master.html" class="pagination-link" aria-label="The item master: UNSPSC, GTIN, GUDID and GMDN">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The item master: UNSPSC, GTIN, GUDID and GMDN</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../part2/ch08-requisitions-msr-approvals.html" class="pagination-link" aria-label="Requisitions, material service requests and approvals">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Requisitions, material service requests and approvals</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
